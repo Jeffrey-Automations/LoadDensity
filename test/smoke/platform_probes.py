@@ -40,7 +40,9 @@ def azure() -> None:
     try:
         container = Container(name="smoke", image="python:3.12-slim",
                               resources=ResourceRequirements(requests=ResourceRequests(cpu=1, memory_in_gb=1)))
-        if container.as_dict()["resources"]["requests"]["cpu"] != 1:
+        # Attribute access works on both the msrest models (<=11) and the TypeSpec models (12+),
+        # whose as_dict() nests the resources under "properties".
+        if container.resources.requests.cpu != 1:
             raise RuntimeError("Azure container configuration failed")
     finally:
         credential.close()
