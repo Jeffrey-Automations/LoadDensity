@@ -11,6 +11,10 @@ import pytest
 
 from je_load_density.utils.dashboard.live_dashboard import _HTML
 
+# A guard against a hung Node process, not a speed check. The fixture itself finishes at once, but
+# starting Node on a hosted Windows runner usually takes 2-6 s and sometimes more than 10 s.
+_NODE_DEADLINE_SECONDS = 60
+
 
 def test_dashboard_renders_bands_and_untrusted_names_as_text(tmp_path):
     node = shutil.which("node")
@@ -64,11 +68,11 @@ def _run_node(node, harness, payload, tmp_path):
         # PATH-resolved Node executes fixed fixture code. Report data is read from
         # an owned input file, never interpolated into command or shell text.
         with popen([node, "-e", harness], stdin=incoming, stdout=outgoing, stderr=errors) as child:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + _NODE_DEADLINE_SECONDS
             try:
                 while child.poll() is None:
                     if time.monotonic() >= deadline:
-                        pytest.fail("Node DOM fixture did not exit within 10 seconds")
+                        pytest.fail(f"Node DOM fixture did not exit within {_NODE_DEADLINE_SECONDS} seconds")
                     time.sleep(0.01)
             finally:
                 if child.poll() is None:
