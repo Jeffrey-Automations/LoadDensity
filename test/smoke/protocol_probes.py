@@ -110,7 +110,10 @@ def modbus() -> None:
     from pymodbus.client import ModbusTcpClient
     from pymodbus.pdu.register_message import ReadHoldingRegistersRequest
 
-    if not ReadHoldingRegistersRequest(address=0, count=1).encode():
+    request = ReadHoldingRegistersRequest(address=0, count=1)
+    # pymodbus 3.16 renamed the PDU encoder from encode() to x_encode().
+    encode = getattr(request, "x_encode", None) or request.encode
+    if not encode():
         raise RuntimeError("Modbus request encoding failed")
     ModbusTcpClient("127.0.0.1", port=9, timeout=1).close()
 
