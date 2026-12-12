@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261212-02 | 2026-12-12 | PySide6 6.12.1 on main to stop the 3.11 GUI exit crash | #incident #ci #gui | [2026-12](2026-12.md) |
 | U-20261212-01 | 2026-12-12 | Dashboard DOM test waits up to 60 s for Node | #bugfix #test #ci | [2026-12](2026-12.md) |
 | U-20261102-01 | 2026-11-02 | Require Python 3.11; stop supporting 3.10 | #migration #deps #ci | [2026-11](2026-11.md) |
 | U-20261101-01 | 2026-11-01 | Patch the dependencies named in Dependabot security alerts | #bugfix #deps #security #ci | [2026-11](2026-11.md) |
