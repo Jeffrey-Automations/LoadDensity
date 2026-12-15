@@ -1,2 +1,2 @@
 # The templates job parses YAML; deploy-check.txt is generated from this file.
-pyyaml>=6.0
+pyyaml>=6.0.4
