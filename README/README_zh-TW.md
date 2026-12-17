@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://pypi.org/project/je-load-density/"><img src="https://img.shields.io/pypi/v/je_load_density" alt="PyPI 版本"></a>
   <a href="https://pypi.org/project/je-load-density/"><img src="https://img.shields.io/pypi/pyversions/je_load_density" alt="Python 版本"></a>
-  <a href="https://github.com/Integration-Automation/LoadDensity/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Integration-Automation/LoadDensity" alt="授權"></a>
+  <a href="https://github.com/Jeffrey-Automations/LoadDensity/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Jeffrey-Automations/LoadDensity" alt="授權"></a>
   <a href="https://loaddensity.readthedocs.io/en/latest/"><img src="https://readthedocs.org/projects/loaddensity/badge/?version=latest" alt="文件"></a>
 </p>
 
@@ -146,7 +146,7 @@ pip install "je_load_density[all]"
 ### 開發安裝
 
 ```bash
-git clone https://github.com/Integration-Automation/LoadDensity.git
+git clone https://github.com/Jeffrey-Automations/LoadDensity.git
 cd LoadDensity
 pip install -e ".[all]"
 pip install -r requirements.txt
@@ -628,7 +628,7 @@ generate_summary_report("report-sum")    # totals + per-name p50/p90/p95/p99
 | JUnit | `<base>-junit.xml`(CI 原生) | single |
 | Summary | `<base>.json`(per-name p50/p90/p95/p99) | single |
 
-由 [TestPioneer](https://github.com/Integration-Automation/TestPioneer) 啟動時（它會為啟動的 runner 設定 `TEST_PIONEER_ARTIFACT_DIR`），以相對名稱要求的報告會寫到該目錄底下，各產生器回傳的路徑就是實際寫入的路徑。絕對路徑照原樣使用；沒有設定這個變數時，行為不變。
+由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 啟動時（它會為啟動的 runner 設定 `TEST_PIONEER_ARTIFACT_DIR`），以相對名稱要求的報告會寫到該目錄底下，各產生器回傳的路徑就是實際寫入的路徑。絕對路徑照原樣使用；沒有設定這個變數時，行為不變。
 
 ## 可觀測性
 
@@ -1081,7 +1081,7 @@ LoadDensity 能從每一種常見的負載測試來源格式讀取。
 
 ```yaml
 # .github/workflows/load.yml
-- uses: ./   # or: Integration-Automation/LoadDensity@v1
+- uses: ./   # or: Jeffrey-Automations/LoadDensity@v1
   with:
     action-file: actions/smoke.json
     extras: "metrics,websocket"
@@ -1090,7 +1090,7 @@ LoadDensity 能從每一種常見的負載測試來源格式讀取。
 
 ```yaml
 # .pre-commit-config.yaml
-- repo: https://github.com/Integration-Automation/LoadDensity
+- repo: https://github.com/Jeffrey-Automations/LoadDensity
   rev: v1.0.0
   hooks:
     - id: loaddensity-lint

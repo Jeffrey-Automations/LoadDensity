@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://pypi.org/project/je-load-density/"><img src="https://img.shields.io/pypi/v/je_load_density" alt="PyPI Version"></a>
   <a href="https://pypi.org/project/je-load-density/"><img src="https://img.shields.io/pypi/pyversions/je_load_density" alt="Python Version"></a>
-  <a href="https://github.com/Integration-Automation/LoadDensity/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Integration-Automation/LoadDensity" alt="License"></a>
+  <a href="https://github.com/Jeffrey-Automations/LoadDensity/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Jeffrey-Automations/LoadDensity" alt="License"></a>
   <a href="https://loaddensity.readthedocs.io/en/latest/"><img src="https://readthedocs.org/projects/loaddensity/badge/?version=latest" alt="Documentation Status"></a>
 </p>
 
@@ -146,7 +146,7 @@ pip install "je_load_density[all]"
 ### Development install
 
 ```bash
-git clone https://github.com/Integration-Automation/LoadDensity.git
+git clone https://github.com/Jeffrey-Automations/LoadDensity.git
 cd LoadDensity
 pip install -e ".[all]"
 pip install -r requirements.txt
@@ -634,7 +634,7 @@ generate_summary_report("report-sum")    # totals + per-name p50/p90/p95/p99
 | JUnit | `<base>-junit.xml` (CI-native) | single |
 | Summary | `<base>.json` (per-name p50/p90/p95/p99) | single |
 
-Under [TestPioneer](https://github.com/Integration-Automation/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR` for the runners it starts, a report asked for under a relative name is written below that directory, and the path each generator returns is the one it wrote. An absolute name is used as given, and without the variable nothing changes.
+Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR` for the runners it starts, a report asked for under a relative name is written below that directory, and the path each generator returns is the one it wrote. An absolute name is used as given, and without the variable nothing changes.
 
 ## Observability
 
@@ -1111,7 +1111,7 @@ LoadDensity reads from every common load-test source format.
 
 ```yaml
 # .github/workflows/load.yml
-- uses: ./   # or: Integration-Automation/LoadDensity@v1
+- uses: ./   # or: Jeffrey-Automations/LoadDensity@v1
   with:
     action-file: actions/smoke.json
     extras: "metrics,websocket"
@@ -1120,7 +1120,7 @@ LoadDensity reads from every common load-test source format.
 
 ```yaml
 # .pre-commit-config.yaml
-- repo: https://github.com/Integration-Automation/LoadDensity
+- repo: https://github.com/Jeffrey-Automations/LoadDensity
   rev: v1.0.0
   hooks:
     - id: loaddensity-lint
