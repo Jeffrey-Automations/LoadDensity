@@ -44,29 +44,31 @@ LoadDensity (`je_load_density`) started as a Locust wrapper and grew into a full
 - [Parameter Resolver](#parameter-resolver)
 - [Scenario Modes](#scenario-modes)
 - [Assertions & Extractors](#assertions--extractors)
+- [Load Shapes](#load-shapes)
+- [Think Time & Throttle](#think-time--throttle)
+- [Reliability](#reliability)
+- [SLA Gates & Regression Diff](#sla-gates--regression-diff)
 - [Reports](#reports)
+- [Percentile charts and dashboard](#percentile-charts-and-dashboard)
+- [Live Dashboard](#live-dashboard)
 - [Observability](#observability)
+- [Slack / Teams / StatsD](#slack--teams--statsd)
 - [Distributed Master / Worker](#distributed-master--worker)
 - [HAR Record / Replay](#har-record--replay)
+- [Importers](#importers)
+- [k6 / JMeter Importers](#k6--jmeter-importers)
+- [Auth](#auth)
 - [Persistent Records (SQLite)](#persistent-records-sqlite)
 - [MCP Server (for Claude)](#mcp-server-for-claude)
 - [Hardened Control Socket](#hardened-control-socket)
-- [SLA Gates & Regression Diff](#sla-gates--regression-diff)
-- [Load Shapes](#load-shapes)
-- [Think Time & Throttle](#think-time--throttle)
-- [Importers](#importers)
 - [Action JSON Linter, Schema & LSP](#action-json-linter-schema--lsp)
 - [GitHub Actions Annotations](#github-actions-annotations)
-- [Reliability](#reliability)
-- [Live Dashboard](#live-dashboard)
-- [Slack / Teams / StatsD](#slack--teams--statsd)
-- [Auth](#auth)
-- [k6 / JMeter Importers](#k6--jmeter-importers)
 - [GitHub Action & pre-commit](#github-action--pre-commit)
 - [VS Code Extension](#vs-code-extension)
 - [Examples & Local Lab](#examples--local-lab)
 - [GUI](#gui)
 - [CLI Usage](#cli-usage)
+- [Smoke tests](#smoke-tests)
 - [Test Record](#test-record)
 - [Exception Handling](#exception-handling)
 - [Logging](#logging)
@@ -109,7 +111,7 @@ LoadDensity (`je_load_density`) started as a Locust wrapper and grew into a full
 pip install je_load_density
 ```
 
-Pulls in [Locust](https://locust.io/), `defusedxml` and `je_action_core` (the action executor shared with APITestka, MailThunder and FileAutomation, itself dependency-free) — nothing else.
+Pulls in [Locust](https://locust.io/), `httpx` (the native asyncio engine and `bench`), `defusedxml` and `je_action_core` (the action executor shared with APITestka, MailThunder and FileAutomation, itself dependency-free) — nothing else.
 
 ### Optional extras
 
@@ -134,6 +136,17 @@ Install only the slices you use:
 | `charts` | `matplotlib` (chart-rendering reports) |
 | `yaml` | `pyyaml` (OpenAPI YAML loading) |
 | `faker` | `Faker` (powers `${faker.method}` placeholders) |
+| `http3` | `aioquic` (HTTP/3 user template) |
+| `amqp` / `nats` / `pulsar` | `pika` / `nats-py` / `pulsar-client` (message-broker user templates) |
+| `cassandra` / `elasticsearch` / `neo4j` / `couchbase` / `memcached` / `etcd` | The matching client libraries (data-store user templates; `etcd` uses `etcd3gw`) |
+| `ldap` / `snmp` / `modbus` / `opcua` / `coap` / `zmq` / `thrift` | `ldap3` / `pysnmp` / `pymodbus[serial]` / `asyncua` / `aiocoap` / `pyzmq` / `thriftpy2` |
+| `sftp` | `paramiko` (SFTP user template) |
+| `webpush` | `pywebpush` (Web Push user template) |
+| `datadog` | `ddtrace` |
+| `pdf` | `reportlab` (PDF report) |
+| `k8s` | `kopf` + `kubernetes` (Kubernetes operator in `deploy/`) |
+| `aws` / `gcp` / `azure` / `cloud` | `boto3` / `google-auth` / `azure-identity` + `azure-mgmt-containerinstance` / all three (cloud workers) |
+| `mcp` | Nothing: the MCP server needs no SDK; kept so old install commands still work |
 | `all` | Everything above |
 
 ```bash
@@ -152,7 +165,7 @@ pip install -e ".[all]"
 pip install -r requirements.txt
 ```
 
-Hard requirements: Python **3.11+**, `locust`, `defusedxml`, `je_action_core`.
+Hard requirements: Python **3.11+** (3.11 to 3.14), `locust`, `httpx>=0.27`, `defusedxml>=0.7.1`, `je_action_core>=0.0.2`.
 
 ## Architecture
 
@@ -607,6 +620,89 @@ Both run under Locust's `catch_response`; failed assertions surface in every rep
 
 Assertion types: `status_code`, `contains`, `not_contains`, `json_path`, `header`. Extractor sources: `json_path`, `header`, `status_code`.
 
+## Load Shapes
+
+```python
+start_test(
+    user_detail_dict={"user": "fast_http_user"},
+    load_shape="spike",
+    shape_config={"baseline_users": 20, "spike_users": 200,
+                  "spawn_rate": 50, "pre_seconds": 30,
+                  "spike_seconds": 30, "post_seconds": 30},
+    tasks=[...],
+)
+```
+
+Built-ins: `"stages"` (list of `{duration, users, spawn_rate}`),
+`"spike"`, `"soak"`. All return Locust `LoadTestShape` subclasses
+behind the scenes.
+
+## Think Time & Throttle
+
+```json
+[
+  {"method": "get", "request_url": "${var.base}/home",
+   "think_time": {"min": 0.5, "max": 1.5}},
+  {"method": "get", "request_url": "${var.base}/checkout",
+   "throttle": {"key": "checkout", "rps": 25, "burst": 5}}
+]
+```
+
+Both controls are per-task and resolved before the request fires.
+Throttle buckets are shared across users by `key`.
+
+## Reliability
+
+```python
+from je_load_density import (
+    AdaptiveRetryPolicy, run_with_retry,
+    install_failure_budget, install_network_conditioner,
+    with_watchdog,
+)
+
+# Adaptive retry — exponential backoff + jitter + per-error-class budget
+policy = AdaptiveRetryPolicy(transient_budget=5, flaky_budget=2,
+                              base_delay=0.1, max_delay=2.0)
+run_with_retry(lambda: do_request(), policy=policy)
+
+# Per-task retry (declarative)
+# task["retry"] = {"transient": 3, "flaky": 1, "base_delay": 0.2}
+
+# Failure budget — abort the run when 5% of the last 30s fail
+install_failure_budget(threshold=0.05, window_seconds=30,
+                       runner_quit_callback=lambda: env.runner.quit())
+
+# Network conditioner — inject latency / jitter / loss
+install_network_conditioner(latency_ms=50, jitter_ms=20, loss_rate=0.01,
+                             name_filter="/checkout")
+
+# Watchdog — hard-kill a hung CI run
+with_watchdog(lambda: execute_action(action_json), timeout_seconds=600)
+```
+
+## SLA Gates & Regression Diff
+
+```python
+from je_load_density import assert_sla, build_summary, diff_runs
+
+assert_sla([
+    {"type": "failure_rate", "value": 0.02},
+    {"type": "latency_p95", "value": 800},
+    {"type": "latency_p95", "name": "/checkout", "value": 500},
+    {"type": "requests", "op": "gte", "value": 1000},
+], summary=build_summary())
+
+report = diff_runs("loadtests.db",
+                   baseline_run_id=42, current_run_id=43,
+                   tolerance=0.10)
+if report["has_regressions"]:
+    raise SystemExit(report["regressions"])
+```
+
+Supported rule types: `latency_p50` / `_p90` / `_p95` / `_p99`,
+`latency_mean`, `failure_rate`, `requests`. `op` is `lt` (default
+`lte`), `gt`, `gte`. Per-endpoint rules pass `name`.
+
 ## Reports
 
 Six formats consumed from `test_record_instance`:
@@ -636,6 +732,34 @@ generate_summary_report("report-sum")    # totals + per-name p50/p90/p95/p99
 
 Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR` for the runners it starts, a report asked for under a relative name is written below that directory, and the path each generator returns is the one it wrote. An absolute name is used as given, and without the variable nothing changes.
 
+## Percentile charts and dashboard
+
+Qt, browser and `[charts]` PNG reports share request-start time buckets that include
+successful and failed requests. Charts show a p50 line, p50–p95 and p95–p99 bands,
+with RPS on a separate chart. Empty or unmeasured latency windows are gaps; timed
+requests still count toward throughput. Invalid/negative/nonfinite latency is
+excluded from latency statistics without dropping request counts.
+
+Live charts retain the newest 120 one-second buckets. PNG reports retain up to
+10,000 buckets by default; `generate_chart_report(..., bucket_size_seconds=1.0,
+max_buckets=10000)` controls the limits. Partial buckets use actual duration for
+RPS. Window percentiles use `round(p / 100 * (n - 1))` (Python ties-to-even);
+overall summary/card percentiles preserve linear interpolation. Report filenames,
+return keys and existing dashboard snapshot keys remain compatible;
+`latency_windows` adds bounded chart data. SSE clients can stream while other
+clients fetch snapshots, and stopping the dashboard closes the stream.
+
+The desktop GUI adds engine/load controls and isolated run processes with Start/Stop lifecycle.
+
+## Live Dashboard
+
+```python
+from je_load_density import start_dashboard
+
+start_dashboard(host="127.0.0.1", port=8765, refresh_seconds=1.0)
+# open http://127.0.0.1:8765 → /events streams JSON snapshots via SSE
+```
+
 ## Observability
 
 ```python
@@ -656,6 +780,18 @@ start_opentelemetry_exporter(endpoint="http://otel-collector:4317",
 | OTel | `loaddensity.requests`, `loaddensity.request.latency`, `loaddensity.response.size` |
 
 All three are loaded lazily and gated by the matching install extra.
+
+## Slack / Teams / StatsD
+
+```python
+from je_load_density import (
+    post_slack_summary, post_teams_summary, start_statsd_sink,
+)
+
+start_statsd_sink(host="dogstatsd", port=8125, prefix="loaddensity")
+post_slack_summary("https://hooks.slack.com/services/...")
+post_teams_summary("https://outlook.office.com/webhook/...")
+```
 
 ## Distributed Master / Worker
 
@@ -709,25 +845,6 @@ Finite-work leases and canonical worker-record aggregation remain pending.
 errors propagate after cleanup. `prepare_env` owns runner/UI/RPC/auxiliary tasks;
 direct `create_env` callers must call `cleanup_env(env)` when finished.
 
-## Percentile charts and dashboard
-
-Qt, browser and `[charts]` PNG reports share request-start time buckets that include
-successful and failed requests. Charts show a p50 line, p50–p95 and p95–p99 bands,
-with RPS on a separate chart. Empty or unmeasured latency windows are gaps; timed
-requests still count toward throughput. Invalid/negative/nonfinite latency is
-excluded from latency statistics without dropping request counts.
-
-Live charts retain the newest 120 one-second buckets. PNG reports retain up to
-10,000 buckets by default; `generate_chart_report(..., bucket_size_seconds=1.0,
-max_buckets=10000)` controls the limits. Partial buckets use actual duration for
-RPS. Window percentiles use `round(p / 100 * (n - 1))` (Python ties-to-even);
-overall summary/card percentiles preserve linear interpolation. Report filenames,
-return keys and existing dashboard snapshot keys remain compatible;
-`latency_windows` adds bounded chart data. SSE clients can stream while other
-clients fetch snapshots, and stopping the dashboard closes the stream.
-
-The desktop GUI adds engine/load controls and isolated run processes with Start/Stop lifecycle.
-
 ## HAR Record / Replay
 
 ```python
@@ -744,6 +861,68 @@ action_json = har_to_action_json(
 ```
 
 Captures from Chrome / Firefox DevTools, mitmproxy, Charles, etc. all work. Status codes flow through as `status_code` assertions on every generated task.
+
+## Importers
+
+```python
+from je_load_density import (
+    load_har, har_to_action_json,
+    load_postman_collection, postman_to_action_json,
+    load_openapi, openapi_to_action_json,
+    curl_to_task,
+)
+
+action_a = har_to_action_json(load_har("recording.har"))
+action_b = postman_to_action_json(load_postman_collection("collection.json"))
+action_c = openapi_to_action_json(load_openapi("openapi.yaml"))
+task     = curl_to_task("curl -X POST https://api/login -d '{\"x\":1}'")
+```
+
+OpenAPI substitutes `{param}` path segments with `${var.param}` so the
+caller can supply values via `register_variables`.
+
+## k6 / JMeter Importers
+
+```python
+from je_load_density import (
+    load_k6_script, k6_script_to_action_json,
+    load_jmeter_jmx, jmeter_to_action_json,
+)
+
+action = k6_script_to_action_json(load_k6_script("script.js"))
+action = jmeter_to_action_json(load_jmeter_jmx("plan.jmx"))
+```
+
+Combined with the existing HAR / Postman / OpenAPI / cURL importers,
+LoadDensity reads from every common load-test source format.
+
+## Auth
+
+```python
+from je_load_density import (
+    OAuth2Client, sign_jwt, sign_aws_request,
+)
+
+client = OAuth2Client("https://idp/token", "id", "secret", scope="read:x")
+token = client.get_client_credentials()  # cached for the lifetime of expires_in
+
+jwt = sign_jwt({"sub": "alice"}, secret="topsecret",
+                algorithm="HS256", expires_in_seconds=300)
+
+aws_headers = sign_aws_request(
+    method="GET",
+    url="https://s3.amazonaws.com/mybucket/key",
+    region="us-east-1", service="s3",
+    access_key="AK", secret_key="sk",
+)
+```
+
+mTLS:
+
+```json
+{"method": "get", "request_url": "https://mtls.api/x",
+ "cert": ["/etc/ssl/client.pem", "/etc/ssl/key.pem"]}
+```
 
 ## Persistent Records (SQLite)
 
@@ -803,6 +982,73 @@ python -m je_load_density serve \
 - Token also reads from the `LOAD_DENSITY_SOCKET_TOKEN` env var
 - Legacy unauthenticated mode preserved for backwards compatibility
 
+## Action JSON Linter, Schema & LSP
+
+```python
+from je_load_density import lint_action, export_schema
+
+findings = lint_action({"load_density": [["LD_typo"]]})
+# [{'rule': 'unknown-command', 'severity': 'error', ...}]
+
+export_schema("docs/reference/loaddensity-action-schema.json")
+```
+
+Stdlib LSP for editor integration:
+
+```bash
+python -m je_load_density.action_lsp   # or: loaddensity-lsp
+```
+
+`textDocument/completion` returns every `LD_*` command;
+`publishDiagnostics` runs the linter on every change.
+
+## GitHub Actions Annotations
+
+```python
+from je_load_density import emit_github_annotations
+
+emit_github_annotations(title="LoadDensity")
+# ::error title=LoadDensity::GET /checkout (HTTP 500): timeout
+```
+
+One `::error::` line per failure record; reviewers see them inline in
+the PR *Files Changed* view.
+
+## GitHub Action & pre-commit
+
+```yaml
+# .github/workflows/load.yml
+- uses: ./   # or: Jeffrey-Automations/LoadDensity@v1
+  with:
+    action-file: actions/smoke.json
+    extras: "metrics,websocket"
+    fail-on-error: "true"
+```
+
+```yaml
+# .pre-commit-config.yaml
+- repo: https://github.com/Jeffrey-Automations/LoadDensity
+  rev: v1.0.0
+  hooks:
+    - id: loaddensity-lint
+```
+
+## VS Code Extension
+
+`editors/vscode/` ships a minimal extension that launches
+`python -m je_load_density.action_lsp` over stdio for completion +
+diagnostics. Build with `npm install && npm run package` and install
+the resulting `.vsix`. The `.github/workflows/editors.yml` workflow packages it, checks the
+Chrome extension and builds the JetBrains plugin on every change under `editors/`.
+
+## Examples & Local Lab
+
+* [`examples/`](examples/) ships 12 runnable recipes (smoke, auth flow,
+  weighted mix, WebSocket, MQTT, Redis, spike shape, SLA gates, HAR /
+  Postman / OpenAPI imports).
+* [`docker/`](docker/) brings up httpbin, Mosquitto (MQTT), Redis,
+  Kafka, and Prometheus with one `docker compose up -d`.
+
 ## GUI
 
 ```bash
@@ -843,6 +1089,8 @@ python -m je_load_density serve [--host ...]    # start the control socket
 
 Legacy single-flag form (`-e/-d/-c/--execute_str`) is still accepted for backwards compatibility with downstream tools.
 
+Installing the package also adds three console scripts: `loaddensity` (the same as `python -m je_load_density`), `loaddensity-mcp` (the MCP server) and `loaddensity-lsp` (the action JSON language server).
+
 ## Smoke tests
 
 `run`, `run-dir`, `run-str` and legacy execute flags return a nonzero exit code when an action (including an SLA gate) fails. Actions in a file still run in order and produce their usual reports. The Python executor return format is preserved. Base installation includes httpx for the native async benchmark; HTTP/2 needs the `http2` extra.
@@ -882,7 +1130,7 @@ LoadDensityTestException
 └── CallbackExecutorException
 ```
 
-All custom exceptions inherit from `LoadDensityTestException`; catching that one class covers the public surface.
+These inherit from `LoadDensityTestException`, so catching that one class covers them. `LocustNotFoundException` is separate and derives from `Exception` directly.
 
 ## Logging
 
@@ -900,239 +1148,6 @@ It writes WARNING+ to stderr and INFO+ to `~/.je_load_density/logs/LoadDensity.l
 | Raspberry Pi | Tested on 3B+ and later |
 
 Python 3.11+ required.
-
-## SLA Gates & Regression Diff
-
-```python
-from je_load_density import assert_sla, build_summary, diff_runs
-
-assert_sla([
-    {"type": "failure_rate", "value": 0.02},
-    {"type": "latency_p95", "value": 800},
-    {"type": "latency_p95", "name": "/checkout", "value": 500},
-    {"type": "requests", "op": "gte", "value": 1000},
-], summary=build_summary())
-
-report = diff_runs("loadtests.db",
-                   baseline_run_id=42, current_run_id=43,
-                   tolerance=0.10)
-if report["has_regressions"]:
-    raise SystemExit(report["regressions"])
-```
-
-Supported rule types: `latency_p50` / `_p90` / `_p95` / `_p99`,
-`latency_mean`, `failure_rate`, `requests`. `op` is `lt` (default
-`lte`), `gt`, `gte`. Per-endpoint rules pass `name`.
-
-## Load Shapes
-
-```python
-start_test(
-    user_detail_dict={"user": "fast_http_user"},
-    load_shape="spike",
-    shape_config={"baseline_users": 20, "spike_users": 200,
-                  "spawn_rate": 50, "pre_seconds": 30,
-                  "spike_seconds": 30, "post_seconds": 30},
-    tasks=[...],
-)
-```
-
-Built-ins: `"stages"` (list of `{duration, users, spawn_rate}`),
-`"spike"`, `"soak"`. All return Locust `LoadTestShape` subclasses
-behind the scenes.
-
-## Think Time & Throttle
-
-```json
-[
-  {"method": "get", "request_url": "${var.base}/home",
-   "think_time": {"min": 0.5, "max": 1.5}},
-  {"method": "get", "request_url": "${var.base}/checkout",
-   "throttle": {"key": "checkout", "rps": 25, "burst": 5}}
-]
-```
-
-Both controls are per-task and resolved before the request fires.
-Throttle buckets are shared across users by `key`.
-
-## Importers
-
-```python
-from je_load_density import (
-    load_har, har_to_action_json,
-    load_postman_collection, postman_to_action_json,
-    load_openapi, openapi_to_action_json,
-    curl_to_task,
-)
-
-action_a = har_to_action_json(load_har("recording.har"))
-action_b = postman_to_action_json(load_postman_collection("collection.json"))
-action_c = openapi_to_action_json(load_openapi("openapi.yaml"))
-task     = curl_to_task("curl -X POST https://api/login -d '{\"x\":1}'")
-```
-
-OpenAPI substitutes `{param}` path segments with `${var.param}` so the
-caller can supply values via `register_variables`.
-
-## Action JSON Linter, Schema & LSP
-
-```python
-from je_load_density import lint_action, export_schema
-
-findings = lint_action({"load_density": [["LD_typo"]]})
-# [{'rule': 'unknown-command', 'severity': 'error', ...}]
-
-export_schema("docs/reference/loaddensity-action-schema.json")
-```
-
-Stdlib LSP for editor integration:
-
-```bash
-python -m je_load_density.action_lsp   # or: loaddensity-lsp
-```
-
-`textDocument/completion` returns every `LD_*` command;
-`publishDiagnostics` runs the linter on every change.
-
-## GitHub Actions Annotations
-
-```python
-from je_load_density import emit_github_annotations
-
-emit_github_annotations(title="LoadDensity")
-# ::error title=LoadDensity::GET /checkout (HTTP 500): timeout
-```
-
-One `::error::` line per failure record; reviewers see them inline in
-the PR *Files Changed* view.
-
-## Examples & Local Lab
-
-* [`examples/`](examples/) ships 12 runnable recipes (smoke, auth flow,
-  weighted mix, WebSocket, MQTT, Redis, spike shape, SLA gates, HAR /
-  Postman / OpenAPI imports).
-* [`docker/`](docker/) brings up httpbin, Mosquitto (MQTT), Redis,
-  Kafka, and Prometheus with one `docker compose up -d`.
-
-## Reliability
-
-```python
-from je_load_density import (
-    AdaptiveRetryPolicy, run_with_retry,
-    install_failure_budget, install_network_conditioner,
-    with_watchdog,
-)
-
-# Adaptive retry — exponential backoff + jitter + per-error-class budget
-policy = AdaptiveRetryPolicy(transient_budget=5, flaky_budget=2,
-                              base_delay=0.1, max_delay=2.0)
-run_with_retry(lambda: do_request(), policy=policy)
-
-# Per-task retry (declarative)
-# task["retry"] = {"transient": 3, "flaky": 1, "base_delay": 0.2}
-
-# Failure budget — abort the run when 5% of the last 30s fail
-install_failure_budget(threshold=0.05, window_seconds=30,
-                       runner_quit_callback=lambda: env.runner.quit())
-
-# Network conditioner — inject latency / jitter / loss
-install_network_conditioner(latency_ms=50, jitter_ms=20, loss_rate=0.01,
-                             name_filter="/checkout")
-
-# Watchdog — hard-kill a hung CI run
-with_watchdog(lambda: execute_action(action_json), timeout_seconds=600)
-```
-
-## Live Dashboard
-
-```python
-from je_load_density import start_dashboard
-
-start_dashboard(host="127.0.0.1", port=8765, refresh_seconds=1.0)
-# open http://127.0.0.1:8765 → /events streams JSON snapshots via SSE
-```
-
-## Slack / Teams / StatsD
-
-```python
-from je_load_density import (
-    post_slack_summary, post_teams_summary, start_statsd_sink,
-)
-
-start_statsd_sink(host="dogstatsd", port=8125, prefix="loaddensity")
-post_slack_summary("https://hooks.slack.com/services/...")
-post_teams_summary("https://outlook.office.com/webhook/...")
-```
-
-## Auth
-
-```python
-from je_load_density import (
-    OAuth2Client, sign_jwt, sign_aws_request,
-)
-
-client = OAuth2Client("https://idp/token", "id", "secret", scope="read:x")
-token = client.get_client_credentials()  # cached for the lifetime of expires_in
-
-jwt = sign_jwt({"sub": "alice"}, secret="topsecret",
-                algorithm="HS256", expires_in_seconds=300)
-
-aws_headers = sign_aws_request(
-    method="GET",
-    url="https://s3.amazonaws.com/mybucket/key",
-    region="us-east-1", service="s3",
-    access_key="AK", secret_key="sk",
-)
-```
-
-mTLS:
-
-```json
-{"method": "get", "request_url": "https://mtls.api/x",
- "cert": ["/etc/ssl/client.pem", "/etc/ssl/key.pem"]}
-```
-
-## k6 / JMeter Importers
-
-```python
-from je_load_density import (
-    load_k6_script, k6_script_to_action_json,
-    load_jmeter_jmx, jmeter_to_action_json,
-)
-
-action = k6_script_to_action_json(load_k6_script("script.js"))
-action = jmeter_to_action_json(load_jmeter_jmx("plan.jmx"))
-```
-
-Combined with the existing HAR / Postman / OpenAPI / cURL importers,
-LoadDensity reads from every common load-test source format.
-
-## GitHub Action & pre-commit
-
-```yaml
-# .github/workflows/load.yml
-- uses: ./   # or: Jeffrey-Automations/LoadDensity@v1
-  with:
-    action-file: actions/smoke.json
-    extras: "metrics,websocket"
-    fail-on-error: "true"
-```
-
-```yaml
-# .pre-commit-config.yaml
-- repo: https://github.com/Jeffrey-Automations/LoadDensity
-  rev: v1.0.0
-  hooks:
-    - id: loaddensity-lint
-```
-
-## VS Code Extension
-
-`editors/vscode/` ships a minimal extension that launches
-`python -m je_load_density.action_lsp` over stdio for completion +
-diagnostics. Build with `npm install && npm run package` and install
-the resulting `.vsix`. The `.github/workflows/editors.yml` workflow packages it, checks the
-Chrome extension and builds the JetBrains plugin on every change under `editors/`.
 
 ## More Modules
 
