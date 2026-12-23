@@ -34,24 +34,26 @@ def _response_fields(response, successful: bool) -> dict[str, object]:
 
 @events.request.add_listener
 def request_hook(
-    start_time,
-    url,
-    request_type,
-    name,
-    context,
-    response,
-    exception,
-    response_length,
-    response_time,
+    start_time=None,
+    url=None,
+    request_type="",
+    name="",
+    context=None,
+    response=None,
+    exception=None,
+    response_length=0,
+    response_time=0,
     **kwargs
 ):
     """
     Locust request hook
     將每個 request 的結果紀錄到 test_record_instance
+
+    User classes from outside this package leave out what Locust does not ask for, such as ``url``.
     """
 
     successful = exception is None
-    entry = {"Method": str(request_type), "test_url": str(url), "name": str(name)}
+    entry = {"Method": str(request_type), "test_url": str(name if url is None else url), "name": str(name)}
     entry.update(_response_fields(response, successful))
     entry.update(response_time_ms=float(response_time or 0), response_length=int(response_length or 0),
                  error=None if successful else str(exception), start_time=_epoch_seconds(start_time))

@@ -554,7 +554,7 @@ start_test(
 | 占位符 | 解析為 |
 |-------------|-------------|
 | `${var.NAME}` | 傳給 `register_variable(s)` 的值 |
-| `${env.NAME}` | 環境變數 `NAME` |
+| `${env.NAME}` | 環境變數 `NAME`。與 `${var.NAME}` 一樣,也可用於 `host`、`connection` 與資料庫來源的位址 |
 | `${csv.SOURCE.COL}` | CSV 源 `SOURCE` 的下一列(預設循環) |
 | `${faker.METHOD}` | `Faker().METHOD()`(延遲匯入) |
 | `${uuid()}` | 新的 UUID 4 字串 |

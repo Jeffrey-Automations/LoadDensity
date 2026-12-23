@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-27 | 2026-12-23 | Connection settings could not name the environment, and Locust ignored some of them | #bugfix #security #engine #protocols | [2026-12](2026-12.md) |
 | U-20261223-26 | 2026-12-23 | Run comparison missed new failures, and HTTP/3 users wrote to a closing connection | #bugfix #regression #http3 #asyncio | [2026-12](2026-12.md) |
 | U-20261223-25 | 2026-12-23 | Locust counted refused connections as successes, and most user types ignored host | #bugfix #http #protocols #results | [2026-12](2026-12.md) |
 | U-20261223-24 | 2026-12-23 | Pulsar kept no message that came after a timeout, LDAP failed outside Windows, canaries never passed | #bugfix #engine #protocols #sla | [2026-12](2026-12.md) |
@@ -177,7 +178,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 28 |
+| [2026-12.md](2026-12.md) | 2026-12 | 29 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

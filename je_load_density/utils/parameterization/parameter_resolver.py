@@ -88,8 +88,9 @@ class ParameterResolver:
 
         A recursive resolve call reuses one row for every ``${db.NAME.column}``
         field. Forked resolvers share row advancement. SQLAlchemy is a soft dependency.
+        ``connection_string`` may take its password from ``${env...}`` or a variable.
         """
-        rows = self._read_db(connection_string, query)
+        rows = self._read_db(self.resolve(connection_string), query)
         with self._lock:
             self._db_sources[name] = _RowProvider(rows, cycle)
 

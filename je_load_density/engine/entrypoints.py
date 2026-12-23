@@ -1,12 +1,14 @@
 """Scheduler selection without importing or patching the unselected engine."""
 
 import asyncio
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Mapping, Optional
 
 from je_load_density.utils.parameterization import get_resolver, register_variables, use_resolver
 from je_load_density.utils.test_record.run_state import name_targets, target_name
 from je_load_density.utils.test_record.test_record_class import test_record_instance
 from je_load_density.wrapper.user_template.scenario_runner import _coerce_tasks_payload
+
+_CONNECTION_SETTINGS = frozenset({"host", "base_url", "connection"})
 
 
 def start_test(
@@ -26,6 +28,8 @@ def start_test(
     ``PreflightError`` when one cannot be reached. A mapping sets ``targets`` and ``timeout``.
     ``fresh_records=True`` forgets the records of earlier runs in this process, so that reports
     made afterwards cover this run only.
+    ``host`` and ``connection`` may hold ``${env...}`` and ``${var...}`` placeholders, which are filled
+    in once. The returned ``user_detail`` shows them as they were given.
     """
     engine = kwargs.pop("engine", "locust")
     if engine not in {"locust", "asyncio"}:
@@ -33,6 +37,8 @@ def start_test(
     fresh_records = kwargs.pop("fresh_records", False)
     if not isinstance(fresh_records, bool):
         raise ValueError("fresh_records must be true or false")
+    given_detail = user_detail_dict
+    user_detail_dict, kwargs = _fill_connection_settings(user_detail_dict, kwargs)
     _check_reachable(kwargs.pop("preflight", None), user_detail_dict, engine, runner_mode, kwargs)
     if fresh_records:
         test_record_instance.clear_records()
@@ -50,8 +56,33 @@ def start_test(
         from je_load_density.wrapper.start_wrapper.locust_start import start_test as start_locust
 
         with target_name(_locust_target(user_detail_dict, kwargs)):
-            return start_locust(*arguments, **kwargs)
-    return _start_native(arguments, kwargs)
+            result = start_locust(*arguments, **kwargs)
+    else:
+        result = _start_native(arguments, kwargs)
+    return {**result, "user_detail": given_detail}
+
+
+def _fill_connection_settings(detail: dict, options: dict) -> tuple[dict, dict]:
+    """Return both with the variables and environment values that say where and how users connect."""
+    resolver = get_resolver().fork()
+    with use_resolver(resolver):
+        register_variables(options.get("variables") or {})
+
+    def fill(value: Any) -> Any:
+        if isinstance(value, str):
+            known = resolver.resolve_static(value)
+            return value if known is None else known
+        if isinstance(value, Mapping):
+            return {key: fill(item) for key, item in value.items()}
+        return value
+
+    def filled(settings: Mapping[str, Any]) -> dict:
+        return {key: fill(value) if key in _CONNECTION_SETTINGS else value for key, value in settings.items()}
+
+    detail = filled(detail)
+    if isinstance(detail.get("users"), list):
+        detail["users"] = [filled(entry) if isinstance(entry, Mapping) else entry for entry in detail["users"]]
+    return detail, filled(options)
 
 
 def _locust_target(detail: dict, options: dict) -> str:

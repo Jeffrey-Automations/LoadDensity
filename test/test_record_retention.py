@@ -152,3 +152,11 @@ def test_dashboard_snapshot_covers_dropped_records(monkeypatch):
     snapshot = live_dashboard.snapshot_metrics(window_seconds=5)
     assert snapshot["totals"]["requests"] == 100
     assert snapshot["rps"] == 1.0
+
+
+def test_events_with_only_the_arguments_of_locust_are_recorded():
+    test_record_instance.clear_records()
+    request_hook(request_type="PING", name="ping", response_time=1.5, response_length=0, exception=None, context={})
+    (record,) = test_record_instance.test_record_list
+    test_record_instance.clear_records()
+    assert (record["name"], record["test_url"], record["start_time"]) == ("ping", "ping", None)
