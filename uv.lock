@@ -16,12 +16,34 @@ constraints = [
 ]
 
 [[package]]
+name = "aio-pika"
+version = "10.2.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "aiormq" },
+    { name = "yarl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/78/ba/ae3010e2a788076e39a63bd7ba26571c64cf2e26cb8807ee875f1ee9774f/aio_pika-10.2.7.tar.gz", hash = "sha256:440ddd5081d62f1d4c8ad737226a158dc2794fdb2de712dd261cf07e2cc7f66c", size = 106654, upload-time = "2026-12-15T21:42:21.214Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a5/c0/312669230c86993e229eae5452cdece8c9ff85c5a6b1a364c74fa91e2b76/aio_pika-10.2.7-py3-none-any.whl", hash = "sha256:027bb75e9be4938f06e318cca4dee6868b34039f49250de245585364b23d42c3", size = 62614, upload-time = "2026-12-15T21:42:20.077Z" },
+]
+
+[[package]]
 name = "aiocoap"
 version = "0.4.17"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/1d/7c/10483df04d7910e21d55d47ab7c014fb02644b5b58ba741161360f8e9e8d/aiocoap-0.4.17.tar.gz", hash = "sha256:464c8d2b85ec1ef435dabeaa3fb6c8256b40fadfe6ce4ca83b93acb8d555f436", size = 313536, upload-time = "2025-11-05T01:25:36.641Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/6c/43/aa24717e6a12dd00e0a9bee405ef8d3b9643edac23876e949f23f46b55ff/aiocoap-0.4.17-py3-none-any.whl", hash = "sha256:9f8f5f09e8f2666b635d7f9c45db5d1d0e38d41479b2d83878678a9cdb5a8f3c", size = 247391, upload-time = "2025-11-05T01:25:34.704Z" },
+]
+
+[[package]]
+name = "aioftp"
+version = "0.28.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/ee/eafe937266180209a5d503c51693381e551d708cc933bb42436a3d11f5ca/aioftp-0.28.3.tar.gz", hash = "sha256:f054f3af285b4958621220f04ce755e58907140181e95efa859369091c92d040", size = 70933, upload-time = "2026-09-19T14:39:39.621Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3c/f0/a0d7a27907e2a825ee14ced143122eb3feff0f4b697f5ec76695dbb92dd2/aioftp-0.28.3-py3-none-any.whl", hash = "sha256:1d40f1a790efa614df1ffbd3ea68d6cebf8ce89ef544f234801d7e8950445638", size = 44445, upload-time = "2026-09-19T14:39:38.102Z" },
 ]
 
 [[package]]
@@ -194,6 +216,61 @@ wheels = [
 ]
 
 [[package]]
+name = "aioimaplib"
+version = "2.0.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d1/8e/8bb051d41c1b285cfb389c5728ba22e572db47952d6b19c2eee42d5780b2/aioimaplib-2.0.3.tar.gz", hash = "sha256:0a7c3e558af754a7ca8b5927be07c4ab6a0b7cd963174ca4290f6b0d51d4616b", size = 35840, upload-time = "2026-10-13T05:18:11.019Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/34/34/cfe20c82f447cf6224decb165ad9887e6c079cd1e21fffa2f9da41191b18/aioimaplib-2.0.3-py3-none-any.whl", hash = "sha256:799273d22cd1b57d8d2fba18376dc4a861ca5b90c548ffb53a003f2506ff64bc", size = 35246, upload-time = "2026-10-13T05:18:12.256Z" },
+]
+
+[[package]]
+name = "aiokafka"
+version = "0.15.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions", version = "4.15.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a5/4f/36c64527c239c847a35915e38a4a50b6a7bb0f7e569bfde377d60a2011f3/aiokafka-0.15.0.tar.gz", hash = "sha256:8457e45565544c0888679943a0de2a284526d2ce489ad861f4b740f2f58b5dd0", size = 633412, upload-time = "2026-10-28T17:05:25.935Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/83/fc/9563ed73effa2572bf5dabfa11b54cac535de7f0e0772cbd4860ba48edc7/aiokafka-0.15.0-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:bc9f5afaeaab11fa1d82c0e40d6ae8bde8006912118427bd76b59d12ad1403cf", size = 367762, upload-time = "2026-10-28T17:04:26.365Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/d5/97dae65d71424b8fac9e5b9bc7b7a69815802edfc6e4564fae8473d168b8/aiokafka-0.15.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:395f84f0cf4ed55af46e799eee394073f2a02b460e3921e9cb010c94afc15374", size = 371857, upload-time = "2026-10-28T17:04:28.172Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/f5/f398b439436cbc2c346523aad24fe9ed6f692d402deee3b0ca64a14fb35f/aiokafka-0.15.0-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:64cfcbd8459c9156f60071c420a92c9993c153896b4c1bccc64bb49a8e84d255", size = 1192822, upload-time = "2026-10-28T17:04:29.8Z" },
+    { url = "https://files.pythonhosted.org/packages/43/54/f1eae1f885929ac3a6d41a767d7b35396e543e9cca45a5afbe5eef53cc4a/aiokafka-0.15.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:5135f0abe9cd4218dc6171d02c12cd76258854489b5be21fb3bc9f2cd7cb33f7", size = 1173981, upload-time = "2026-10-28T17:04:31.503Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/54/b4e33cc229974fc141bcdc987398b0f2333fa96d637e192c68274c897b64/aiokafka-0.15.0-cp311-cp311-win32.whl", hash = "sha256:9baf427fcad30744a221d221e0efbcf544e9d0a1e93e223dfe2a6ce024e96290", size = 320056, upload-time = "2026-10-28T17:04:33.062Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/82/e4d9bcf2216625d7642c6ac1031759963abb50bcac9b8d76835778a76434/aiokafka-0.15.0-cp311-cp311-win_amd64.whl", hash = "sha256:4fee1a68043e4c78cdc173a5bd3e8dbaaf87ff2ef8f08c998859292b48c6d3b8", size = 339401, upload-time = "2026-10-28T17:04:34.788Z" },
+    { url = "https://files.pythonhosted.org/packages/16/20/2922672d944f6eea5c4d42b6e0167a4fc2cbb6efa191d89f7442ae16fb10/aiokafka-0.15.0-cp311-cp311-win_arm64.whl", hash = "sha256:1faccf072cdecfd342a439ce4914e90bca75120e8b120fa34ce8f91b68fffdad", size = 330505, upload-time = "2026-10-28T17:04:36.275Z" },
+    { url = "https://files.pythonhosted.org/packages/5d/89/0aa7c0deda8a4b607d229b042ed3a32f1bf2c9af9dbddaea3480ef41b65f/aiokafka-0.15.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:569d27eb1543819db1d35c0ba7a779a4992575debb3dcb012922efa5568de7ca", size = 370995, upload-time = "2026-10-28T17:04:37.887Z" },
+    { url = "https://files.pythonhosted.org/packages/d6/40/8251071571e9e0ace4a9b186e98064463009079023126dfe847a69482d9a/aiokafka-0.15.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:e726472daef51682b8e2045aab3cdcd68e4a0569492ddae91b162c39bbbb6682", size = 374198, upload-time = "2026-10-28T17:04:39.6Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/e0/4dda411739c635beb4c4cd89e344c98ea2d0aca1a0cac6678913c665211f/aiokafka-0.15.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:7f2f2084b6e1981cfc4a12600753ac2b6340029769bf058c69d58684a3ae7db4", size = 1255775, upload-time = "2026-10-28T17:04:41.239Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/3e/110f8e583af841c2489f770336abda23dcbe8353fbc09be64d75b728c89d/aiokafka-0.15.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:79a7b0110e377faf1932d91bea1f442d18e769241809a0b25df88552ad82a3b1", size = 1244651, upload-time = "2026-10-28T17:04:44.062Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/c1/66481fe97b15c9cae270141a9efcc5171cca464db360e9fafedea1d99f97/aiokafka-0.15.0-cp312-cp312-win32.whl", hash = "sha256:a4dab06d9d93cf7cf45cae295850273dc4cfcf055194a4b3baefe25d93235813", size = 320329, upload-time = "2026-10-28T17:04:45.55Z" },
+    { url = "https://files.pythonhosted.org/packages/62/6d/73c82e63854d5e714cefc5fd19bfab029ec750e065c592f3a611a1846c2e/aiokafka-0.15.0-cp312-cp312-win_amd64.whl", hash = "sha256:88acb9bdf8aaf2fe47de220ea218fa4646ed1cc8b23eb8337676f2c1b82d3618", size = 337252, upload-time = "2026-10-28T17:04:47.516Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/e3/e482fb144ba6b405b57b94482cf0e48f65b0aba5a69ed2dcdf1d9eab91da/aiokafka-0.15.0-cp312-cp312-win_arm64.whl", hash = "sha256:0dcb23b7d4dbdaed542307e3bd0b7b96b6a8493ca645d56c00c7680c666b74cf", size = 328737, upload-time = "2026-10-28T17:04:49.025Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/a9/e81f08131066c82b567e0ad3610a78804bd37e7a4647600766ccebe0533d/aiokafka-0.15.0-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:9ea881f33371358cf5de399a50607d57f66280d969efe2c75a38a5d7837103f6", size = 368262, upload-time = "2026-10-28T17:04:50.544Z" },
+    { url = "https://files.pythonhosted.org/packages/02/9d/6d998691abde9c343265bdf9b87f1f0464743f2093805c61ac2894943ea2/aiokafka-0.15.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:29a919268979e6f5dd68221e3df9de9dbf4db31aea24c8e6f1e75733605d9bae", size = 371185, upload-time = "2026-10-28T17:04:52.999Z" },
+    { url = "https://files.pythonhosted.org/packages/62/4c/6cd7f1fdc7888f0d3649e45a6fc9edc174528b6bd8f0e7135c6a5beddfd7/aiokafka-0.15.0-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:08fe870205ce05b5198c05e38a7617e9fe9bf9cb04a2eb67c4defdfcee212277", size = 1236113, upload-time = "2026-10-28T17:04:54.714Z" },
+    { url = "https://files.pythonhosted.org/packages/76/32/79bbe0f37a99dd404a4f5fd6c1080a95b3aa61369f7688f77878bbcf7c73/aiokafka-0.15.0-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:d3e34a77da9aa2f2c7db77df240b321964da8a8042a9c35d318e885a57bb42e4", size = 1225417, upload-time = "2026-10-28T17:04:56.172Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/f1/03b527bba6436ba7b353f29a0710be4c7547201137bcf07ea9cd554867b2/aiokafka-0.15.0-cp313-cp313-win32.whl", hash = "sha256:5bd1eae658c1e19c68d903d952ed90fa22a5378be43dc95d0bd0869d158df8b3", size = 319007, upload-time = "2026-10-28T17:04:57.732Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/d7/a0ff769e20b1d83c904c41505babf4ee2481d38c61d1319046aea0214c56/aiokafka-0.15.0-cp313-cp313-win_amd64.whl", hash = "sha256:e4979bc1335c1bd02d1ed71c5fd3d7eff58effc87f55cf081937f7b82594b54a", size = 334400, upload-time = "2026-10-28T17:04:59.145Z" },
+    { url = "https://files.pythonhosted.org/packages/46/14/6124d3c9e14ffbadd7c658576b556e2f63b0d83329f90b9cb7ad603d85fe/aiokafka-0.15.0-cp313-cp313-win_arm64.whl", hash = "sha256:1af146dfe9af17c6f6d275e67bd1e4a7e423e1101d89dc7140d943a00cb6a495", size = 326671, upload-time = "2026-10-28T17:05:00.633Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/1c/86fb264bc535a4ddccebe96a7e4816792a8d85fb1fe3b21742b72281b5aa/aiokafka-0.15.0-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:85c93160c2a46f2d4ae9b12c7c4f2ee6b0751802e458cdf70263643f9e22658b", size = 369167, upload-time = "2026-10-28T17:05:02.379Z" },
+    { url = "https://files.pythonhosted.org/packages/15/15/eb6a67017370d77a90fd3e926f069b7e7eaa486f405b5427e621187d6932/aiokafka-0.15.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:1f2206257c623e4d33a540dbc051763ff9a946ebd76095df5684b7eb19dd5691", size = 372222, upload-time = "2026-10-28T17:05:04.237Z" },
+    { url = "https://files.pythonhosted.org/packages/29/fd/24939034ccec013b473c7637589979ece3fd908333785f21b767cffd9021/aiokafka-0.15.0-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:bc028df26d700b32a4549658bcb9e9694109945460d1716c406e2d3ce035b0ec", size = 1233197, upload-time = "2026-10-28T17:05:05.9Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/c3/86138eda9303e19e5c04b9b904490d33bfec4a0a5b15010972b1c0fa3938/aiokafka-0.15.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f208274b4e4e852bad1763fd3c62884673021513f080b736a01c119d4792c63a", size = 1214948, upload-time = "2026-10-28T17:05:07.753Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/22/c5a446da5af5a42c0850c87f973619cbab396727e87711d01a2634c78e19/aiokafka-0.15.0-cp314-cp314-win32.whl", hash = "sha256:aebb59af49e216f6147888be66e7b04a4075f7ec857db9376801d7f1845c9a77", size = 321994, upload-time = "2026-10-28T17:05:09.34Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/4b/9a5391a1c1807edda3c80a9a6c0078af83f291cbc3b0ca5e477becf4c043/aiokafka-0.15.0-cp314-cp314-win_amd64.whl", hash = "sha256:2db1a5074691b1794d22943262124e2711704b27624765db792b4b80d57d58f4", size = 338337, upload-time = "2026-10-28T17:05:10.797Z" },
+    { url = "https://files.pythonhosted.org/packages/65/b0/f8973328bfb8e585c35cb499d1bbbfe3dd0d73258f05ac0ba706da63504e/aiokafka-0.15.0-cp314-cp314-win_arm64.whl", hash = "sha256:26d76a3b3171ef9d3b62a6a682c16ed887a7f3392a832db3aab26aa786355252", size = 331121, upload-time = "2026-10-28T17:05:12.823Z" },
+    { url = "https://files.pythonhosted.org/packages/75/e9/ff64de628ca7fc5f2cd1c897f23bb6b9385f592a661ae2ac34d657df4da4/aiokafka-0.15.0-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:742fe221d62ef49a5d32ac1cedecda4e132de6cb4aafc806c0e5c34fda35c47b", size = 369092, upload-time = "2026-10-28T17:05:14.407Z" },
+    { url = "https://files.pythonhosted.org/packages/a7/4a/ea053f98aab7253673ac10dba6ab0a3c6e3b31044973668e324b1fa7ec04/aiokafka-0.15.0-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:4bc41591dec727225799a7683e4b58ec653a172c46c383447bcb5e9904cb22ae", size = 371726, upload-time = "2026-10-28T17:05:15.938Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/67/94182b970f972cf2a23032982762ce597192c18e2936a9b899013ed60098/aiokafka-0.15.0-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:538d4609567d22db59a5d2a3a35a6c3fa9c5d27f63c0c177748580c53b6ec86a", size = 1233823, upload-time = "2026-10-28T17:05:17.581Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/e2/0fe112e0f2a2676d77f019b67dd104036283971b24c08182c95e3e89c9f1/aiokafka-0.15.0-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:6189daaa842e4c65c37a92e7c66f67968181f56935a9f82a82e4c37a32d9750f", size = 1238664, upload-time = "2026-10-28T17:05:19.325Z" },
+    { url = "https://files.pythonhosted.org/packages/91/d3/0acfd85d00f3abf1b1de663fdc0e41f542ec9390cbf097fa064a673bc64a/aiokafka-0.15.0-cp315-cp315-win32.whl", hash = "sha256:418a0e25c65c258c91c07c2e88537a8615b6deef65c380344116da9e52fbbf1a", size = 321896, upload-time = "2026-10-28T17:05:21.13Z" },
+    { url = "https://files.pythonhosted.org/packages/28/44/b6fcf0445f0c29a61c82172903927f206adcc1d80fe8e9446bf1e1bd2c9d/aiokafka-0.15.0-cp315-cp315-win_amd64.whl", hash = "sha256:27f476c53c1c9f5d51c7d353419911ba48fe93ff6f276a43ae5ca5c18c9293fc", size = 338146, upload-time = "2026-10-28T17:05:22.577Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/46/9a41fda4bdded7e30bb4f8e07121dc440c74c7f931afb192d44356312749/aiokafka-0.15.0-cp315-cp315-win_arm64.whl", hash = "sha256:342a2441776bebe0f9377f44e9482358e673252ef20dd869a8b5877c803abb6b", size = 330950, upload-time = "2026-10-28T17:05:24.375Z" },
+]
+
+[[package]]
 name = "aioquic"
 version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -220,6 +297,19 @@ wheels = [
 ]
 
 [[package]]
+name = "aiormq"
+version = "7.2.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pamqp" },
+    { name = "yarl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/39/73/6962cd1e2462da3aca2ba89fc69ecad6040cee629b1216aca2254b20aa85/aiormq-7.2.6.tar.gz", hash = "sha256:f3131d6e42bc3c2fb871242cab42a38f15d387ec04993ffbbf594baf5515bb8b", size = 81582, upload-time = "2026-11-30T18:58:42.085Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e5/9b/bf6a78e9c4539ec72a47c6f0b43fef6ba1c70756eba561979f7423bd5144/aiormq-7.2.6-py3-none-any.whl", hash = "sha256:ac30c21f773545f93b412a7bc7f958cec06690c136513ab29244bf5c1959da66", size = 40695, upload-time = "2026-11-30T18:58:40.584Z" },
+]
+
+[[package]]
 name = "aiosignal"
 version = "1.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -230,6 +320,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/61/62/06741b579156360248d1ec624842ad0edf697050bbaf7c3e46394e106ad1/aiosignal-1.4.0.tar.gz", hash = "sha256:f47eecd9468083c2029cc99945502cb7708b082c232f9aca65da147157b251c7", size = 25007, upload-time = "2025-07-03T22:54:43.528Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl", hash = "sha256:053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e", size = 7490, upload-time = "2025-07-03T22:54:42.156Z" },
+]
+
+[[package]]
+name = "aiosmtplib"
+version = "5.1.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9b/5c/9cabc5db6d607616e81ba6d8f1f231cd5a75955807a308c1090a59072d6d/aiosmtplib-5.1.3.tar.gz", hash = "sha256:ac2b418d3260ba62d9cfd0fe7359726e9dc009a4e8e8d9909fdfae332f522a7c", size = 77010, upload-time = "2026-09-08T02:11:20.532Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9c/0a/b56ab8163d54960337fdca475d3dfd56c8badf6172e79cf2ad00d5335dc1/aiosmtplib-5.1.3-py3-none-any.whl", hash = "sha256:f7d76ce3d4995a65a178c1f11e1bd1607706b921d00cb768e7a2c7f7ef5517a8", size = 30116, upload-time = "2026-09-08T02:11:19.352Z" },
 ]
 
 [[package]]
@@ -283,6 +382,20 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/a5/ae/136395dfbfe00dfc94da3f3e136d0b13f394cba8f4841120e34226265780/async_timeout-5.0.1.tar.gz", hash = "sha256:d9321a7a3d5a6a5e187e824d2fa0793ce379a202935782d555d6e9d2735677d3", size = 9274, upload-time = "2024-11-06T16:41:39.6Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/fe/ba/e2081de779ca30d473f21f5b30e0e737c438205440784c7dfc81efc2b029/async_timeout-5.0.1-py3-none-any.whl", hash = "sha256:39e3809566ff85354557ec2398b55e096c8364bacac9405a7a1fa429e77fe76c", size = 6233, upload-time = "2024-11-06T16:41:37.9Z" },
+]
+
+[[package]]
+name = "asyncssh"
+version = "2.25.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "typing-extensions", version = "4.15.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13' or python_full_version >= '3.15'" },
+    { name = "typing-extensions", version = "4.16.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13' and python_full_version < '3.15'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/35/55/ba64918fc974ebd7c835d5e8ad9ddb34dd829e7269ef1ec0fdee36949700/asyncssh-2.25.0.tar.gz", hash = "sha256:361d3021960ad426a9fca3d2f07d3afbced6f4aa7d29f3c8148ac829a4fdb789", size = 672318, upload-time = "2026-12-19T00:19:28.629Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5f/cd/f1b802b2ad284986ef9a296528f8f9389bc7db00619dd2fa97b3f128e91f/asyncssh-2.25.0-py3-none-any.whl", hash = "sha256:2626c70f7af6f1fece861d5cd00126cf438746f3df5260faf60c4a2dbc2b3cb4", size = 422478, upload-time = "2026-12-19T00:19:27.356Z" },
 ]
 
 [[package]]
@@ -1902,8 +2015,14 @@ dependencies = [
 
 [package.optional-dependencies]
 all = [
+    { name = "aio-pika" },
     { name = "aiocoap" },
+    { name = "aioftp" },
+    { name = "aioimaplib" },
+    { name = "aiokafka" },
     { name = "aioquic" },
+    { name = "aiosmtplib" },
+    { name = "asyncssh" },
     { name = "asyncua" },
     { name = "azure-identity" },
     { name = "azure-mgmt-containerinstance" },
@@ -1947,10 +2066,12 @@ all = [
     { name = "reportlab" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "thriftpy2" },
+    { name = "tornado", marker = "sys_platform == 'win32'" },
     { name = "websocket-client" },
     { name = "websockets" },
 ]
 amqp = [
+    { name = "aio-pika" },
     { name = "pika" },
 ]
 auth = [
@@ -1993,6 +2114,9 @@ etcd = [
 faker = [
     { name = "faker" },
 ]
+ftp = [
+    { name = "aioftp" },
+]
 gcp = [
     { name = "google-auth" },
 ]
@@ -2009,11 +2133,15 @@ http2 = [
 http3 = [
     { name = "aioquic" },
 ]
+imap = [
+    { name = "aioimaplib" },
+]
 k8s = [
     { name = "kopf" },
     { name = "kubernetes" },
 ]
 kafka = [
+    { name = "aiokafka" },
     { name = "kafka-python" },
 ]
 ldap = [
@@ -2067,7 +2195,11 @@ reliability = [
     { name = "psutil" },
 ]
 sftp = [
+    { name = "asyncssh" },
     { name = "paramiko" },
+]
+smtp = [
+    { name = "aiosmtplib" },
 ]
 snmp = [
     { name = "pysnmp" },
@@ -2090,14 +2222,27 @@ yaml = [
 ]
 zmq = [
     { name = "pyzmq" },
+    { name = "tornado", marker = "sys_platform == 'win32'" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "aio-pika", marker = "extra == 'all'", specifier = ">=9.4" },
+    { name = "aio-pika", marker = "extra == 'amqp'", specifier = ">=9.4" },
     { name = "aiocoap", marker = "extra == 'all'", specifier = ">=0.4" },
     { name = "aiocoap", marker = "extra == 'coap'", specifier = ">=0.4" },
+    { name = "aioftp", marker = "extra == 'all'", specifier = ">=0.22" },
+    { name = "aioftp", marker = "extra == 'ftp'", specifier = ">=0.22" },
+    { name = "aioimaplib", marker = "extra == 'all'", specifier = ">=2.0" },
+    { name = "aioimaplib", marker = "extra == 'imap'", specifier = ">=2.0" },
+    { name = "aiokafka", marker = "extra == 'all'", specifier = ">=0.12" },
+    { name = "aiokafka", marker = "extra == 'kafka'", specifier = ">=0.12" },
     { name = "aioquic", marker = "extra == 'all'", specifier = ">=0.9" },
     { name = "aioquic", marker = "extra == 'http3'", specifier = ">=0.9" },
+    { name = "aiosmtplib", marker = "extra == 'all'", specifier = ">=3.0" },
+    { name = "aiosmtplib", marker = "extra == 'smtp'", specifier = ">=3.0" },
+    { name = "asyncssh", marker = "extra == 'all'", specifier = ">=2.18" },
+    { name = "asyncssh", marker = "extra == 'sftp'", specifier = ">=2.18" },
     { name = "asyncua", marker = "extra == 'all'", specifier = ">=1.0" },
     { name = "asyncua", marker = "extra == 'opcua'", specifier = ">=1.0" },
     { name = "azure-identity", marker = "extra == 'all'", specifier = ">=1.15" },
@@ -2170,8 +2315,8 @@ requires-dist = [
     { name = "protobuf", marker = "extra == 'grpc'", specifier = ">=4.25" },
     { name = "psutil", marker = "extra == 'all'", specifier = ">=5.9" },
     { name = "psutil", marker = "extra == 'reliability'", specifier = ">=5.9" },
-    { name = "pulsar-client", marker = "extra == 'all'", specifier = ">=3.4" },
-    { name = "pulsar-client", marker = "extra == 'pulsar'", specifier = ">=3.4" },
+    { name = "pulsar-client", marker = "extra == 'all'", specifier = ">=3.9" },
+    { name = "pulsar-client", marker = "extra == 'pulsar'", specifier = ">=3.9" },
     { name = "pymemcache", marker = "extra == 'all'", specifier = ">=4.0" },
     { name = "pymemcache", marker = "extra == 'memcached'", specifier = ">=4.0" },
     { name = "pymodbus", extras = ["serial"], marker = "extra == 'all'", specifier = ">=3.5" },
@@ -2196,12 +2341,14 @@ requires-dist = [
     { name = "sqlalchemy", extras = ["asyncio"], marker = "extra == 'sql'", specifier = ">=2.0" },
     { name = "thriftpy2", marker = "extra == 'all'", specifier = ">=0.4" },
     { name = "thriftpy2", marker = "extra == 'thrift'", specifier = ">=0.4" },
+    { name = "tornado", marker = "sys_platform == 'win32' and extra == 'all'", specifier = ">=6.4" },
+    { name = "tornado", marker = "sys_platform == 'win32' and extra == 'zmq'", specifier = ">=6.4" },
     { name = "websocket-client", marker = "extra == 'all'", specifier = ">=1.6" },
     { name = "websocket-client", marker = "extra == 'websocket'", specifier = ">=1.6" },
     { name = "websockets", marker = "extra == 'all'", specifier = ">=13.0" },
     { name = "websockets", marker = "extra == 'websocket'", specifier = ">=13.0" },
 ]
-provides-extras = ["gui", "websocket", "grpc", "mqtt", "redis", "kafka", "sql", "mongo", "http2", "prometheus", "opentelemetry", "metrics", "charts", "yaml", "auth", "reliability", "faker", "mcp", "http3", "amqp", "nats", "pulsar", "cassandra", "elasticsearch", "coap", "sftp", "datadog", "pdf", "k8s", "ldap", "snmp", "modbus", "opcua", "zmq", "thrift", "memcached", "neo4j", "couchbase", "etcd", "webpush", "aws", "gcp", "azure", "cloud", "all"]
+provides-extras = ["gui", "websocket", "grpc", "mqtt", "redis", "kafka", "sql", "mongo", "http2", "prometheus", "opentelemetry", "metrics", "charts", "yaml", "auth", "reliability", "faker", "mcp", "http3", "amqp", "nats", "pulsar", "cassandra", "elasticsearch", "coap", "sftp", "ftp", "smtp", "imap", "datadog", "pdf", "k8s", "ldap", "snmp", "modbus", "opcua", "zmq", "thrift", "memcached", "neo4j", "couchbase", "etcd", "webpush", "aws", "gcp", "azure", "cloud", "all"]
 
 [[package]]
 name = "jinja2"
@@ -3070,6 +3217,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/39/15/0a6214e76d4d32e7f663b109cf71fb22561c2be0f701d67f93950cd40542/paho_mqtt-2.1.0.tar.gz", hash = "sha256:12d6e7511d4137555a3f6ea167ae846af2c7357b10bc6fa4f7c3968fc1723834", size = 148848, upload-time = "2024-04-29T19:52:55.591Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c4/cb/00451c3cf31790287768bb12c6bec834f5d292eaf3022afc88e14b8afc94/paho_mqtt-2.1.0-py3-none-any.whl", hash = "sha256:6db9ba9b34ed5bc6b6e3812718c7e06e2fd7444540df2455d2c51bd58808feee", size = 67219, upload-time = "2024-04-29T19:52:48.345Z" },
+]
+
+[[package]]
+name = "pamqp"
+version = "6.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/ce/0bf7c22e0609798d79e7609842d93497002e563ad9d693d085687c758388/pamqp-6.0.0.tar.gz", hash = "sha256:3a6bde25adc93fc43755b16433f8f65aa761b43664d55f10c0e4cb1e4313eb94", size = 138642, upload-time = "2026-11-16T16:44:14.351Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/61/88/2f5e16eede479d4a20267f2715a80d89f12f6f20d4c436ed878f9a370f05/pamqp-6.0.0-py3-none-any.whl", hash = "sha256:28b6e4656b6a50463f3db9277d3410064fe8b0befa34a19ab71d83195215ec96", size = 33125, upload-time = "2026-11-16T16:44:13.066Z" },
 ]
 
 [[package]]
@@ -4229,6 +4385,23 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/6d/c9/824f668120b4e70960dc69d019a6dda338471453f0e91dc1867bf357e688/thriftpy2-0.7.1-cp314-cp314t-win32.whl", hash = "sha256:c9958c339543d26ee46dc32d2fbff86ae0683be01cd885c5f525deff8a552230", size = 1032371, upload-time = "2026-09-05T07:03:44.105Z" },
     { url = "https://files.pythonhosted.org/packages/68/1b/d1db52bcae6c48e01b46925c05f71af2f562083a0180014454d4e8e48aaa/thriftpy2-0.7.1-cp314-cp314t-win_amd64.whl", hash = "sha256:0b40b85dc1c8d04c0113e1a23b2346dec66d536fb61898cd1ef1aa114b055ce5", size = 1064497, upload-time = "2026-09-05T07:03:45.652Z" },
     { url = "https://files.pythonhosted.org/packages/d2/7e/524a18458e68cd64b447883599233c370a8f8dba7e61714109210df39e3a/thriftpy2-0.7.1-cp314-cp314t-win_arm64.whl", hash = "sha256:8ddf7b950ddf149d0293cbd7e8671cb7af39f44c1095acf49da3cdf9ca75dd1d", size = 1029994, upload-time = "2026-09-05T07:03:47.1Z" },
+]
+
+[[package]]
+name = "tornado"
+version = "6.6.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d9/6b/2d39e2981c79955ae24297126a381653932c737d67fb9344759798a1fe50/tornado-6.6.2.tar.gz", hash = "sha256:1e33a35c0c4add27f741305ba03a8730db5d15d2198c7bb85101843822bd1595", size = 633019, upload-time = "2026-12-02T19:31:21.471Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e8/98/a92602f37b8ef1f96d0c386ee9dc149ab24e50a710e69bce18d1f7e029df/tornado-6.6.2-cp311-abi3-win32.whl", hash = "sha256:cb606c1a5707d776c493381543948fd11bcbb6c862b615cb03900b9ab623ea65", size = 543681, upload-time = "2026-12-02T19:30:35.484Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/36/b803e8e9a05eeea529d3f9928c304dce55e11d5cd09f35ee9cea66c15717/tornado-6.6.2-cp311-abi3-win_amd64.whl", hash = "sha256:a45c671e60d7332b5ee722f49b6ae30d343ffb371902b8b56f544676bf2fcaf5", size = 543928, upload-time = "2026-12-02T19:30:36.904Z" },
+    { url = "https://files.pythonhosted.org/packages/8e/8a/aaf2b6d635585a38657c28148fe673ae799cb803a59d0c1742de4332869a/tornado-6.6.2-cp311-abi3-win_arm64.whl", hash = "sha256:be3d8ed2f637466a600f02f0028b81a8ce1311aee6857f7fc04877fe8b58629d", size = 544147, upload-time = "2026-12-02T19:30:38.233Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/26/6075dc94ae09c63a4a2a838f6180680210b3b0f6012d08ce5fce9928d625/tornado-6.6.2-cp314-cp314t-win32.whl", hash = "sha256:8a68d73d1026ecd7a7bccb6064211b7bb882a143a5750783ebcd62ac2f6dbd57", size = 543481, upload-time = "2026-12-02T19:30:56.322Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/03/ee4dd39dc24b4ec075d6d57a55ce5c8770f1012b9f13ed2ba87e7df69bda/tornado-6.6.2-cp314-cp314t-win_amd64.whl", hash = "sha256:0ec44d894b53eff86eeee73f66b21b73333716457f659e3b13a37bd898d275d7", size = 543789, upload-time = "2026-12-02T19:30:57.727Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/00/895b31638c977f471eda91380fcce57d699b81c3b0048817d9ed5853098b/tornado-6.6.2-cp314-cp314t-win_arm64.whl", hash = "sha256:75a92a55ef2c0bb5add8d3ed71d41dd11866f8b7c1cf446fc0816190be236a11", size = 543992, upload-time = "2026-12-02T19:30:59.34Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/3c/5c3382f601dc623ddde59aba4bb3429cf493782970d1ef2dc1e7fd03734b/tornado-6.6.2-cp315-cp315t-win32.whl", hash = "sha256:3318cfc35e26485cf438f9d0f05fa8a90d312a5434a4d4c5780e757f7e7d1482", size = 543481, upload-time = "2026-12-02T19:31:17.279Z" },
+    { url = "https://files.pythonhosted.org/packages/96/9d/a267f6f264f4865721c0e302326dd640d04c5a0cbd7376394c443e2464c2/tornado-6.6.2-cp315-cp315t-win_amd64.whl", hash = "sha256:f0b42d816d789f022a7fddacac5e9c44cc8b6d454044fc49bf486ac0c19fb796", size = 543777, upload-time = "2026-12-02T19:31:18.625Z" },
+    { url = "https://files.pythonhosted.org/packages/1e/98/7fda11f54b5c34546dd7c29431ef4b45b4da3025b81ff16cef311d5da9e6/tornado-6.6.2-cp315-cp315t-win_arm64.whl", hash = "sha256:6f2276c99b391103c8e28799523160b9684b55f68b1e4e87520a10f193a4fcef", size = 543990, upload-time = "2026-12-02T19:31:20.077Z" },
 ]
 
 [[package]]

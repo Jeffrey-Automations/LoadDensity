@@ -13,7 +13,6 @@ A ``connection`` dict given to the setter supplies default step fields; keys in 
 
 import smtplib
 import time
-from email.message import EmailMessage
 from typing import Any, Callable, Dict, Optional
 
 from locust import User, between, task
@@ -28,6 +27,7 @@ from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     coerce_response_length,
     fire_request_event,
+    mail_message,
     run_template_tasks,
     with_connection_defaults,
 )
@@ -40,19 +40,6 @@ def set_wrapper_smtp_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_csv_sources(kwargs["csv_sources"])
     locust_wrapper_proxy.get_user("smtp_user").configure(user_detail_dict, **kwargs)
     return SmtpUserWrapper
-
-
-def _build_message(step: Dict[str, Any]) -> EmailMessage:
-    message = EmailMessage()
-    message["From"] = step.get("from", "")
-    to_value = step.get("to", [])
-    if isinstance(to_value, list):
-        message["To"] = ", ".join(to_value)
-    else:
-        message["To"] = str(to_value)
-    message["Subject"] = step.get("subject", "")
-    message.set_content(step.get("body", ""))
-    return message
 
 
 class SmtpUserWrapper(User):
@@ -87,7 +74,7 @@ class SmtpUserWrapper(User):
         """Send the message and return its bytes, whose length is the step's response length."""
         if self._client is None:
             raise RuntimeError("smtp client not connected")
-        message = _build_message(step)
+        message = mail_message(step)
         self._client.send_message(message)
         return message.as_bytes()
 

@@ -10,8 +10,9 @@ import asyncio
 import inspect
 import json
 import time
+from email.message import EmailMessage
 from functools import partial
-from typing import Any, Callable, Coroutine, Dict, Optional, TypeVar
+from typing import Any, Callable, Coroutine, Dict, Mapping, Optional, TypeVar
 
 from je_load_density.engine.thread_pool import run_inline
 from je_load_density.utils.logging.loggin_instance import load_density_logger
@@ -132,6 +133,29 @@ def payload_bytes(value: Any) -> bytes:
     if isinstance(value, (dict, list)):
         return json.dumps(value).encode("utf-8")
     return str(value).encode("utf-8")
+
+
+def mail_message(step: Mapping[str, Any]) -> EmailMessage:
+    """Build the message of a step from its ``from``, ``to`` (one address or a list), ``subject`` and ``body``."""
+    message = EmailMessage()
+    receivers = step.get("to", [])
+    message["From"] = step.get("from", "")
+    message["To"] = ", ".join(receivers) if isinstance(receivers, list) else str(receivers)
+    message["Subject"] = step.get("subject", "")
+    message.set_content(step.get("body", ""))
+    return message
+
+
+def check_ldap_result(connection: Any) -> None:
+    """Raise ``RuntimeError`` when the server refused the last operation, which ldap3 only returns.
+
+    ldap3's own ``raise_exceptions`` is not used: with it, connecting to a server that hides its schema fails.
+    """
+    from ldap3.core.results import DO_NOT_RAISE_EXCEPTIONS
+
+    result = connection.result
+    if result["result"] not in DO_NOT_RAISE_EXCEPTIONS:
+        raise RuntimeError(f"ldap refused: {result['description']} {result['message'] or ''}".rstrip())
 
 
 def modbus_unit(method: Callable[..., Any], step: Dict[str, Any]) -> Dict[str, int]:

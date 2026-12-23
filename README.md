@@ -124,7 +124,7 @@ Install only the slices you use:
 | `grpc` | `grpcio` + `protobuf` (gRPC user template) |
 | `mqtt` | `paho-mqtt` (MQTT user template) |
 | `redis` | `redis` (Redis user template) |
-| `kafka` | `kafka-python` (Kafka user template) |
+| `kafka` | `kafka-python` (Kafka user template) and `aiokafka` (the same on the asyncio engine) |
 | `sql` | `sqlalchemy` (SQL user template + `${db.*}` placeholder) |
 | `mongo` | `pymongo` (MongoDB user template) |
 | `http2` | `httpx[http2]` (Async HTTP/2 user template) |
@@ -137,10 +137,11 @@ Install only the slices you use:
 | `yaml` | `pyyaml` (OpenAPI YAML loading) |
 | `faker` | `Faker` (powers `${faker.method}` placeholders) |
 | `http3` | `aioquic` (HTTP/3 user template) |
-| `amqp` / `nats` / `pulsar` | `pika` / `nats-py` / `pulsar-client` (message-broker user templates) |
+| `amqp` / `nats` / `pulsar` | `pika` and `aio-pika` / `nats-py` / `pulsar-client` (message-broker user templates; `aio-pika` on the asyncio engine) |
 | `cassandra` / `elasticsearch` / `neo4j` / `couchbase` / `memcached` / `etcd` | The matching client libraries (data-store user templates; `etcd` uses `etcd3gw`) |
 | `ldap` / `snmp` / `modbus` / `opcua` / `coap` / `zmq` / `thrift` | `ldap3` / `pysnmp` / `pymodbus[serial]` / `asyncua` / `aiocoap` / `pyzmq` / `thriftpy2` |
-| `sftp` | `paramiko` (SFTP user template) |
+| `sftp` | `paramiko` (SFTP user template) and `asyncssh` (the same on the asyncio engine) |
+| `ftp` / `smtp` / `imap` | `aioftp` / `aiosmtplib` / `aioimaplib` (only the asyncio engine needs them; Locust uses the standard library) |
 | `webpush` | `pywebpush` (Web Push user template) |
 | `datadog` | `ddtrace` |
 | `pdf` | `reportlab` (PDF report) |
@@ -1276,12 +1277,9 @@ Added in the 2026-05 expansion. Each one is imported lazily and needs only its o
   optional canonical recording remain available. `requests` retains its success-count meaning;
   `summary.totals.requests` counts all measured attempts.
 
-  Besides HTTP the engine runs `apns_user`, `coap_user`, `consul_user`, `elasticsearch_user`, `etcd_user`,
-  `fcm_user`, `fuzz_http_user`, `graphql_ws_user`, `grpc_user`, `modbus_user`, `mongo_user`, `neo4j_user`,
-  `opcua_user`, `redis_user`, `snmp_user`, `soap_user`, `socket_user`, `sql_user`, `sse_user`, `vault_user`,
-  `webpush_user` and `websocket_user`, with the task fields of their Locust versions, and `users` mixes
-  them. Other user types need Locust.
-  `grpc_user` needs a process that has not imported Locust. The `bench` subcommand wraps native execution:
+  Every user type runs on both engines with the same task fields, and `users` mixes them. `grpc_user`,
+  `ldap_user` and `cassandra_user` (and on Windows `zmq_user`) wait in threads, so they need a process that
+  has not imported Locust. The `bench` subcommand wraps native execution:
 
   Selecting Locust patches its interpreter. Run native I/O in a fresh interpreter
   after Locust; CLI `bench` and the desktop supervisor provide this isolation.

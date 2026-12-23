@@ -1,10 +1,22 @@
 """What the tests of the asyncio engine's protocol sessions share: servers in the same event loop, and a user."""
 
 import asyncio
+import datetime
+import ipaddress
+import socket
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from je_load_density.engine.protocols import session_class
 from je_load_density.engine.thread_pool import usable_thread_pool
+
+
+def run(main):
+    """``asyncio.run`` for a test with a server: name lookups work although another test imported Locust."""
+    async def inside():
+        with usable_thread_pool(asyncio.get_running_loop()):
+            return await main
+
+    return asyncio.run(inside())
 
 
 async def measure(user, steps, host="", connection=None):
@@ -35,6 +47,12 @@ async def tcp_server(handler):
         yield server.sockets[0].getsockname()[1]
     finally:
         server.close()
+
+
+def free_port():
+    """A TCP port of this machine that nobody listens on right now."""
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        return listener.getsockname()[1]
 
 
 def errors(attempts):
@@ -77,3 +95,34 @@ def run_http(user, answers, steps, **options):
                 for step in steps], host=f"http://127.0.0.1:{port}", **options)
 
     return asyncio.run(run()), server.requests
+
+
+def write_certificate(directory):
+    """Self-signed certificate for 127.0.0.1; returns ``(cert_path, key_path)``."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(minutes=5))
+        .not_valid_after(now + datetime.timedelta(days=1))
+        .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), False)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+        .sign(key, hashes.SHA256())
+    )
+    cert_path = directory / "cert.pem"
+    key_path = directory / "key.pem"
+    cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    key_path.write_bytes(key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
+    ))
+    return cert_path, key_path

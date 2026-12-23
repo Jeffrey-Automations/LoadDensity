@@ -3,8 +3,10 @@
 import asyncio
 import importlib
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import AsyncExitStack
+from functools import partial
 from types import ModuleType
 from typing import Any, ClassVar
 
@@ -110,7 +112,7 @@ class ProtocolSession:
             number(step["timeout"], "timeout", minimum=0.000001)
         validate_flow(step)
 
-    def label(self, method: str, step: Mapping[str, Any]) -> tuple[str, str]:
+    def label(self, method: str, _step: Mapping[str, Any]) -> tuple[str, str]:
         """Return the request's default name and its URL."""
         return method, method
 
@@ -147,15 +149,17 @@ class ClientSession(ProtocolSession):
     """A session around one client object: the step ``connect`` opens it, or else the first step that needs it.
 
     A subclass creates the client in :meth:`build`, connects it in :meth:`start` and ends it in
-    :meth:`shut`. ``drop_on_timeout`` closes a connection whose answer did not come in time, for
-    protocols that would take the late answer for that of the next request.
+    :meth:`shut`; or it does the first two in :meth:`open`. ``lost_after`` lists the errors after which
+    the connection is not used again. With ``TimeoutError`` in it, a late answer is never taken for
+    that of the next request.
     """
 
-    drop_on_timeout: ClassVar[bool] = False
+    lost_after: ClassVar[tuple[type[BaseException], ...]] = ()
 
     def __init__(self, host: str = "", connection: Mapping[str, Any] | None = None) -> None:
         super().__init__(host, connection)
         self._client: Any = None
+        self._target: Mapping[str, Any] = {}
 
     def build(self, step: Mapping[str, Any]) -> Any:
         """Create the client for the server that ``step`` names."""
@@ -163,6 +167,16 @@ class ClientSession(ProtocolSession):
 
     async def start(self, client: Any, step: Mapping[str, Any]) -> None:
         """Connect ``client``; clients that connect with their first request need nothing."""
+
+    async def open(self, step: Mapping[str, Any]) -> Any:
+        """Return a connected client for the server that ``step`` names."""
+        client = self.build(step)
+        try:
+            await self.start(client, step)
+        except BaseException:
+            await self._end(client)
+            raise
+        return client
 
     async def shut(self, client: Any) -> None:
         """End ``client``."""
@@ -173,39 +187,38 @@ class ClientSession(ProtocolSession):
         return True
 
     async def client(self, step: Mapping[str, Any]) -> Any:
-        """Return the user's client, connected."""
+        """Return the user's client. A new one goes where the last ``connect`` step went, unless ``step`` says else."""
         if self._client is not None and not self.usable(self._client):
             await self.close()
         if self._client is None:
-            self._client = self.build(step)
-            try:
-                await self.start(self._client, step)
-            except BaseException:
-                await self.close()
-                raise
+            self._client = await self.open({**self._target, **step})
         return self._client
 
-    async def close(self) -> None:
-        """End the client; an error of a connection that is already lost is only logged."""
-        client, self._client = self._client, None
-        if client is None:
-            return
+    async def _end(self, client: Any) -> None:
+        """End a client; an error of a connection that is already lost is only logged."""
         try:
             async with asyncio.timeout(_CLOSE_SECONDS):
                 await self.shut(client)
         except Exception as error:
             load_density_logger.debug(f"closing a {self.request_type} client failed: {error!r}")
 
+    async def close(self) -> None:
+        """End the user's client, if there is one."""
+        client, self._client = self._client, None
+        if client is not None:
+            await self._end(client)
+
     async def measure(self, task: Mapping[str, Any]) -> Attempt:
-        """Perform one resolved task; see ``drop_on_timeout``."""
+        """Perform one resolved task; see ``lost_after``."""
         attempt = await super().measure(task)
-        if self.drop_on_timeout and isinstance(attempt.error, TimeoutError):
+        if isinstance(attempt.error, self.lost_after):
             await self.close()
         return attempt
 
     async def do_connect(self, step: Mapping[str, Any]) -> int:
         """Open a connection in place of the current one."""
         await self.close()
+        self._target = step
         await self.client(step)
         return 0
 
@@ -215,3 +228,66 @@ class ClientSession(ProtocolSession):
         if client is not None:
             await self.shut(client)
         return 0
+
+
+class LoginSession(ClientSession):
+    """A session whose step ``login`` signs in. A client that opens for another step signs in with it."""
+
+    lost_after = (OSError, EOFError)
+
+    async def sign_in(self, client: Any, step: Mapping[str, Any]) -> Any:
+        """Send ``username`` and ``password``; return the server's answer."""
+        raise NotImplementedError
+
+    async def client(self, step: Mapping[str, Any]) -> Any:
+        """Return the user's client, signed in when the user name is known."""
+        before = self._client
+        client = await super().client(step)
+        known = {**self._target, **step}
+        if client is not before and known.get("username") is not None:
+            await self.sign_in(client, known)
+        return client
+
+    async def do_connect(self, step: Mapping[str, Any]) -> int:
+        """Open a connection in place of the current one, without signing in."""
+        await self.close()
+        self._target = step
+        self._client = await self.open(step)
+        return 0
+
+    async def do_login(self, step: Mapping[str, Any]) -> int:
+        """Sign in; the name and password are kept for a connection that has to be opened again."""
+        if self._client is None or not self.usable(self._client):
+            await self.do_connect({**self._target, **step})
+        self._target = {**self._target, **step}
+        await self.sign_in(self._client, step)
+        return 0
+
+
+class ThreadedSession(ClientSession):
+    """A session around a blocking client library: each user has one thread that does the waiting."""
+
+    needs_threads = True
+    lost_after = (OSError,)
+
+    def __init__(self, host: str = "", connection: Mapping[str, Any] | None = None) -> None:
+        super().__init__(host, connection)
+        self._thread = self._new_thread()
+
+    @staticmethod
+    def _new_thread() -> ThreadPoolExecutor:
+        return ThreadPoolExecutor(max_workers=1, thread_name_prefix="load-density-user")
+
+    async def call(self, function: Callable[..., Any], *arguments: Any, **options: Any) -> Any:
+        """Run ``function`` in the user's thread. After a timeout, what it still does is left to end by itself."""
+        try:
+            return await asyncio.get_running_loop().run_in_executor(
+                self._thread, partial(function, *arguments, **options))
+        except asyncio.CancelledError:
+            self._thread.shutdown(wait=False, cancel_futures=True)
+            self._thread = self._new_thread()
+            raise
+
+    async def __aexit__(self, *_exception) -> None:
+        await self.close()
+        self._thread.shutdown(wait=False)

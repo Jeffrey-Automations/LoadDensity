@@ -122,7 +122,7 @@ pip install je_load_density
 | `grpc` | `grpcio` + `protobuf`(gRPC 用户模板) |
 | `mqtt` | `paho-mqtt`(MQTT 用户模板) |
 | `redis` | `redis`(Redis 用户模板) |
-| `kafka` | `kafka-python`(Kafka 用户模板) |
+| `kafka` | `kafka-python`（Kafka 用户模板）与 `aiokafka`（asyncio 引擎） |
 | `sql` | `sqlalchemy`(SQL 用户模板 + `${db.*}` 占位符) |
 | `mongo` | `pymongo`(MongoDB 用户模板) |
 | `http2` | `httpx[http2]`(Async HTTP/2 用户模板) |
@@ -134,7 +134,9 @@ pip install je_load_density
 | `charts` | `matplotlib`(图表渲染报告) |
 | `yaml` | `pyyaml`(OpenAPI YAML 加载) |
 | `faker` | `Faker`(驱动 `${faker.method}` 占位符) |
-| `all` | 上列全部 |
+| `amqp` / `sftp` | `pika` 与 `aio-pika` / `paramiko` 与 `asyncssh`（各以后者用于 asyncio 引擎） |
+| `ftp` / `smtp` / `imap` | `aioftp` / `aiosmtplib` / `aioimaplib`（只有 asyncio 引擎需要；Locust 使用标准库） |
+| `all` | 所有 extras |
 
 ```bash
 pip install "je_load_density[gui]"
@@ -1215,7 +1217,7 @@ diagnostics。以 `npm install && npm run package` 构建,再安装
 
 于 2026-05 扩充加入。每一个都延迟导入,且只需要它自己的 extra。
 
-- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 与 `LD_start_test` 可选原生 HTTP 执行，默认仍是 Locust；现有 event loop 可用 `await run_async_load(...)`。支持请求参数、五种 HTTP 断言、提取、各用户独立 cookie／session、四种场景模式、重试、think time、token bucket、ramp 与 stages／spike／soak。HTTP 4xx／5xx 计为失败，除非明确的 status-code 断言通过。请求前拒绝不支持的协议与无效设置。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消会关闭 client 与 task，不计为目标失败。每次返回独立的 `summary` 可供 SLA 评估，现有全局报告记录与可选 canonical 格式仍保留。`requests` 仍表示成功次数，`summary.totals.requests` 是所有测量次数。除了 HTTP,也能执行 `apns_user`、`coap_user`、`consul_user`、`elasticsearch_user`、`etcd_user`、`fcm_user`、`fuzz_http_user`、`graphql_ws_user`、`grpc_user`、`modbus_user`、`mongo_user`、`neo4j_user`、`opcua_user`、`redis_user`、`snmp_user`、`soap_user`、`socket_user`、`sql_user`、`sse_user`、`vault_user`、`webpush_user` 与 `websocket_user`,task 字段与 Locust 版本相同,并可用 `users` 混合。其他用户类型需要 Locust;`grpc_user` 必须在没有导入过 Locust 的进程中执行。`bench` 子命令包装了它:
+- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 与 `LD_start_test` 可选原生 HTTP 执行，默认仍是 Locust；现有 event loop 可用 `await run_async_load(...)`。支持请求参数、五种 HTTP 断言、提取、各用户独立 cookie／session、四种场景模式、重试、think time、token bucket、ramp 与 stages／spike／soak。HTTP 4xx／5xx 计为失败，除非明确的 status-code 断言通过。请求前拒绝不支持的协议与无效设置。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消会关闭 client 与 task，不计为目标失败。每次返回独立的 `summary` 可供 SLA 评估，现有全局报告记录与可选 canonical 格式仍保留。`requests` 仍表示成功次数，`summary.totals.requests` 是所有测量次数。每一种用户类型都能在两个引擎执行，task 字段相同，并可用 `users` 混合。`grpc_user`、`ldap_user` 与 `cassandra_user`（Windows 上还有 `zmq_user`）用线程等待，必须在没有导入过 Locust 的进程中执行。`bench` 子命令包装了它:
 
   ```bash
   python -m je_load_density bench https://api.example.com/health --users 10 --duration 10

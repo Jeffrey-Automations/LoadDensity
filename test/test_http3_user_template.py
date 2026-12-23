@@ -7,8 +7,6 @@ with the status named in the ``x-status`` request header (default 200) and a bod
 """
 
 import asyncio
-import datetime
-import ipaddress
 import json
 import socket
 import subprocess  # nosec B404 - starts the test server with a fixed interpreter and script
@@ -20,41 +18,12 @@ import pytest
 
 pytest.importorskip("aioquic")
 
-from cryptography import x509  # noqa: E402
-from cryptography.hazmat.primitives import hashes, serialization  # noqa: E402
-from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
-from cryptography.x509.oid import NameOID  # noqa: E402
-
 from je_load_density.utils.parameterization import parameter_resolver  # noqa: E402
 from je_load_density.wrapper.user_template.http3_user_template import Http3UserWrapper  # noqa: E402
 
+from .session_tools import write_certificate  # noqa: E402
+
 SERVER_SCRIPT = Path(__file__).with_name("h3_recording_server.py")
-
-
-def write_certificate(directory):
-    """Self-signed certificate for 127.0.0.1; returns ``(cert_path, key_path)``."""
-    key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
-    now = datetime.datetime.now(datetime.timezone.utc)
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - datetime.timedelta(minutes=5))
-        .not_valid_after(now + datetime.timedelta(days=1))
-        .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), False)
-        .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
-        .sign(key, hashes.SHA256())
-    )
-    cert_path = directory / "cert.pem"
-    key_path = directory / "key.pem"
-    cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    key_path.write_bytes(key.private_bytes(
-        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption(),
-    ))
-    return cert_path, key_path
 
 
 @pytest.fixture(autouse=True)

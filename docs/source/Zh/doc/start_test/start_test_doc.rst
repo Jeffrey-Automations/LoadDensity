@@ -141,14 +141,20 @@ Locust 會修改所處直譯器；之後執行原生 I/O 請用獨立行程，CL
 無效或未支援設定在請求前拒絕。``runner_mode`` 請見 :doc:`../distributed/distributed_doc`。
 數量、速率、期間須為正數且有限，數量須為整數。
 
-此引擎也能執行 ``apns_user``、``coap_user``、``consul_user``、``elasticsearch_user``、``etcd_user``、
-``fcm_user``、``fuzz_http_user``、``graphql_ws_user``、``grpc_user``、``modbus_user``、
-``mongo_user``、``neo4j_user``、``opcua_user``、``redis_user``、``snmp_user``、
-``soap_user``、``socket_user``、``sql_user``、``sse_user``、``vault_user``、
-``webpush_user`` 與 ``websocket_user``。
-task 欄位、``host`` 與 ``connection`` 的用法與 Locust 相同，每位虛擬使用者有自己的連線。
-缺少 client 函式庫時，會在測試開始前回報。``fuzz_http_user`` 送出的每個變體各計為一次請求。``grpc_user`` 必須在沒有匯入過 Locust 的行程中執行，
-因為 gevent 會取代其函式庫輪詢用的執行緒；在這種行程中會直接拒絕執行。其他使用者類型需要 Locust。
+每一種使用者類型也都能在這個引擎執行。task 欄位、``host`` 與 ``connection`` 的用法與
+Locust 相同。每位虛擬使用者有自己的連線：由 ``connect`` 步驟開啟，沒有這一步時由第一個需要
+連線的步驟開啟；連線中斷後，下一個步驟會重新連線。缺少 client 函式庫時，會在測試開始前回報。
+不同之處：
+
+* ``grpc_user``、``ldap_user`` 與 ``cassandra_user``，以及 Windows 上的 ``zmq_user``，用執行緒
+  等待。gevent 會取代執行緒，因此在匯入過 Locust 的行程中會直接拒絕執行。
+* ``fuzz_http_user`` 送出的每個變體各計為一次請求。
+* ``memcached_user`` 會等到值存入為止。在 Locust 上，``set`` 與 ``delete`` 不等伺服器回應就返回。
+* ``mqtt_user`` 以 QoS 1 或 2 發布時，量測到最後一個確認為止。
+* ``http3_user`` 會保留連線；在 Locust 上，每次請求都重新交握。
+* ``amqp_user`` 可在 ``connect`` 或 ``connection`` 設定 ``"confirm": true``，發布會等到 broker
+  收下訊息才算完成。
+* ``sftp_user`` 只有在 ``known_hosts`` 指定檔案時才檢查伺服器金鑰。
 
 ``AsyncRunHandle`` 提供 awaitable ``start``／``wait`` 及 ``stop``／``snapshot``。
 兩個引擎均支援 ``stop_requested`` 與 ``on_environment`` callback。

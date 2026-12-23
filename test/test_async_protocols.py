@@ -10,8 +10,8 @@ import pytest
 
 from je_load_density.engine.asyncio_engine import run_async_load
 from je_load_density.engine.entrypoints import start_test
-from je_load_density.engine.thread_pool import threads_are_greenlets
 from je_load_density.engine.protocols import grpc_session
+from je_load_density.engine.thread_pool import threads_are_greenlets
 
 from .session_tools import HttpServer, errors, measure, run_http, sizes, tcp_server
 
@@ -288,7 +288,7 @@ def test_grpc_user_calls_every_kind_of_rpc(monkeypatch):
     ("grpc_user", {"method": "Say"}, "requires stub_path, request_path"),
     ("websocket_user", {"timeout": 0}, "timeout"),
     ("websocket_user", {"retry": {"unknown": 1}}, "retry"),
-    ("kafka_user", {"method": "produce"}, "does not support 'kafka_user'; choose from apns_user, async_http_user"),
+    ("telnet_user", {"method": "send"}, "does not support 'telnet_user'; choose from amqp_user, apns_user"),
 ])
 def test_tasks_that_cannot_work_are_refused_before_the_run(user, task, message):
     with pytest.raises(ValueError, match=message):
@@ -338,7 +338,7 @@ def test_a_mix_shares_the_users_by_weight():
 
 
 @pytest.mark.parametrize("detail, options, message", [
-    ({"users": [{"user": "kafka_user", "tasks": []}]}, {}, r"users\[0\] needs a supported user type"),
+    ({"users": [{"user": "telnet_user", "tasks": []}]}, {}, r"users\[0\] needs a supported user type"),
     ({"users": [{"user": "http_user", "tasks": [{"request_url": "http://a/"}], "wait": 1}]}, {}, "wait"),
     ({"users": [{"user": "http_user"}, {"user": "socket_user"}]},
      {"load_shape": "arrival_rate", "shape_config": {"rate": 1}, "tasks": [{"name": "x"}]}, "request_url"),

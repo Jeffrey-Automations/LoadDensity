@@ -162,7 +162,7 @@ direct `create_env` callers own `cleanup_env`. Lifecycle callbacks are
 or canonical worker-record aggregation are exposed.
 
 CLI execution retains legacy flags and Python executor return shapes, but now returns a nonzero process exit code after failed actions/SLA gates. `test/smoke` runs real HTTP/report/dashboard/MCP checks in subprocesses against source or an installed wheel. Native async HTTP benchmarking requires base httpx; the `http2` extra adds HTTP/2 support.
-CI derives its Docker installation matrix from declared extras, runs isolated installed-wheel capabilities and smoke checks, and gates publishing on the reusable extras workflow. Compose probes measure Redis/MQTT adapter calls after health checks. The etcd adapter prefers etcd3gw (v3 HTTP gateway) while retaining legacy etcd3 support; this avoids incompatible generated protobuf code in the old extra.
+CI derives its Docker installation matrix from declared extras, runs isolated installed-wheel capabilities and smoke checks, and gates publishing on the reusable extras workflow. Compose probes measure Redis/MQTT adapter calls after health checks, and run the asyncio engine's sessions against real brokers and stores (`test/smoke/async_service_probe.py`). The etcd adapter prefers etcd3gw (v3 HTTP gateway) while retaining legacy etcd3 support; this avoids incompatible generated protobuf code in the old extra.
 
 Canonical persistence exports `persist_canonical_records(database_path, context)` and `fetch_canonical_records(database_path, run_id)` from `utils.test_record.sqlite_persistence`. Versioned tables are separate from legacy runs; transaction rollback, run-scoped JSON-aware retry conflicts and read-time schema/identity validation preserve the shared contract.
 
@@ -173,8 +173,11 @@ clients report failures instead of raising, so `run_steps` learns a step's outco
 
 A user type of the asyncio engine is a session class in `engine/protocols/`: it checks a task's fields, names the
 request and performs one step on the user's own connection. Scenario flow, retry, records and mixes come from the
-engine. To add one, write the class and list it in `protocols/__init__.py`. Code that both engines need lives in modules
-without a Locust import (`user_template/_common.py`, `grpc_messages.py`, `utils/scenario/user_mix_rules.py`).
+engine. To add one, write the class and list it in `protocols/__init__.py`. Its base in `protocols/base.py` is
+`ClientSession` for an asyncio client, `LoginSession` when signing in is a step of its own, or `ThreadedSession` for a
+library that only blocks. A user type has to exist on both engines (`test/test_user_mix.py`). Code that both engines need
+lives in modules without a Locust import (`user_template/_common.py`, `_http3.py`, `_snmp.py`, `grpc_messages.py`,
+`utils/scenario/user_mix_rules.py`).
 
 A distributed asyncio run has one clock, on the master (`engine/cluster/master.py`). Workers keep a TCP connection to it,
 run the users it assigns and send every record; `wire.py` has the frames and the HMAC handshake, `outbox.py` resends what

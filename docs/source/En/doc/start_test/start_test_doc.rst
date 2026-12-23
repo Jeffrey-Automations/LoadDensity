@@ -159,19 +159,25 @@ an SSLContext, configure its certificate directly and omit cert/client_cert.
 Malformed or unsupported options are rejected before requests. For
 ``runner_mode`` see :doc:`../distributed/distributed_doc`.
 
-The engine also runs ``apns_user``, ``coap_user``, ``consul_user``,
-``elasticsearch_user``, ``etcd_user``, ``fcm_user``, ``fuzz_http_user``,
-``graphql_ws_user``, ``grpc_user``, ``modbus_user``, ``mongo_user``,
-``neo4j_user``, ``opcua_user``, ``redis_user``, ``snmp_user``, ``soap_user``,
-``socket_user``, ``sql_user``, ``sse_user``, ``vault_user``, ``webpush_user``
-and ``websocket_user``.
-Their tasks take the same fields as with Locust, and ``host`` and
-``connection`` work the same way. Each virtual user has its own connection.
-A missing client library is reported before the run starts. Every variant that
-``fuzz_http_user`` sends counts as a request of its own. ``grpc_user``
-needs a process that has not imported Locust, because gevent replaces the
-thread its library polls with; the run is refused there. Every other user type
-needs Locust.
+Every user type runs on this engine too. The tasks take the same fields as with
+Locust, and ``host`` and ``connection`` work the same way. Each virtual user has
+its own connection: the ``connect`` step opens it, or else the first step that
+needs it, and a lost connection is replaced at the next step. A missing client
+library is reported before the run starts. Some differences:
+
+* ``grpc_user``, ``ldap_user`` and ``cassandra_user``, and on Windows
+  ``zmq_user``, wait in threads. gevent replaces threads, so the run is refused
+  in a process that has imported Locust.
+* Every variant that ``fuzz_http_user`` sends counts as a request of its own.
+* ``memcached_user`` waits until a value is stored. On Locust, ``set`` and
+  ``delete`` return before the server has answered.
+* ``mqtt_user`` measures a publish with QoS 1 or 2 up to the last
+  acknowledgement.
+* ``http3_user`` keeps its connection; on Locust every request has a handshake
+  of its own.
+* ``amqp_user`` takes ``"confirm": true`` in ``connect`` or ``connection``: a
+  publish then ends when the broker has the message.
+* ``sftp_user`` checks the server's key only when ``known_hosts`` names a file.
 
 ``AsyncRunHandle`` exposes awaitable ``start``/``wait`` and ``stop``/``snapshot``.
 ``stop_requested`` and ``on_environment`` callbacks work with both engines.

@@ -36,7 +36,7 @@ class _Client:
 class _Session(ClientSession):
     request_type = "TEST"
     fields = frozenset({"fail_start", "hang_close"})
-    drop_on_timeout = True
+    lost_after = (TimeoutError,)
 
     def __init__(self):
         super().__init__()

@@ -100,9 +100,15 @@ jobs:
           python -m build --wheel --no-isolation
           docker compose -f docker/ci-services.yml build probe
       - name: Wait for healthy protocol services
-        run: docker compose -f docker/ci-services.yml up -d --wait --wait-timeout 60 redis mosquitto
+        run: >-
+          docker compose -f docker/ci-services.yml up -d --wait --wait-timeout 300
+          redis mosquitto memcached nats rabbitmq kafka scylla pulsar
       - name: Verify adapter requests and measurements
         run: timeout 60s docker compose -f docker/ci-services.yml run --rm probe
+      - name: Verify the asyncio engine's sessions
+        run: >-
+          timeout 180s docker compose -f docker/ci-services.yml run --rm probe
+          python /checks/smoke/async_service_probe.py
       - name: Show service logs after failures
         if: failure()
         run: docker compose -f docker/ci-services.yml logs --no-color

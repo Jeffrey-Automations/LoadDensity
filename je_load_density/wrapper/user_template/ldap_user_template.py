@@ -26,6 +26,7 @@ from je_load_density.utils.parameterization import (
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
+    check_ldap_result,
     fire_request_event,
     run_template_tasks,
     with_connection_defaults,
@@ -76,6 +77,7 @@ class LdapUserWrapper(User):
         if self._connection is None:
             raise RuntimeError("ldap not connected")
         self._connection.bind()
+        check_ldap_result(self._connection)
         return 0
 
     def _search(self, step: Dict[str, Any]) -> int:
@@ -86,6 +88,7 @@ class LdapUserWrapper(User):
             search_filter=step.get("filter", "(objectClass=*)"),
             attributes=step.get("attributes"),
         )
+        check_ldap_result(self._connection)
         return sum(len(str(entry)) for entry in (self._connection.entries or []))
 
     def _unbind(self, _: Dict[str, Any]) -> int:

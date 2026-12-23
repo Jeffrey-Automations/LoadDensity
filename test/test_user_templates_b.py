@@ -560,7 +560,7 @@ def test_kafka_unknown_method_fires_value_error():
 # LDAP
 # ---------------------------------------------------------------------------
 
-def install_fake_ldap3(monkeypatch, entries=(), search_error=None):
+def install_fake_ldap3(monkeypatch, entries=(), search_error=None, answer="success"):
     state = SimpleNamespace(servers=[], connections=[])
 
     class FakeServer:
@@ -574,6 +574,7 @@ def install_fake_ldap3(monkeypatch, entries=(), search_error=None):
             self.args = (user, password, auto_bind)
             self.entries = list(entries)
             self.calls = []
+            self.result = {"result": 0 if answer == "success" else 49, "description": answer, "message": "why"}
             state.connections.append(self)
 
         def bind(self):
@@ -588,6 +589,8 @@ def install_fake_ldap3(monkeypatch, entries=(), search_error=None):
             self.calls.append(("unbind",))
 
     install_module(monkeypatch, "ldap3", Server=FakeServer, Connection=FakeConnection)
+    install_module(monkeypatch, "ldap3.core")
+    install_module(monkeypatch, "ldap3.core.results", DO_NOT_RAISE_EXCEPTIONS=[0, 5, 6, 10, 14, 4, 3])
     return state
 
 
@@ -653,6 +656,16 @@ def test_ldap_search_without_base_dn_and_server_error(monkeypatch):
     calls = events_of(user)
     assert isinstance(calls[0]["exception"], KeyError)
     assert isinstance(calls[1]["exception"], ConnectionError)
+
+
+@pytest.mark.parametrize("method", ["bind", "search"])
+def test_ldap_operation_that_the_server_refuses_is_a_failure(monkeypatch, method):
+    install_fake_ldap3(monkeypatch, answer="invalidCredentials")
+    user = make_user(LdapUserWrapper)
+    user._do_step({"method": "connect", "auto_bind": False})
+    events_of(user).clear()
+    user._do_step({"method": method, "base_dn": "dc=ex"})
+    assert_failure(user, "LDAP", method, RuntimeError, match="invalidCredentials why")
 
 
 def test_ldap_unbind_without_connection_is_success():

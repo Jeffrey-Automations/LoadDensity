@@ -8,6 +8,7 @@ import pytest
 from gevent.pywsgi import WSGIServer
 
 from je_load_density.engine.entrypoints import start_test
+from je_load_density.engine.user_types import ASYNC_USERS
 from je_load_density.utils.logging.run_description import describe_run
 from je_load_density.utils.reliability import preflight
 from je_load_density.utils.test_record.test_record_class import test_record_instance
@@ -73,6 +74,10 @@ def test_classes_have_distinct_names_and_the_given_weights():
         {"user": "http_user", "weight": 8}, {"user": "http_user"}, {"user": "websocket_user", "weight": 2}])
     assert [cls.weight for cls in classes] == [8, 1, 2]
     assert [cls.__name__ for cls in classes] == ["HttpUserWrapper_1", "HttpUserWrapper_2", "WebSocketUserWrapper_3"]
+
+
+def test_every_user_type_runs_on_both_engines():
+    assert ASYNC_USERS == set(_USER_REGISTRY)
 
 
 @pytest.mark.parametrize("user_type", sorted(_USER_REGISTRY))

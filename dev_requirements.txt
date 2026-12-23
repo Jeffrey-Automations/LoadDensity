@@ -8,3 +8,27 @@ sphinx-rtd-theme
 build
 pytest
 aioquic>=1.0
+# Clients and servers for the tests of the asyncio engine's protocol users.
+aio-pika>=9.4
+aiocoap>=0.4
+aioftp>=0.22
+aioimaplib>=2.0
+aiosmtpd>=1.4
+aiosmtplib>=3.0
+aiosqlite>=0.20
+asyncssh>=2.18
+asyncua>=1.0
+grpcio>=1.60
+ldap3>=2.9
+nats-py>=2.6
+neo4j>=5.15
+protobuf>=4.25
+pymodbus>=3.5
+pymongo>=4.13
+pysnmp>=7.1
+pyzmq>=25.1
+redis>=5.0.1
+sqlalchemy[asyncio]>=2.0
+thriftpy2>=0.5
+tornado>=6.4; sys_platform == "win32"
+websockets>=13.0
