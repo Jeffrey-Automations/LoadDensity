@@ -77,3 +77,5 @@ A value the response does not hold leaves the variable as it was. With
         {"var": "request_id", "from": "header",    "name": "X-Request-Id"}
       ]
     }
+
+A status of 400 or more fails the request unless a ``status_code`` assertion expects it, on both engines.

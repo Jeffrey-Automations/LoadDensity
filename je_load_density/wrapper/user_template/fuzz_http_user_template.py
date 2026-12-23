@@ -25,6 +25,7 @@ from je_load_density.utils.parameterization import (
 from je_load_density.utils.security.fuzz import expand_task_fuzz
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
+    absolute_url,
     fire_request_event,
     run_template_tasks,
     with_connection_defaults,
@@ -40,9 +41,9 @@ def set_wrapper_fuzz_http_user(user_detail_dict: Dict[str, Any], **kwargs) -> ty
     return FuzzHttpUserWrapper
 
 
-def _send_variant(variant: Dict[str, Any], timeout: float) -> int:
+def _send_variant(variant: Dict[str, Any], timeout: float, host: str = "") -> int:
     method = variant.get("method", "GET").upper()
-    url = variant["request_url"]
+    url = absolute_url(host, variant["request_url"])
     params = variant.get("params")
     if params:
         url = url + ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
@@ -71,7 +72,7 @@ class FuzzHttpUserWrapper(User):
             name = variant.get("name") or variant.get("request_url", "")
             start = time.monotonic()
             try:
-                length = _send_variant(variant, timeout)
+                length = _send_variant(variant, timeout, self.host)
                 fire_request_event(self.environment, "FUZZ", name, start, length)
             except Exception as error:
                 load_density_logger.debug(f"fuzz step failed: {error!r}")

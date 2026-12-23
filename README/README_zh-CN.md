@@ -635,7 +635,7 @@ HTTP、FastHTTP 与 Locust HTTPX 用户各自保存独立的变量及 session。
 }
 ```
 
-断言类型:`status_code`、`contains`、`not_contains`、`json_path`、`header`。提取来源:`json_path`、`header`、`status_code`。提取规则加上 `"required": true` 时,响应中没有该值就将该请求记为失败;没加则变量维持原状。
+断言类型:`status_code`、`contains`、`not_contains`、`json_path`、`header`。提取来源:`json_path`、`header`、`status_code`。提取规则加上 `"required": true` 时,响应中没有该值就将该请求记为失败;没加则变量维持原状。状态码 400 以上一律算失败,除非有 `status_code` 断言预期该状态,两种引擎相同。
 
 ## 报告
 

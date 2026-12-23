@@ -32,6 +32,7 @@ from je_load_density.utils.parameterization import (
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
+    absolute_url,
     fire_request_event,
     run_template_coroutine,
     run_template_tasks,
@@ -77,6 +78,7 @@ class Http3UserWrapper(User):
         name = step.get("name") or step.get("request_url", "")
         start = time.monotonic()
         try:
+            step = {**step, "request_url": absolute_url(self.host, step["request_url"])}
             length = run_template_coroutine(_send_h3_request(step))
             fire_request_event(self.environment, "HTTP/3", name, start, length)
         except Exception as error:

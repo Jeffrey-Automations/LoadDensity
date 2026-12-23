@@ -11,6 +11,7 @@ concurrency without spawning extra loops.
 """
 
 import time
+from http.cookiejar import CookieJar
 from typing import Any, Dict, Optional
 
 from locust import User, between, task
@@ -24,8 +25,8 @@ from je_load_density.utils.parameterization import (
     use_resolver,
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
-from je_load_density.wrapper.user_template._common import request_start_epoch, run_template_tasks
-from je_load_density.wrapper.user_template.request_executor import _apply_extractors
+from je_load_density.wrapper.user_template._common import absolute_url, request_start_epoch, run_template_tasks
+from je_load_density.wrapper.user_template.request_executor import _build_kwargs, judge_response
 
 
 def set_wrapper_async_http_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
@@ -39,9 +40,6 @@ def set_wrapper_async_http_user(user_detail_dict: Dict[str, Any], **kwargs) -> t
     return AsyncHttpUserWrapper
 
 
-_HTTPX_KWARGS = ("params", "headers", "cookies", "json", "data", "timeout", "follow_redirects")
-
-
 class AsyncHttpUserWrapper(User):
     """Locust user backed by ``httpx.Client`` (HTTP/2 optional)."""
 
@@ -51,54 +49,47 @@ class AsyncHttpUserWrapper(User):
     def __init__(self, environment):
         super().__init__(environment)
         self._parameter_resolver = parameter_resolver.fork()
-        self._client = None
+        self._clients: Dict[str, Any] = {}
+        self._cookies = CookieJar()
 
-    def _ensure_client(self):
-        if self._client is None:
-            try:
-                import httpx
-            except ImportError as error:
-                raise RuntimeError(
-                    "httpx is required for AsyncHttpUser; install with: pip install httpx[http2]"
-                ) from error
+    def _client(self, step: Dict[str, Any]) -> Any:
+        """Return the client with the TLS and proxy settings of ``step``; all clients of a user share its cookies."""
+        try:
+            import httpx
+        except ImportError as error:
+            raise RuntimeError(
+                "httpx is required for AsyncHttpUser; install with: pip install httpx[http2]"
+            ) from error
+        settings = {"verify": step.get("verify"), "cert": step.get("cert", step.get("client_cert")),
+                    "proxy": step.get("proxy")}
+        settings = {name: value for name, value in settings.items() if value is not None}
+        key = repr(settings)
+        if key not in self._clients:
             proxy_user = locust_wrapper_proxy.get_user("async_http_user")
-            http2 = bool(getattr(proxy_user, "http2", False))
-            self._client = httpx.Client(http2=http2, timeout=30.0)
-        return self._client
+            self._clients[key] = httpx.Client(
+                http2=bool(getattr(proxy_user, "http2", False)), timeout=30.0, cookies=self._cookies, **settings)
+        return self._clients[key]
 
     @staticmethod
     def _request_kwargs(step: Dict[str, Any]) -> Dict[str, Any]:
-        kwargs: Dict[str, Any] = {}
-        for key in _HTTPX_KWARGS:
-            if key in step and step[key] is not None:
-                kwargs[key] = step[key]
-        if step.get("allow_redirects") is not None and "follow_redirects" not in kwargs:
-            kwargs["follow_redirects"] = bool(step["allow_redirects"])
+        kwargs = _build_kwargs(step)
+        for key in ("name", "verify", "cert"):
+            kwargs.pop(key, None)
+        kwargs["follow_redirects"] = bool(step.get("follow_redirects", kwargs.pop("allow_redirects", True)))
         return kwargs
 
-    def _fire(self, name: str, start: float, length: int, exception: Exception = None) -> None:
+    def _fire(self, name: str, url: str, start: float, response: Any, exception: Optional[Exception]) -> None:
         self.environment.events.request.fire(
             request_type="HTTPX",
             name=name,
             response_time=(time.monotonic() - start) * 1000,
-            response_length=length,
+            response_length=0 if response is None else len(response.content or b""),
             exception=exception,
             context={},
-            url=name,
-            response=None,
+            url=url,
+            response=response,
             start_time=request_start_epoch(start),
         )
-
-    def _check_assertions(self, response, step: Dict[str, Any]) -> Optional[str]:
-        for assertion in step.get("assertions") or []:
-            kind = str(assertion.get("type", "")).lower()
-            if kind == "status_code":
-                if int(response.status_code) != int(assertion.get("value")):
-                    return f"status_code expected {assertion.get('value')}, got {response.status_code}"
-            elif kind == "contains":
-                if str(assertion.get("value")) not in (response.text or ""):
-                    return f"body does not contain {assertion.get('value')!r}"
-        return None
 
     def _do_step(self, raw_task: Dict[str, Any]) -> None:
         with use_resolver(self._parameter_resolver):
@@ -107,23 +98,18 @@ class AsyncHttpUserWrapper(User):
     def _execute_step(self, raw_task: Dict[str, Any]) -> None:
         step = parameter_resolver.resolve(raw_task)
         method = str(step.get("method", "")).lower()
-        url = step.get("request_url") or step.get("url")
-        if not method or not url:
+        written = step.get("request_url") or step.get("url")
+        if not method or not written:
             return
-        name = step.get("name") or url
-        start = time.monotonic()
+        name, url = step.get("name") or written, absolute_url(self.host, written)
+        start, response = time.monotonic(), None
         try:
-            client = self._ensure_client()
-            response = client.request(method.upper(), url,
-                                       **self._request_kwargs(step))
-            failure = self._check_assertions(response, step)
-            if failure is None:
-                failure = _apply_extractors(response, step.get("extract") or [])
-            error = None if failure is None else AssertionError(failure)
-            self._fire(name, start, len(response.content or b""), error)
-        except Exception as error:
-            load_density_logger.debug(f"async_http step failed: {error!r}")
-            self._fire(name, start, 0, error)
+            response = self._client(step).request(method.upper(), url, **self._request_kwargs(step))
+            error, _results = judge_response(response, step)
+        except Exception as caught:
+            load_density_logger.debug(f"async_http step failed: {caught!r}")
+            error = caught
+        self._fire(name, url, start, response, error)
 
     @task
     def run_tasks(self) -> None:

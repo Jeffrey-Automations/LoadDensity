@@ -28,6 +28,7 @@ class ProtocolUserBase(User):
     abstract = True
     _proxy_key: str = ""
     _request_type: str = "GENERIC"
+    _host_field: str = ""  # the step field that names the server, for templates that read nothing else
     host = "127.0.0.1"
     wait_time = between(0.1, 0.2)
 
@@ -39,6 +40,8 @@ class ProtocolUserBase(User):
 
     def _do_step(self, raw_task: Dict[str, Any]) -> None:
         step = with_connection_defaults(self._proxy_key, parameter_resolver.resolve(raw_task))
+        if self._host_field:
+            step = {self._host_field: self.host, **step}
         method = str(step.get("method", "")).lower()
         handler = self._command_for(method)
         if handler is None:

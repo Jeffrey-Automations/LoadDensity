@@ -65,7 +65,7 @@ class SftpUserWrapper(User):
 
     def _connect(self, step: Dict[str, Any]) -> int:
         paramiko = _import_paramiko()
-        host = step.get("host", "127.0.0.1")
+        host = step.get("host", self.host)
         port = int(step.get("port", 22))
         self._transport = paramiko.Transport((host, port))
         self._transport.connect(

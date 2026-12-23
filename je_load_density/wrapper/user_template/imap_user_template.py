@@ -67,7 +67,7 @@ def _nested_bytes_length(data: Any) -> int:
 class ImapUserWrapper(User):
     """Locust user driving imaplib calls."""
 
-    host = "imap.example.com"
+    host = "127.0.0.1"
     wait_time = between(0.1, 0.2)
 
     def __init__(self, environment):
@@ -75,7 +75,7 @@ class ImapUserWrapper(User):
         self._client: Optional[imaplib.IMAP4] = None
 
     def _connect(self, step: Dict[str, Any]) -> Any:
-        host = step.get("host", "127.0.0.1")
+        host = step.get("host", self.host)
         port = int(step.get("port", 143))
         use_ssl = bool(step.get("ssl", False))
         if use_ssl:

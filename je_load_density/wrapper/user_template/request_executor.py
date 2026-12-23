@@ -93,12 +93,37 @@ def _check_assertions(response: Any, assertions: Iterable[Dict[str, Any]]) -> Tu
     for assertion in assertions:
         kind = str(assertion.get("type", "")).lower()
         handler = _ASSERTION_HANDLERS.get(kind)
-        if handler is None:
-            continue
-        reason = handler(response, assertion)
+        # A misspelt type must not pass for a check that held.
+        reason = handler(response, assertion) if handler else f"unknown assertion type {kind!r}"
         if reason is not None:
             return False, reason
     return True, None
+
+
+def _expects_status(assertions: Iterable[Dict[str, Any]]) -> bool:
+    """Tell whether the task itself says which status is right."""
+    return any(str(assertion.get("type", "")).lower() == "status_code" for assertion in assertions)
+
+
+def judge_response(response: Any, task: Dict[str, Any]) -> Tuple[Optional[Exception], List[Dict[str, Any]]]:
+    """Check a response that arrived, and extract from it when it is right.
+
+    Return why the request failed, or ``None``, and the outcome of each assertion. A status of 400 or
+    more is a failure unless the task's own ``status_code`` assertion expects it.
+    """
+    assertions = task.get("assertions") or []
+    results, error = [], None
+    for assertion in assertions:
+        passed, reason = _check_assertions(response, [assertion])
+        results.append({"type": assertion["type"], "passed": passed})
+        if not passed and error is None:
+            error = AssertionError(reason)
+    if error is None and response.status_code >= 400 and not _expects_status(assertions):
+        error = RuntimeError(f"HTTP {response.status_code}")
+    if error is None:
+        missing = _apply_extractors(response, task.get("extract") or [])
+        error = AssertionError(missing) if missing else None
+    return error, results
 
 
 def _resolve_json_path(response: Any, path: str) -> Any:
@@ -203,10 +228,11 @@ def execute_task(method_map: Dict[str, Any], task: Dict[str, Any]) -> None:
         ok, reason = _check_assertions(response, assertions)
         if ok:
             reason = _apply_extractors(response, extractors)
-        if reason is None:
-            response.success()
-        else:
+        if reason is not None:
             response.failure(reason)
+        elif _expects_status(assertions):
+            response.success()
+        # Otherwise Locust decides: without a status check of the task, no answer and 4xx/5xx are failures.
 
 
 def execute_tasks(method_map: Dict[str, Any], raw_tasks: Any) -> None:

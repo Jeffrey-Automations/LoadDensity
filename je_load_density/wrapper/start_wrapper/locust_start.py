@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.utils.logging.run_description import describe_run
 from je_load_density.wrapper.create_locust_env.create_locust_env import prepare_env
-from je_load_density.wrapper.user_mix import build_user_mix
+from je_load_density.wrapper.user_mix import build_user_mix, with_host
 from je_load_density.wrapper.user_template.amqp_user_template import (
     AmqpUserWrapper,
     set_wrapper_amqp_user,
@@ -265,9 +265,9 @@ def _user_classes(user_detail: Dict[str, Any], options: Dict[str, Any]) -> List[
     if user is None:
         raise ValueError(f"Unsupported user type: {user_type}")
     check_scenario(options.get("tasks"))
-    host = user_detail.get("host") or user_detail.get("base_url")
-    user["init"](user_detail, **({"host": host, **options} if host else options))
-    return [user["actually_user"]]
+    host = options.get("host") or user_detail.get("host") or user_detail.get("base_url")
+    user["init"](user_detail, **({**options, "host": host} if host else options))
+    return [with_host(user["actually_user"], host)]
 
 
 def start_test(

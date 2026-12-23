@@ -3,18 +3,14 @@
 import asyncio
 import time
 from contextlib import AsyncExitStack
-from urllib.parse import urljoin
 
 from je_load_density.engine.attempt import Attempt
 from je_load_density.utils.parameterization import parameter_resolver
 from je_load_density.utils.reliability.adaptive_retry import AdaptiveRetryPolicy, classify_error
 from je_load_density.utils.test_record.contract import record_request
 from je_load_density.utils.test_record.test_record_class import test_record_instance
-from je_load_density.wrapper.user_template.request_executor import (
-    _apply_extractors,
-    _build_kwargs,
-    _check_assertions,
-)
+from je_load_density.wrapper.user_template._common import absolute_url
+from je_load_density.wrapper.user_template.request_executor import _build_kwargs, judge_response
 from je_load_density.wrapper.user_template.scenario_runner import _think_time_seconds
 
 
@@ -92,7 +88,7 @@ class UserClientPool:
         kwargs["follow_redirects"] = kwargs.pop("allow_redirects", True)
         kwargs.setdefault("timeout", 10.0)
         url = task.get("request_url") or task.get("url")
-        url = urljoin(base_url, url)
+        url = absolute_url(base_url, url)
         response = await client.request(str(task.get("method", "get")).upper(), url, **kwargs)
         # Share the actual CookieJar, including expiry/deletion, between this user's clients.
         self.cookies = client.cookies
@@ -101,26 +97,9 @@ class UserClientPool:
         return response
 
 
-def _response_result(response, task: dict) -> tuple[Exception | None, list]:
-    results = []
-    error = None
-    for assertion in task.get("assertions") or []:
-        passed, reason = _check_assertions(response, [assertion])
-        results.append({"type": assertion["type"], "passed": passed})
-        if not passed and error is None:
-            error = AssertionError(reason)
-    expected_status = any(rule["type"] == "status_code" for rule in task.get("assertions") or [])
-    if error is None and response.status_code >= 400 and not expected_status:
-        error = RuntimeError(f"HTTP {response.status_code}")
-    if error is None:
-        missing = _apply_extractors(response, task.get("extract") or [])
-        error = AssertionError(missing) if missing else None
-    return error, results
-
-
 async def measure(pool: UserClientPool, task: dict, base_url: str) -> Attempt:
     started, clock = time.time(), time.monotonic()
-    url = urljoin(base_url, task.get("request_url") or task.get("url"))
+    url = absolute_url(base_url, task.get("request_url") or task.get("url"))
     entry = {
         "Method": str(task.get("method", "get")).upper(),
         "test_url": url,
@@ -136,7 +115,7 @@ async def measure(pool: UserClientPool, task: dict, base_url: str) -> Attempt:
         outcome_error = error
     else:
         entry.update(status_code=str(response.status_code), response_length=len(response.content))
-        outcome_error, assertions = _response_result(response, task)
+        outcome_error, assertions = judge_response(response, task)
         entry["assertions"] = assertions
         if outcome_error is not None:
             entry["error_kind"] = "assertion" if isinstance(outcome_error, AssertionError) else "http_status"

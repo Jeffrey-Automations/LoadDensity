@@ -440,7 +440,7 @@ def test_async_http_request_forwards_filtered_kwargs(monkeypatch, env):
     user._do_step({"method": "post", "request_url": "http://svc/api", "json": {"a": 1},
                    "headers": {"h": "v"}, "params": None, "allow_redirects": 0, "verify": False})
     assert_success(env, "HTTPX", "http://svc/api", len(b"hello world"))
-    assert record.client_kwargs == [{"http2": False, "timeout": 30.0}]
+    assert record.client_kwargs == [{"http2": False, "timeout": 30.0, "cookies": user._cookies, "verify": False}]
     assert record.calls == [{"method": "POST", "url": "http://svc/api",
                              "kwargs": {"json": {"a": 1}, "headers": {"h": "v"}, "follow_redirects": False}}]
 

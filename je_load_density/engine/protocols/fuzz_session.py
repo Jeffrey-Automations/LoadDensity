@@ -3,13 +3,13 @@
 import json
 from collections.abc import Iterable, Mapping
 from typing import Any
-from urllib.parse import urljoin
 
 import httpx
 
 from je_load_density.engine.async_config import number
 from je_load_density.engine.protocols.http_services import HttpSession
 from je_load_density.utils.security.fuzz import expand_task_fuzz
+from je_load_density.wrapper.user_template._common import absolute_url
 
 _METHODS = ("get", "post", "put", "patch", "delete", "head", "options")
 
@@ -36,7 +36,7 @@ class FuzzHttpSession(HttpSession):
 
     def label(self, _method: str, step: Mapping[str, Any]) -> tuple[str, str]:
         """Name every variant after the URL they share."""
-        url = urljoin(self.host, str(step.get("request_url", "")))
+        url = absolute_url(self.host, str(step.get("request_url", "")))
         return url, url
 
     async def _request(self, step: Mapping[str, Any]) -> int:

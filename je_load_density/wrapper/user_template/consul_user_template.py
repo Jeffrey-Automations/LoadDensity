@@ -20,8 +20,6 @@ from je_load_density.wrapper.user_template._protocol_base import (
     make_setter,
 )
 
-_DEFAULT_ADDR = "http://127.0.0.1:8500"
-
 
 def _request(method: str, url: str, body: Optional[bytes], timeout: float) -> bytes:
     request = urllib.request.Request(url, data=body, method=method)
@@ -30,7 +28,7 @@ def _request(method: str, url: str, body: Optional[bytes], timeout: float) -> by
 
 
 def _kv_url(step: Dict[str, Any]) -> str:
-    addr = step.get("addr", _DEFAULT_ADDR).rstrip("/")
+    addr = step["addr"].rstrip("/")
     return f"{addr}/v1/kv/{urllib.parse.quote(step['key'], safe='/')}"
 
 
@@ -39,7 +37,8 @@ class ConsulUserWrapper(ProtocolUserBase):
 
     _proxy_key = "consul_user"
     _request_type = "CONSUL"
-    host = _DEFAULT_ADDR
+    _host_field = "addr"
+    host = "http://127.0.0.1:8500"
 
     def _put(self, step: Dict[str, Any]) -> int:
         value = step.get("value", "")
@@ -56,7 +55,7 @@ class ConsulUserWrapper(ProtocolUserBase):
         return 0
 
     def _services(self, step: Dict[str, Any]) -> int:
-        addr = step.get("addr", _DEFAULT_ADDR).rstrip("/")
+        addr = step["addr"].rstrip("/")
         data = _request("GET", f"{addr}/v1/agent/services", None,
                         float(step.get("timeout", 5.0)))
         return len(data)

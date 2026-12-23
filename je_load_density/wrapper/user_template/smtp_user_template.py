@@ -45,7 +45,7 @@ def set_wrapper_smtp_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
 class SmtpUserWrapper(User):
     """Locust user driving smtplib calls."""
 
-    host = "smtp.example.com"
+    host = "127.0.0.1"
     wait_time = between(0.1, 0.2)
 
     def __init__(self, environment):
@@ -53,7 +53,7 @@ class SmtpUserWrapper(User):
         self._client: Optional[smtplib.SMTP] = None
 
     def _connect(self, step: Dict[str, Any]) -> Any:
-        host = step.get("host", "127.0.0.1")
+        host = step.get("host", self.host)
         port = int(step.get("port", 25))
         timeout = float(step.get("timeout", 10))
         use_ssl = bool(step.get("ssl", False))

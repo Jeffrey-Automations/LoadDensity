@@ -3,9 +3,10 @@
 from collections.abc import Mapping
 from contextlib import AsyncExitStack
 from typing import Any
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlsplit
 
 from je_load_density.engine.protocols.base import ClientSession
+from je_load_density.wrapper.user_template._common import absolute_url
 from je_load_density.wrapper.user_template._http3 import h3_connection, h3_request
 
 
@@ -25,7 +26,7 @@ class Http3Session(ClientSession):
     def label(self, _method: str, step: Mapping[str, Any]) -> tuple[str, str]:
         """Name the request after its URL."""
         url = str(step.get("request_url", ""))
-        return url, urljoin(self.host, url)
+        return url, absolute_url(self.host, url)
 
     def build(self, _step: Mapping[str, Any]) -> dict[tuple, tuple[AsyncExitStack, Any]]:
         """Start without a connection."""
@@ -50,7 +51,7 @@ class Http3Session(ClientSession):
 
     async def _request(self, step: Mapping[str, Any]) -> int:
         """Send a request and return the size of the response body."""
-        url = urljoin(self.host, step["request_url"])
+        url = absolute_url(self.host, step["request_url"])
         return await h3_request(await self._connection(step, url), step, self.method_of(step).upper(), url)
 
     do_get = do_head = do_options = do_delete = do_post = do_put = do_patch = _request

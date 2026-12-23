@@ -47,7 +47,7 @@ def set_wrapper_ftp_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
 class FtpUserWrapper(User):
     """Locust user driving ftplib calls."""
 
-    host = "ftp.example.com"
+    host = "127.0.0.1"
     wait_time = between(0.1, 0.2)
 
     def __init__(self, environment):
@@ -55,7 +55,7 @@ class FtpUserWrapper(User):
         self._client: Optional[ftplib.FTP] = None
 
     def _connect(self, step: Dict[str, Any]) -> int:
-        host = step.get("host", "127.0.0.1")
+        host = step.get("host", self.host)
         port = int(step.get("port", 21))
         timeout = float(step.get("timeout", 10))
         # Plain FTP is what this user load-tests; FTPS servers need a TLS template of their own.

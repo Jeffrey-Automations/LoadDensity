@@ -187,12 +187,13 @@ def _setup_locust_http_users(monkeypatch, backend):
         user = user_type(env)
 
         def get(url, _token=token, **kwargs):
-            if url == "/data":
+            if url.endswith("/data"):
                 calls[_token].append(kwargs["headers"]["Authorization"])
             return _LocustHttpResponse(_token)
 
         if backend == "async_http":
-            user._client = SimpleNamespace(request=lambda _method, url, _get=get, **kwargs: _get(url, **kwargs))
+            client = SimpleNamespace(request=lambda _method, url, _get=get, **kwargs: _get(url, **kwargs))
+            user._client = lambda _step, _client=client: _client
         else:
             user.method = {"get": get}
         users.append(user)
@@ -411,6 +412,7 @@ def test_optional_extraction_without_a_value_is_no_failure():
 
 
 def test_locust_task_fails_when_a_required_value_is_missing():
+    """Without a check of its own that failed, a task leaves the verdict on the response to Locust."""
     outcome = []
     page = _token_page({})
     page.success, page.failure = lambda: outcome.append("passed"), outcome.append
@@ -422,4 +424,4 @@ def test_locust_task_fails_when_a_required_value_is_missing():
     task = {"method": "get", "request_url": "/", "extract": [{"var": "token", "path": "token", "required": True}]}
     execute_task({"get": respond}, task)
     execute_task({"get": respond}, {**task, "extract": [{"var": "token", "path": "token"}]})
-    assert outcome == ["response has no value for token", "passed"]
+    assert outcome == ["response has no value for token"]

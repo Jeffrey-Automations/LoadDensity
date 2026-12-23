@@ -39,6 +39,7 @@ def _user_class(index: int, entry: Mapping[str, Any], registry: Mapping[str, Map
     class MixedUser(base):
         """The template with this entry's settings selected wherever its code runs."""
 
+        host = options.get("host") or defaults.get("host") or base.host
         weight = entry.get("weight", 1)
 
         def __init__(self, environment: Any) -> None:
@@ -53,3 +54,8 @@ def _user_class(index: int, entry: Mapping[str, Any], registry: Mapping[str, Map
     # Locust tells classes apart by name, and a master sends those names to its workers.
     MixedUser.__name__ = MixedUser.__qualname__ = f"{base.__name__}_{index + 1}"
     return MixedUser
+
+
+def with_host(base: type[User], host: str | None) -> type[User]:
+    """Return a class of the same name whose users go to ``host`` when a step names no server; ``base`` without one."""
+    return type(base)(base.__name__, (base,), {"__module__": base.__module__, "host": host}) if host else base

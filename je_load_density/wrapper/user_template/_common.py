@@ -98,6 +98,11 @@ def run_template_tasks(proxy_key: str, execute: Callable[[Dict[str, Any]], None]
     run_steps(raw_tasks, execute)
 
 
+def absolute_url(host: str, url: str) -> str:
+    """Return ``url``, below ``host`` when it is only a path. As with Locust's HTTP users, the host's own path stays."""
+    return url if "://" in url or not host else f"{host.rstrip('/')}/{url.lstrip('/')}"
+
+
 def default_host(proxy_key: str, fallback: Any) -> Any:
     """Return the ``host`` given to the template's ``set_wrapper_*`` setter, or ``fallback``.
 
