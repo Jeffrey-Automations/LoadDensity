@@ -188,6 +188,8 @@ Locust. `utils/reliability/worker_policy.py` holds the worker options and states
 A process in which Locust was imported has greenlets for threads, so asyncio's thread pool never runs there.
 The asyncio engine then does the pool's work, such as host name lookups, inline (`engine/thread_pool.py`) and calls
 exporters in place. Client libraries with Python threads of their own are refused there (`needs_threads`).
+Load Locust through `load_locust()` (`utils/load_shapes/locust_loader.py`), never with a first `import locust`: gevent
+replaces `ssl.SSLContext` then, and modules such as urllib3 that already hold the old class have to be given the new one.
 
 Exporters and run guards subscribe to `utils/metrics/request_events.py`, not to `locust.events`.
 `publish_hook.py` forwards every Locust environment's requests to it and the asyncio engine publishes through

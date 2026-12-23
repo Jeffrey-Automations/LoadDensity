@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from je_load_density.utils.load_shapes.locust_loader import load_locust
 from je_load_density.wrapper.user_template import _common
 
 
@@ -21,6 +22,7 @@ from je_load_density.wrapper.user_template import _common
     ("websocket", "WebSocketUserWrapper", ("health", 42, 3)),
 ])
 def test_protocol_events_report_epoch_start_and_monotonic_duration(monkeypatch, module_name, class_name, args):
+    load_locust()  # an earlier test may have loaded urllib3
     # Security audit: Module suffix comes only from the ten literal pytest parameter cases above.
     # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import
     module = importlib.import_module(f"je_load_density.wrapper.user_template.{module_name}_user_template")

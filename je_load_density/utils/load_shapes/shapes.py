@@ -15,9 +15,12 @@ tests without spinning up an environment.
 
 from typing import Any, Dict, List, Optional, Tuple
 
+from je_load_density.utils.load_shapes.locust_loader import load_locust
+
 
 def _require_load_test_shape():
     try:
+        load_locust()
         from locust import LoadTestShape
     except ImportError as error:
         raise RuntimeError(

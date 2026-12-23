@@ -4,6 +4,7 @@ import asyncio
 import os
 from typing import Any, Dict, Mapping, Optional
 
+from je_load_density.utils.load_shapes.locust_loader import load_locust
 from je_load_density.utils.parameterization import get_resolver, register_variables, use_resolver
 from je_load_density.utils.test_record.run_state import name_targets, target_name
 from je_load_density.utils.test_record.test_record_class import test_record_instance
@@ -65,6 +66,7 @@ def start_test(
         shape_config,
     )
     if engine == "locust":
+        load_locust()
         from je_load_density.wrapper.start_wrapper.locust_start import start_test as start_locust
 
         with target_name(_locust_target(user_detail_dict, kwargs)):

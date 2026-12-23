@@ -847,11 +847,21 @@ __all__ = [
 ]
 
 
+# The modules above that import Locust.
+_LOCUST_MODULES = frozenset({
+    "locust",
+    "je_load_density.wrapper.create_locust_env.create_locust_env",
+    "je_load_density.wrapper.event.request_hook",
+})
+
+
 def __getattr__(name: str):
     target = _EXPORTS.get(name)
     if target is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     module, attribute = target
+    if module in _LOCUST_MODULES:
+        importlib.import_module("je_load_density.utils.load_shapes.locust_loader").load_locust()
     # Security audit: Only targets from the fixed _EXPORTS map reach this import; unknown names raise before import.
     # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import
     value = getattr(importlib.import_module(module), attribute)

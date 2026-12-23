@@ -129,8 +129,10 @@ class RunSession:
 
 def _scheduler(engine: str):
     if engine == "locust":
+        from je_load_density.utils.load_shapes.locust_loader import load_locust
+
+        load_locust()  # select the scheduler before starting the metrics pump
         import gevent
-        import locust  # noqa: F401 - select scheduler before starting the metrics pump.
 
         return gevent.spawn, gevent.sleep
     if engine != "asyncio":
