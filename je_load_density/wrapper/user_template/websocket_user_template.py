@@ -12,6 +12,8 @@ from je_load_density.utils.parameterization import (
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     default_host,
+    payload_bytes,
+    receive_message,
     request_start_epoch,
     require_text,
     run_template_tasks,
@@ -43,12 +45,13 @@ class WebSocketUserWrapper(User):
             "method": "send",          # send | recv | sendrecv | connect | close
             "request_url": "ws://...", # required for connect; otherwise reused
             "name": "login",           # event name; defaults to URL
-            "payload": "...",
+            "payload": "...",          # text or bytes; anything else is sent as JSON
             "expect": "substring",     # optional substring assertion on recv
             "timeout": 5
         }
 
-    ``host`` given to ``set_wrapper_websocket_user`` is the URL used until a step names one.
+    ``host`` given to ``set_wrapper_websocket_user`` is the URL used until a step names one. After the
+    server closed the connection, the next step opens a new one.
     """
 
     host = "ws://localhost"
@@ -135,22 +138,28 @@ class WebSocketUserWrapper(User):
 
     def _send_only(self, step: Dict[str, Any]) -> int:
         payload = step.get("payload", "")
-        self._ws.send(payload)
+        if not isinstance(payload, (str, bytes)):
+            payload = payload_bytes(payload).decode("utf-8")
+        try:
+            self._ws.send(payload)
+        except Exception:
+            self._ws = None
+            raise
         return len(payload)
 
     def _recv_only(self, timeout: float, step: Dict[str, Any]) -> int:
         self._ws.settimeout(timeout)
-        data = self._ws.recv()
+        try:
+            data = receive_message(self._ws)
+        except Exception:
+            if not self._ws.connected:  # a message that is only late leaves the connection open
+                self._ws = None
+            raise
         require_text(data, step.get("expect"))
         return len(data) if data else 0
 
     def _send_then_recv(self, timeout: float, step: Dict[str, Any]) -> int:
-        payload = step.get("payload", "")
-        self._ws.send(payload)
-        self._ws.settimeout(timeout)
-        data = self._ws.recv()
-        require_text(data, step.get("expect"))
-        return len(payload) + (len(data) if data else 0)
+        return self._send_only(step) + self._recv_only(timeout, step)
 
     @task
     def run_tasks(self) -> None:

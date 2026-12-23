@@ -488,6 +488,19 @@ def test_kafka_produce_reuses_producer_and_falls_back_to_host(monkeypatch):
     assert [c["response_length"] for c in events_of(user)] == [3, 4]
 
 
+def test_kafka_step_and_connection_dict_name_the_brokers(monkeypatch):
+    state = install_fake_kafka(monkeypatch, records=[b"x"])
+    proxy = fresh_proxy(monkeypatch, "kafka_user")
+    proxy.connection = {"bootstrap_servers": "shared:9092"}
+    user = make_user(KafkaUserWrapper)
+
+    user._do_step({"method": "produce", "topic": "t", "value": "v", "bootstrap_servers": "own:9092"})
+    user._do_step({"method": "consume", "topic": "t"})
+
+    assert state.producers[0].bootstrap_servers == "own:9092"
+    assert state.consumers[0].kwargs["bootstrap_servers"] == "shared:9092"
+
+
 def test_kafka_produce_broker_error_is_reported(monkeypatch):
     install_fake_kafka(monkeypatch, send_error=TimeoutError("no ack"))
     fresh_proxy(monkeypatch, "kafka_user")

@@ -197,6 +197,17 @@ def require_text(data: Any, expected: Any) -> None:
         raise AssertionError(f"expected {expected!r} in response")
 
 
+def receive_message(socket: Any) -> Any:
+    """Return the next message of a websocket-client socket; raise ``ConnectionError`` when the server closed it.
+
+    websocket-client answers a close frame with an empty message, which would count as a success.
+    """
+    data = socket.recv()
+    if not data and not socket.connected:
+        raise ConnectionError("the server closed the WebSocket")
+    return data
+
+
 class SseEvents:
     """Put the lines of a Server-Sent Events stream together to events."""
 

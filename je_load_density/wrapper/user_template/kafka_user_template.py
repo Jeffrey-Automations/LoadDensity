@@ -8,6 +8,8 @@ Each task entry::
     {"method": "consume", "topic": "events", "timeout": 5,
      "expect": "hello"}
     {"method": "flush"}
+
+``bootstrap_servers`` of the step or of the ``connection`` dict names the brokers, otherwise ``host`` does.
 """
 
 import json
@@ -23,7 +25,11 @@ from je_load_density.utils.parameterization import (
     register_variables,
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
-from je_load_density.wrapper.user_template._common import request_start_epoch, run_template_tasks
+from je_load_density.wrapper.user_template._common import (
+    request_start_epoch,
+    run_template_tasks,
+    with_connection_defaults,
+)
 
 
 def set_wrapper_kafka_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
@@ -54,12 +60,11 @@ class KafkaUserWrapper(User):
         self._producer = None
         self._consumers: Dict[str, Any] = {}
 
-    def _bootstrap_servers(self):
+    def _bootstrap_servers(self, step: Dict[str, Any]) -> Any:
         proxy_user = locust_wrapper_proxy.get_user("kafka_user")
-        servers = getattr(proxy_user, "bootstrap_servers", None)
-        return servers if servers else [self.host]
+        return step.get("bootstrap_servers") or getattr(proxy_user, "bootstrap_servers", None) or [self.host]
 
-    def _ensure_producer(self):
+    def _ensure_producer(self, step: Dict[str, Any]):
         if self._producer is None:
             try:
                 from kafka import KafkaProducer
@@ -67,10 +72,11 @@ class KafkaUserWrapper(User):
                 raise RuntimeError(
                     "kafka-python is required for KafkaUser; install with: pip install kafka-python"
                 ) from error
-            self._producer = KafkaProducer(bootstrap_servers=self._bootstrap_servers())
+            self._producer = KafkaProducer(bootstrap_servers=self._bootstrap_servers(step))
         return self._producer
 
-    def _ensure_consumer(self, topic: str, timeout: float):
+    def _ensure_consumer(self, step: Dict[str, Any]):
+        topic = step["topic"]
         existing = self._consumers.get(topic)
         if existing is not None:
             return existing
@@ -82,8 +88,8 @@ class KafkaUserWrapper(User):
             ) from error
         consumer = KafkaConsumer(
             topic,
-            bootstrap_servers=self._bootstrap_servers(),
-            consumer_timeout_ms=int(timeout * 1000),
+            bootstrap_servers=self._bootstrap_servers(step),
+            consumer_timeout_ms=int(float(step.get("timeout", 5)) * 1000),
             auto_offset_reset="latest",
             enable_auto_commit=False,
         )
@@ -104,7 +110,7 @@ class KafkaUserWrapper(User):
         )
 
     def _do_produce(self, step: Dict[str, Any]) -> int:
-        producer = self._ensure_producer()
+        producer = self._ensure_producer(step)
         value = _encode(step.get("value", b""))
         key = step.get("key")
         future = producer.send(
@@ -116,7 +122,7 @@ class KafkaUserWrapper(User):
         return len(value)
 
     def _do_consume(self, step: Dict[str, Any]) -> int:
-        consumer = self._ensure_consumer(step["topic"], float(step.get("timeout", 5)))
+        consumer = self._ensure_consumer(step)
         expect = step.get("expect")
         for record in consumer:
             payload = record.value or b""
@@ -126,7 +132,7 @@ class KafkaUserWrapper(User):
         raise TimeoutError(f"kafka consume {step['topic']} timed out without match")
 
     def _do_step(self, raw_task: Dict[str, Any]) -> None:
-        step = parameter_resolver.resolve(raw_task)
+        step = with_connection_defaults("kafka_user", parameter_resolver.resolve(raw_task))
         method = str(step.get("method", "")).lower()
         name = step.get("name") or method
         start = time.monotonic()

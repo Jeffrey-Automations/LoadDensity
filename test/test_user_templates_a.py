@@ -1180,12 +1180,16 @@ def test_fuzz_http_zero_count_sends_nothing(monkeypatch, env):
 class FakeWebSocket:
     def __init__(self, record: SimpleNamespace) -> None:
         self.record = record
+        self.connected = True
 
     def send(self, data: str) -> None:
         self.record.sent.append(json.loads(data))
 
     def recv(self) -> str:
-        return self.record.incoming.pop(0) if self.record.incoming else ""
+        if not self.record.incoming:  # what websocket-client does when the server closes the connection
+            self.connected = False
+            return ""
+        return self.record.incoming.pop(0)
 
     def settimeout(self, timeout: float) -> None:
         self.record.timeouts.append(timeout)
@@ -1244,6 +1248,14 @@ def test_graphql_ws_subscribe_respects_max_messages_and_non_json(monkeypatch, en
     assert record.incoming == ["extra"]
     assert env.fired[-1]["exception"] is None
     assert env.fired[-1]["response_length"] == len("not-json") + len("{}")
+
+
+def test_graphql_ws_subscribe_fails_when_the_server_closes(monkeypatch, env):
+    install_fake_websocket(monkeypatch, [ACK])
+    user = gql_ws_t.GraphQLWebSocketUserWrapper(env)
+    user._do_step({"method": "connect"})
+    user._do_step({"method": "subscribe", "query": "subscription { y }"})
+    assert isinstance(env.fired[-1]["exception"], ConnectionError)
 
 
 def test_graphql_ws_complete_and_close(monkeypatch, env):

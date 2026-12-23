@@ -57,7 +57,7 @@ websocket_user
      {"method": "sendrecv", "payload": "{\"ping\": 1}", "expect": "ping"},
      {"method": "close"}]
 
-在 asyncio 引擎上，伺服器關閉連線後，下一個步驟會開新連線；在 Locust 上不會。
+伺服器關閉連線後，發現此事的步驟會失敗，下一個步驟會開新連線。
 
 .. _graphql_ws_user-zh:
 
@@ -527,7 +527,7 @@ kafka_user
    * - ``topic``
      - 傳送或讀取的主題。``produce``、``consume`` **必填**。
    * - ``bootstrap_servers``
-     - 代理的 ``host:port``。建議改用 ``user_detail_dict`` 的 ``host``，兩種引擎都適用。
+     - 代理的 ``host:port``，可為一個或清單。預設為 ``host``。
    * - ``value``
      - 訊息內容。
    * - ``key``
@@ -793,7 +793,7 @@ sql_user
    * - 欄位
      - 說明
    * - ``connection_string``
-     - 資料庫 URL。建議改用 ``user_detail_dict`` 的 ``host``，兩種引擎都適用。
+     - 資料庫 URL。預設為 ``host``。
    * - ``sql``
      - 陳述式，參數寫成 ``:name``。``execute`` **必填**。
    * - ``params``

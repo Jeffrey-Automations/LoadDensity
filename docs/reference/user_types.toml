@@ -61,7 +61,7 @@ fields.request_url = ["``ws://`` or ``wss://`` address. Later steps keep the las
 fields.url = ["Other name of ``request_url``.", "``request_url`` 的別名。"]
 fields.payload = ["Text to send. Anything that is not text is sent as JSON.", "要送出的文字；非文字的值會以 JSON 送出。"]
 fields.expect = ["Text that the received message must contain.", "收到的訊息必須包含的文字。"]
-note = ["On asyncio a user opens a new connection for the next step after the server closed the old one. On Locust it does not.", "在 asyncio 引擎上，伺服器關閉連線後，下一個步驟會開新連線；在 Locust 上不會。"]
+note = ["After the server closed the connection, the step that noticed it fails and the next one opens a new connection.", "伺服器關閉連線後，發現此事的步驟會失敗，下一個步驟會開新連線。"]
 example = '''
 [{"method": "connect", "request_url": "wss://echo.example.com/socket"},
  {"method": "sendrecv", "payload": "{\"ping\": 1}", "expect": "ping"},
@@ -220,7 +220,7 @@ methods.produce = ["Send ``value`` and wait until the partition leader has it.",
 methods.consume = ["Read until a message contains ``expect``; without it, read one message.", "讀取到包含 ``expect`` 的訊息為止；沒有 ``expect`` 時讀取一則。"]
 methods.flush = ["Send what is waiting.", "送出等待中的訊息。"]
 methods.close = ["Disconnect.", "中斷連線。"]
-fields.bootstrap_servers = ["Brokers as ``host:port``. Prefer ``host`` in ``user_detail_dict``, which works on both engines.", "代理的 ``host:port``。建議改用 ``user_detail_dict`` 的 ``host``，兩種引擎都適用。"]
+fields.bootstrap_servers = ["Brokers as ``host:port``, one or a list. Default: ``host``.", "代理的 ``host:port``，可為一個或清單。預設為 ``host``。"]
 fields.value = ["Message content.", "訊息內容。"]
 fields.key = ["Message key.", "訊息的鍵。"]
 fields.expect = ["Text to wait for.", "要等待的文字。"]
@@ -300,7 +300,7 @@ example = '''
 [users.sql_user]
 summary = ["Runs SQL statements through SQLAlchemy.", "透過 SQLAlchemy 執行 SQL 陳述式。"]
 methods.execute = ["Run ``sql`` and read all rows.", "執行 ``sql`` 並讀取所有資料列。"]
-fields.connection_string = ["Database URL. Prefer ``host`` in ``user_detail_dict``, which works on both engines.", "資料庫 URL。建議改用 ``user_detail_dict`` 的 ``host``，兩種引擎都適用。"]
+fields.connection_string = ["Database URL. Default: ``host``.", "資料庫 URL。預設為 ``host``。"]
 fields.sql = ["The statement, with ``:name`` for parameters.", "陳述式，參數寫成 ``:name``。"]
 fields.params = ["Values of the parameters.", "參數值。"]
 fields.expect_rows = ["Number of rows the statement must return or change.", "陳述式必須傳回或變更的列數。"]

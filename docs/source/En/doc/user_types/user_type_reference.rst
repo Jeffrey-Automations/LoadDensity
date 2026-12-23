@@ -57,7 +57,7 @@ Exchanges WebSocket messages over one connection per user.
      {"method": "sendrecv", "payload": "{\"ping\": 1}", "expect": "ping"},
      {"method": "close"}]
 
-On asyncio a user opens a new connection for the next step after the server closed the old one. On Locust it does not.
+After the server closed the connection, the step that noticed it fails and the next one opens a new connection.
 
 .. _graphql_ws_user-en:
 
@@ -527,7 +527,7 @@ Produces to and consumes from Kafka topics.
    * - ``topic``
      - Topic to send to or read from. **Required** by ``produce``, ``consume``.
    * - ``bootstrap_servers``
-     - Brokers as ``host:port``. Prefer ``host`` in ``user_detail_dict``, which works on both engines.
+     - Brokers as ``host:port``, one or a list. Default: ``host``.
    * - ``value``
      - Message content.
    * - ``key``
@@ -793,7 +793,7 @@ Runs SQL statements through SQLAlchemy.
    * - Field
      - Meaning
    * - ``connection_string``
-     - Database URL. Prefer ``host`` in ``user_detail_dict``, which works on both engines.
+     - Database URL. Default: ``host``.
    * - ``sql``
      - The statement, with ``:name`` for parameters. **Required** by ``execute``.
    * - ``params``

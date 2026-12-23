@@ -652,6 +652,10 @@ class FakeSqlEngine:
         self.result = result
         self.error = error
         self.executed = []
+        self.disposed = False
+
+    def dispose(self):
+        self.disposed = True
 
     def connect(self):
         engine = self
@@ -710,6 +714,18 @@ def test_sql_falls_back_to_user_host(monkeypatch):
     user._do_step({"sql": "UPDATE t SET a=1", "name": "upd"})
     assert engines[0].url == "sqlite:///:memory:"
     assert_ok(calls, "SQL", "upd", 3)
+
+
+def test_sql_step_and_connection_dict_name_the_database(monkeypatch):
+    proxy = fresh_proxy(monkeypatch, "sql_user")
+    proxy.connection = {"connection_string": "sqlite:///shared.db"}
+    engines = install_fake_sqlalchemy(monkeypatch, result=FakeSqlResult(rows=[(1,)]))
+    user, _ = make_user(SqlUserWrapper)
+    user._do_step({"sql": "SELECT 1"})
+    user._do_step({"sql": "SELECT 1"})
+    user._do_step({"sql": "SELECT 1", "connection_string": "sqlite:///own.db"})
+    assert [engine.url for engine in engines] == ["sqlite:///shared.db", "sqlite:///own.db"]
+    assert engines[0].disposed is True
 
 
 def test_sql_expect_rows_mismatch_fails(monkeypatch):
@@ -1099,15 +1115,23 @@ class FakeWs:
         self.sent = []
         self.timeouts = []
         self.closed = False
+        self.connected = True
 
     def send(self, payload):
+        if not self.connected:
+            raise BrokenPipeError("closed")
         self.sent.append(payload)
 
     def settimeout(self, value):
         self.timeouts.append(value)
 
     def recv(self):
-        return self.replies.pop(0)
+        reply = self.replies.pop(0)
+        if reply is None:  # the server closed; websocket-client returns an empty message then
+            self.connected = False
+        elif isinstance(reply, Exception):
+            raise reply
+        return reply or ""
 
     def close(self):
         self.closed = True
@@ -1179,6 +1203,27 @@ def test_websocket_close_then_send_reconnects_to_last_url(monkeypatch):
     assert len(created) == 2
     assert created[1].sent == ["again"]
     assert [c["exception"] for c in calls] == [None, None, None]
+
+
+def test_websocket_user_connects_again_after_the_server_closed(monkeypatch):
+    created = install_fake_websocket(monkeypatch, replies=[None])
+    user, calls = make_user(WebSocketUserWrapper)
+    user._do_step({"method": "recv", "request_url": "ws://h", "name": "closed"})
+    user._do_step({"method": "send", "payload": "again"})
+    created[1].connected = False
+    user._do_step({"method": "send", "payload": "lost"})
+    user._do_step({"method": "send", "payload": {"a": 1}})
+    assert [type(c["exception"]) for c in calls] == [ConnectionError, type(None), BrokenPipeError, type(None)]
+    assert [ws.sent for ws in created] == [[], ["again"], ['{"a": 1}']]
+
+
+def test_websocket_connection_stays_open_when_a_message_is_late(monkeypatch):
+    created = install_fake_websocket(monkeypatch, replies=[TimeoutError("late"), "", "here"])
+    user, calls = make_user(WebSocketUserWrapper)
+    for name in ("late", "empty", "here"):
+        user._do_step({"method": "recv", "request_url": "ws://h", "name": name})
+    assert [type(c["exception"]) for c in calls] == [TimeoutError, type(None), type(None)]
+    assert len(created) == 1
 
 
 def test_websocket_send_without_url_fails():
