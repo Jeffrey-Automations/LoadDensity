@@ -125,26 +125,33 @@ def _resolve_json_path(response: Any, path: str) -> Any:
     return cursor
 
 
-def _apply_extractors(response: Any, extractors: Iterable[Dict[str, Any]]) -> None:
+def _extracted_value(response: Any, extractor: Dict[str, Any]) -> Any:
+    kind = str(extractor.get("from", "json_path")).lower()
+    if kind == "json_path":
+        return _resolve_json_path(response, extractor.get("path", ""))
+    if kind == "header":
+        return (getattr(response, "headers", {}) or {}).get(extractor.get("name", ""))
+    if kind == "status_code":
+        return getattr(response, "status_code", None)
+    return None
+
+
+def _apply_extractors(response: Any, extractors: Iterable[Dict[str, Any]]) -> Optional[str]:
+    """Store what the response holds; return which ``required`` values it does not hold, if any."""
+    missing = []
     for extractor in extractors:
         var_name = extractor.get("var")
         if not var_name:
             continue
-        kind = str(extractor.get("from", "json_path")).lower()
-        if kind == "json_path":
-            value = _resolve_json_path(response, extractor.get("path", ""))
-        elif kind == "header":
-            headers = getattr(response, "headers", {}) or {}
-            value = headers.get(extractor.get("name", ""))
-        elif kind == "status_code":
-            value = getattr(response, "status_code", None)
+        value = _extracted_value(response, extractor)
+        if value is None:
+            if extractor.get("required"):
+                missing.append(var_name)
+        elif extractor.get("scope", "var") == "session":
+            parameter_resolver.register_session_variable(var_name, value)
         else:
-            value = None
-        if value is not None:
-            if extractor.get("scope", "var") == "session":
-                parameter_resolver.register_session_variable(var_name, value)
-            else:
-                parameter_resolver.register_variable(var_name, value)
+            parameter_resolver.register_variable(var_name, value)
+    return f"response has no value for {', '.join(missing)}" if missing else None
 
 
 def _normalise_tasks(raw_tasks: Any) -> List[Dict[str, Any]]:
@@ -194,11 +201,12 @@ def execute_task(method_map: Dict[str, Any], task: Dict[str, Any]) -> None:
     catch_kwargs["catch_response"] = True
     with http_method(request_url, **catch_kwargs) as response:
         ok, reason = _check_assertions(response, assertions)
-        if not ok:
-            response.failure(reason)
-        else:
-            _apply_extractors(response, extractors)
+        if ok:
+            reason = _apply_extractors(response, extractors)
+        if reason is None:
             response.success()
+        else:
+            response.failure(reason)
 
 
 def execute_tasks(method_map: Dict[str, Any], raw_tasks: Any) -> None:

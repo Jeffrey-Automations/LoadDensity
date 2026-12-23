@@ -109,7 +109,8 @@ def _response_result(response, task: dict) -> tuple[Exception | None, list]:
     if error is None and response.status_code >= 400 and not expected_status:
         error = RuntimeError(f"HTTP {response.status_code}")
     if error is None:
-        _apply_extractors(response, task.get("extract") or [])
+        missing = _apply_extractors(response, task.get("extract") or [])
+        error = AssertionError(missing) if missing else None
     return error, results
 
 

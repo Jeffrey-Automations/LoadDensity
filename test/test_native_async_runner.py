@@ -101,6 +101,15 @@ def test_virtual_users_keep_cookie_and_extracted_token_paired(transport_factory)
     assert all(cookie == f"token={token}" for token, cookie in checked)
 
 
+def test_required_value_missing_from_the_response_fails_the_request(transport_factory):
+    transport_factory(lambda _request: httpx.Response(200, json={}))
+    rule = {"from": "json_path", "path": "token", "var": "token", "required": True}
+    task = {"method": "get", "request_url": "https://local/login", "extract": [rule]}
+    result = asyncio.run(run_async_load([task], users=1, duration_seconds=0.05))
+    assert result["summary"]["totals"]["failure_rate"] == 1
+    assert test_record_instance.error_record_list[-1]["error"] == "response has no value for token"
+
+
 def test_assertion_failure_is_measured_and_retried(transport_factory):
     counter = 0
 
@@ -153,6 +162,7 @@ def test_invalid_capabilities_fail_before_opening_clients(transport_factory, opt
     [
         {"assertions": [{"type": "unknown"}]},
         {"extract": [{"from": "unknown", "var": "x"}]},
+        {"extract": [{"path": "x", "var": "x", "required": "yes"}]},
         {"network_conditioner": {}},
         {"retry": {"transient": -1}},
     ],

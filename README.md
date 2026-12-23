@@ -653,7 +653,7 @@ Both run under Locust's `catch_response`; failed assertions surface in every rep
 }
 ```
 
-Assertion types: `status_code`, `contains`, `not_contains`, `json_path`, `header`. Extractor sources: `json_path`, `header`, `status_code`.
+Assertion types: `status_code`, `contains`, `not_contains`, `json_path`, `header`. Extractor sources: `json_path`, `header`, `status_code`. An extractor with `"required": true` fails the request when the response does not hold the value; without it the variable is left as it was.
 
 ## Load Shapes
 

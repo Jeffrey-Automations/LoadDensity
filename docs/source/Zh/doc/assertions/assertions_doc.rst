@@ -58,3 +58,5 @@ HTTP / FastHttp task 可附 ``assertions`` 與 ``extract``，會在 Locust 的 `
      - ``response.status_code``。
 
 擷取值會以指定 ``var`` 名寫入參數解析器；後續 task 以 ``${var.NAME}`` 引用。
+
+回應中沒有該值時，變數維持原狀。擷取規則加上 ``"required": true`` 時，兩種引擎都會改為將該請求記為失敗。

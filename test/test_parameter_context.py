@@ -15,7 +15,7 @@ from je_load_density.utils.parameterization import (
     parameter_resolver,
     register_variable,
 )
-from je_load_density.wrapper.user_template.request_executor import _apply_extractors
+from je_load_density.wrapper.user_template.request_executor import _apply_extractors, execute_task
 
 
 @pytest.fixture(autouse=True)
@@ -389,3 +389,37 @@ assert 'gevent' not in sys.modules
     # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit.dangerous-subprocess-use-audit
     completed = subprocess.run([sys.executable, "-c", script, str(path)], capture_output=True, text=True, timeout=20)
     assert completed.returncode == 0, completed.stderr
+
+
+def _token_page(body):
+    return SimpleNamespace(json=lambda: body, headers={"X-Id": "7"}, status_code=200)
+
+
+def test_required_extraction_without_a_value_names_the_variable():
+    rules = [{"var": "token", "path": "token", "required": True}, {"var": "id", "from": "header", "name": "X-Id"}]
+    with parameters.use_resolver(ParameterResolver()):
+        assert _apply_extractors(_token_page({}), rules) == "response has no value for token"
+        assert parameters.resolve("${var.id}") == "7"
+
+
+def test_optional_extraction_without_a_value_is_no_failure():
+    with parameters.use_resolver(ParameterResolver()):
+        assert _apply_extractors(_token_page({}), [{"var": "token", "path": "token"}]) is None
+        required = {"var": "token", "path": "token", "required": True}
+        assert _apply_extractors(_token_page({"token": "a"}), [required]) is None
+        assert parameters.resolve("${var.token}") == "a"
+
+
+def test_locust_task_fails_when_a_required_value_is_missing():
+    outcome = []
+    page = _token_page({})
+    page.success, page.failure = lambda: outcome.append("passed"), outcome.append
+
+    @contextmanager
+    def respond(_url, **_kwargs):
+        yield page
+
+    task = {"method": "get", "request_url": "/", "extract": [{"var": "token", "path": "token", "required": True}]}
+    execute_task({"get": respond}, task)
+    execute_task({"get": respond}, {**task, "extract": [{"var": "token", "path": "token"}]})
+    assert outcome == ["response has no value for token", "passed"]

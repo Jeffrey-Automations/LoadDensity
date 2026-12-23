@@ -114,9 +114,11 @@ def _validate_extractors(rules: list) -> None:
     for rule in rules:
         if not isinstance(rule, dict) or rule.get("from", "json_path") not in _EXTRACTORS:
             raise ValueError("Unsupported native extractor")
-        _rule_fields(rule, {"from", "var", "scope", "path", "name"})
+        _rule_fields(rule, {"from", "var", "scope", "path", "name", "required"})
         if not rule.get("var") or rule.get("scope", "var") not in {"var", "session"}:
             raise ValueError("Extractors require var and scope var/session")
+        if not isinstance(rule.get("required", False), bool):
+            raise ValueError("Extractor required must be true or false")
 
 
 def _rule_fields(rule: dict, fields: set) -> None:

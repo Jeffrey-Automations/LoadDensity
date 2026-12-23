@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-17 | 2026-12-23 | A value a response lacks can fail the request | #done #assertions #engine | [2026-12](2026-12.md) |
 | U-20261223-16 | 2026-12-23 | The VS Code extension uses language client 12 | #done #editors #security | [2026-12](2026-12.md) |
 | U-20261223-15 | 2026-12-23 | Dashboard and desktop window show the current run | #done #dashboard #gui #18 | [2026-12](2026-12.md) |
 | U-20261223-14 | 2026-12-23 | Master and workers on the asyncio engine | #done #engine #distributed #16 | [2026-12](2026-12.md) |
@@ -167,7 +168,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 18 |
+| [2026-12.md](2026-12.md) | 2026-12 | 19 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

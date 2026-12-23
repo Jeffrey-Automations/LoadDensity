@@ -63,6 +63,9 @@ Extractors
 Extracted values are written into the parameter resolver under the
 chosen ``var`` name; subsequent tasks reference them as ``${var.NAME}``.
 
+A value the response does not hold leaves the variable as it was. With
+``"required": true`` on the extractor the request fails instead, on both engines.
+
 .. code-block:: json
 
     {

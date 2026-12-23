@@ -633,7 +633,7 @@ HTTP、FastHTTP 與 Locust HTTPX 使用者各自保存獨立的變數及 session
 }
 ```
 
-斷言類型:`status_code`、`contains`、`not_contains`、`json_path`、`header`。擷取來源:`json_path`、`header`、`status_code`。
+斷言類型:`status_code`、`contains`、`not_contains`、`json_path`、`header`。擷取來源:`json_path`、`header`、`status_code`。擷取規則加上 `"required": true` 時,回應中沒有該值就將該請求記為失敗;沒加則變數維持原狀。
 
 ## 報告
 

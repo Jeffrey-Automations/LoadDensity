@@ -117,12 +117,10 @@ class AsyncHttpUserWrapper(User):
             response = client.request(method.upper(), url,
                                        **self._request_kwargs(step))
             failure = self._check_assertions(response, step)
-            length = len(response.content or b"")
-            if failure is not None:
-                self._fire(name, start, length, AssertionError(failure))
-            else:
-                _apply_extractors(response, step.get("extract") or [])
-                self._fire(name, start, length)
+            if failure is None:
+                failure = _apply_extractors(response, step.get("extract") or [])
+            error = None if failure is None else AssertionError(failure)
+            self._fire(name, start, len(response.content or b""), error)
         except Exception as error:
             load_density_logger.debug(f"async_http step failed: {error!r}")
             self._fire(name, start, 0, error)
