@@ -1,7 +1,10 @@
+import asyncio
+import threading
 import time
 
 import pytest
 
+from je_load_density.engine.async_http import AsyncThrottle
 from je_load_density.utils.throttle.rps_throttle import (
     RpsThrottle,
     get_throttle,
@@ -35,6 +38,30 @@ def test_rps_throttle_blocks_after_burst():
     throttle.acquire()
     elapsed = time.monotonic() - start
     assert elapsed >= 0.04
+
+
+def test_rps_throttle_holds_its_rate_with_many_waiting_users():
+    throttle = RpsThrottle(rps=50.0, burst=1)
+    start = time.monotonic()
+    users = [threading.Thread(target=throttle.acquire) for _ in range(11)]
+    for user in users:
+        user.start()
+    for user in users:
+        user.join()
+    assert time.monotonic() - start >= 0.19
+
+
+def test_async_throttle_holds_its_rate_and_returns_the_token_of_a_stopped_user():
+    async def scenario() -> float:
+        throttle = AsyncThrottle(50.0, 1)
+        start = time.monotonic()
+        users = [asyncio.create_task(throttle.acquire()) for _ in range(11)]
+        await asyncio.sleep(0)
+        users[1].cancel()
+        await asyncio.gather(*users, return_exceptions=True)
+        return time.monotonic() - start
+
+    assert 0.17 <= asyncio.run(scenario()) < 1
 
 
 def test_get_throttle_returns_shared_instance():

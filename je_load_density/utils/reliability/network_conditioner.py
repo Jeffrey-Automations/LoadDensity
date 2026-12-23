@@ -40,14 +40,20 @@ class NetworkConditioner:
         ratio = secrets.randbelow(10_000) / 10_000.0
         return ratio < self.loss_rate
 
-    def apply(self, task: Dict[str, Any], sleeper: Callable[[float], None] = time.sleep) -> None:
+    def delay_for(self, task: Dict[str, Any]) -> float:
+        """Return how many seconds to hold the request back; raise ``ConnectionError`` when it is lost."""
         if not self.applies_to(task):
-            return
+            return 0.0
         if self._should_drop():
             raise ConnectionError(f"network_conditioner: simulated drop ({self.loss_rate})")
-        delay_seconds = self._sample_latency_ms() / 1000.0
+        return self._sample_latency_ms() / 1000.0
+
+    def apply(self, task: Dict[str, Any], sleeper: Optional[Callable[[float], None]] = None) -> None:
+        """Hold the request back, or raise ``ConnectionError`` when it is lost."""
+        delay_seconds = self.delay_for(task)
         if delay_seconds > 0:
-            sleeper(delay_seconds)
+            # Looked up here: Locust replaces time.sleep, often after this module was imported.
+            (sleeper or time.sleep)(delay_seconds)
 
 
 _INSTALLED: Optional[NetworkConditioner] = None

@@ -120,14 +120,20 @@ class ProtocolSession:
         """Return the request type that records and exporters show."""
         return self.request_type
 
+    def entry(self, task: Mapping[str, Any]) -> dict[str, Any]:
+        """Return the record of a request before it is sent."""
+        step = {**self.connection, **task}
+        method = self.method_of(step)
+        name, url = self.label(method, step)
+        return {"Method": self.type_of(method), "test_url": url, "name": str(step.get("name") or name),
+                "start_time": time.time(), "status_code": None, "response_length": 0,
+                **{field: step[field] for field in ("step_id", "scenario_id") if step.get(field) is not None}}
+
     async def measure(self, task: Mapping[str, Any]) -> Attempt:
         """Perform one resolved task and record how long it took and how it ended."""
         step = {**self.connection, **task}
         method = self.method_of(step)
-        name, url = self.label(method, step)
-        entry = {"Method": self.type_of(method), "test_url": url, "name": str(step.get("name") or name),
-                 "start_time": time.time(), "status_code": None, "response_length": 0}
-        clock = time.monotonic()
+        entry, clock = self.entry(task), time.monotonic()
         error: Exception | None = None
         timeout = float(step.get("timeout", self.default_timeout))
         try:
@@ -141,7 +147,6 @@ class ProtocolSession:
         entry["error"] = None if error is None else str(error) or repr(error)
         if error is not None:
             entry["error_kind"] = _error_kind(error)
-        entry.update({field: step[field] for field in ("step_id", "scenario_id") if step.get(field) is not None})
         return Attempt(entry, error)
 
 

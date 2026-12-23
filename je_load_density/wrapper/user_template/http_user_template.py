@@ -59,4 +59,4 @@ class HttpUserWrapper(HttpUser):
         if not proxy_user or not proxy_user.tasks:
             return
         with use_resolver(self._parameter_resolver):
-            run_scenario(self.method, proxy_user.tasks)
+            run_scenario(self.method, proxy_user.tasks, self.environment)

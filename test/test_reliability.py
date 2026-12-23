@@ -20,6 +20,11 @@ def test_classify_error_buckets_transient_and_flaky_and_permanent():
     assert classify_error(ValueError("x")) == "permanent"
 
 
+def test_an_error_status_of_the_fast_client_is_not_a_connection_problem():
+    bad_status = type("LocustBadStatusCode", (ConnectionError,), {})
+    assert classify_error(bad_status("404")) == "permanent"
+
+
 def test_run_with_retry_returns_after_transient_recovery():
     attempts = []
 

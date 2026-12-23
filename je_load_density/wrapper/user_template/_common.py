@@ -95,7 +95,7 @@ def run_template_tasks(proxy_key: str, execute: Callable[[Dict[str, Any]], None]
     if not isinstance(listed, list):
         load_density_logger.warning(f"{proxy_key}.tasks must be a list")
         return
-    run_steps(raw_tasks, execute)
+    run_steps(raw_tasks, execute, getattr(getattr(execute, "__self__", None), "environment", None))
 
 
 def absolute_url(host: str, url: str) -> str:

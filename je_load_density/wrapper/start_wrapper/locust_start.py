@@ -2,6 +2,7 @@ from typing import Any, Dict, List, Optional
 
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.utils.logging.run_description import describe_run
+from je_load_density.utils.throttle import reset_throttles
 from je_load_density.wrapper.create_locust_env.create_locust_env import prepare_env
 from je_load_density.wrapper.user_mix import build_user_mix, with_connection, with_host
 from je_load_density.wrapper.user_template.amqp_user_template import (
@@ -302,6 +303,7 @@ def start_test(
     Master results include ``distributed_health`` and affected worker journeys;
     native rebalancing recreates capacity without replaying individual requests.
     """
+    reset_throttles()
     distributed = _pop_distributed_config(kwargs)
     load_density_logger.info(
         f"start_test, {describe_run(user_detail_dict, kwargs)}, user_count={user_count}, "

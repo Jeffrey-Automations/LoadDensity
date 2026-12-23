@@ -7,6 +7,7 @@ from je_load_density.utils.parameterization import parameter_resolver
 from je_load_density.utils.scenario.fsm import DEFAULT_MAX_STEPS, FsmRunner, StepResult, check_fsm
 from je_load_density.utils.throttle.rps_throttle import get_throttle
 from je_load_density.wrapper.event.step_outcome import StepOutcome, watch_step
+from je_load_density.wrapper.user_template._network import through_network
 from je_load_density.wrapper.user_template.request_executor import (
     _normalise_tasks,
     execute_task,
@@ -158,13 +159,17 @@ def check_scenario(raw_tasks: Any) -> None:
         check_fsm(payload["tasks"], payload["max_steps"])
 
 
-def run_scenario(method_map: Dict[str, Any], raw_tasks: Any) -> None:
+def run_scenario(method_map: Dict[str, Any], raw_tasks: Any, environment: Any = None) -> None:
     """Run one pass of a scenario of HTTP tasks."""
-    run_steps(raw_tasks, lambda task: execute_task(method_map, task))
+    run_steps(raw_tasks, lambda task: execute_task(method_map, task), environment)
 
 
-def run_steps(raw_tasks: Any, execute: Callable[[Dict[str, Any]], Any]) -> None:
-    """Run one pass of a scenario; ``execute`` performs a task and fires its request event."""
+def run_steps(raw_tasks: Any, execute: Callable[[Dict[str, Any]], Any], environment: Any = None) -> None:
+    """Run one pass of a scenario; ``execute`` performs a task and fires its request event.
+
+    Requests that the network conditioner loses are reported to ``environment``.
+    """
+    execute = through_network(execute, environment)
     payload = _coerce_tasks_payload(raw_tasks)
     tasks = payload["tasks"]
     if payload["mode"] == "fsm":
@@ -177,15 +182,6 @@ def run_steps(raw_tasks: Any, execute: Callable[[Dict[str, Any]], Any]) -> None:
         tasks = [] if chosen is None else [chosen]
     for task in tasks:
         _run_step(execute, task)
-
-
-def _apply_network_conditioner(task: Dict[str, Any]) -> None:
-    from je_load_density.utils.reliability.network_conditioner import (
-        current_conditioner,
-    )
-    conditioner = current_conditioner()
-    if conditioner is not None:
-        conditioner.apply(task)
 
 
 def _attempt(execute: Callable[[Dict[str, Any]], Any], task: Dict[str, Any], step: StepOutcome) -> None:
@@ -225,7 +221,6 @@ def _run_step(execute: Callable[[Dict[str, Any]], Any], task: Dict[str, Any]) ->
     _apply_throttle(task)
     with watch_step() as step:
         try:
-            _apply_network_conditioner(task)
             _execute_with_optional_retry(execute, task, step)
         except Exception as error:
             if error is not step.error:
