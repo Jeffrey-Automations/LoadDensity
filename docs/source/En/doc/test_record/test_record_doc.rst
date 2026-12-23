@@ -69,6 +69,12 @@ or via the executor::
 
     ["LD_clear_records", {}]
 
+Until then the store keeps the records of every run in the process, so reports,
+``build_summary()`` and ``LD_persist_records`` cover all of them. Pass
+``fresh_records=True`` to ``start_test`` to clear the store when that run starts::
+
+    ["LD_start_test", {"user_detail_dict": {"user": "http_user"}, "fresh_records": true, "tasks": ["..."]}]
+
 SQLite persistence
 ------------------
 

@@ -13,7 +13,9 @@ from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     default_host,
     request_start_epoch,
+    require_text,
     run_template_tasks,
+    wire_bytes,
 )
 
 
@@ -70,15 +72,6 @@ class SocketUserWrapper(User):
             start_time=request_start_epoch(start),
         )
 
-    @staticmethod
-    def _to_bytes(value: Any) -> bytes:
-        if isinstance(value, bytes):
-            return value
-        text = str(value or "")
-        if text.startswith("hex:"):
-            return bytes.fromhex(text[4:])
-        return text.encode("utf-8")
-
     def _do_step(self, raw_task: Dict[str, Any]) -> None:
         step = parameter_resolver.resolve(raw_task)
         protocol = str(step.get("protocol", "tcp")).lower()
@@ -86,7 +79,7 @@ class SocketUserWrapper(User):
         host, _, port = target.partition(":")
         port = int(port or 0)
         timeout = float(step.get("timeout", 5))
-        payload = self._to_bytes(step.get("payload", ""))
+        payload = wire_bytes(step.get("payload", ""))
         expect_bytes = int(step.get("expect_bytes", 0))
         expect_substring = step.get("expect_substring")
         name = step.get("name") or f"{protocol}:{target}"
@@ -115,7 +108,7 @@ class SocketUserWrapper(User):
                     if not chunk:
                         break
                     data += chunk
-            _verify_substring(data, expect_substring)
+            require_text(data, expect_substring)
             return len(payload) + len(data)
 
     @staticmethod
@@ -127,7 +120,7 @@ class SocketUserWrapper(User):
             data = b""
             if expect_bytes > 0:
                 data, _ = sock.recvfrom(max(expect_bytes, 1))
-            _verify_substring(data, expect_substring)
+            require_text(data, expect_substring)
             return len(payload) + len(data)
         finally:
             sock.close()
@@ -135,11 +128,3 @@ class SocketUserWrapper(User):
     @task
     def run_tasks(self) -> None:
         run_template_tasks("socket_user", self._do_step)
-
-
-def _verify_substring(data: bytes, expect: Any) -> None:
-    if expect is None:
-        return
-    text = data.decode("utf-8", errors="replace")
-    if str(expect) not in text:
-        raise AssertionError(f"expected {expect!r} in response")

@@ -80,7 +80,7 @@ to ``start_test`` itself apply to every entry that does not set its own.
 ``variables``, ``csv_sources`` and ``db_sources`` are shared by all users, so
 an entry cannot set them.
 
-A mix needs ``engine="locust"``. In distributed runs give the master and the
+Both engines run mixes. ``arrival_rate`` takes a single kind of user. In distributed runs give the master and the
 workers the same ``users`` list, because Locust matches the entries by name.
 
 prepare_env
@@ -156,8 +156,16 @@ all four scenario modes, retry, asynchronous think time/token
 buckets, ramp and stages/spike/soak shapes. Client TLS/proxy settings are reused
 per user. Certificates never modify another user's trust context. If supplying
 an SSLContext, configure its certificate directly and omit cert/client_cert.
-Malformed or unsupported options are rejected before requests; protocols other
-than HTTP and master/worker modes remain unsupported.
+Malformed or unsupported options are rejected before requests. Master/worker
+modes need Locust.
+
+The engine also runs ``consul_user``, ``graphql_ws_user``, ``grpc_user``, ``redis_user``, ``soap_user``, ``socket_user``, ``sse_user``, ``vault_user`` and ``websocket_user``.
+Their tasks take the same fields as with Locust, and ``host`` and
+``connection`` work the same way. Each virtual user has its own connection.
+A missing client library is reported before the run starts. ``grpc_user``
+needs a process that has not imported Locust, because gevent replaces the
+thread its library polls with; the run is refused there. Every other user type
+needs Locust.
 
 ``AsyncRunHandle`` exposes awaitable ``start``/``wait`` and ``stop``/``snapshot``.
 ``stop_requested`` and ``on_environment`` callbacks work with both engines.

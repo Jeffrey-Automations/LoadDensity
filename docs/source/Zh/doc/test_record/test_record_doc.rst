@@ -54,6 +54,12 @@
 
     ["LD_clear_records", {}]
 
+清除之前，紀錄會累積同一行程中的所有測試，因此報告、``build_summary()`` 與
+``LD_persist_records`` 都涵蓋全部測試。``start_test`` 傳入 ``fresh_records=True``
+可在該次測試開始時清除::
+
+    ["LD_start_test", {"user_detail_dict": {"user": "http_user"}, "fresh_records": true, "tasks": ["..."]}]
+
 SQLite 持久化
 -------------
 

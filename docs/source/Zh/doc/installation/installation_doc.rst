@@ -49,7 +49,7 @@ LoadDensity 將每個協定驅動、exporter、錄製器與控制介面都拆成
    * - ``gui``
      - PySide6 + qt-material（圖形介面）。
    * - ``websocket``
-     - ``websocket-client``（WebSocket user 模板）。
+     - ``websocket-client``（WebSocket user 模板）與 ``websockets``（asyncio 引擎）。
    * - ``grpc``
      - ``grpcio`` + ``protobuf``（gRPC user 模板）。
    * - ``mqtt``

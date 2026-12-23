@@ -120,7 +120,7 @@ Install only the slices you use:
 | Extra | Adds |
 |-------|------|
 | `gui` | PySide6 + qt-material (graphical front-end) |
-| `websocket` | `websocket-client` (WebSocket user template) |
+| `websocket` | `websocket-client` (WebSocket user template) and `websockets` (the same on the asyncio engine) |
 | `grpc` | `grpcio` + `protobuf` (gRPC user template) |
 | `mqtt` | `paho-mqtt` (MQTT user template) |
 | `redis` | `redis` (Redis user template) |
@@ -466,6 +466,8 @@ start_test(
 
 `fast_http_user` is the default; `http_user` swaps the client for `requests`-style synchronous calls when third-party adapters require it.
 
+Reports and `LD_persist_records` cover every run since the records were last cleared. `"fresh_records": true` in `start_test` clears them when that run starts.
+
 ### Mixed workload
 
 `users` runs several kinds of users in one test. Each entry has its own tasks and settings, and `weight` sets its share:
@@ -480,8 +482,8 @@ start_test(
 ```
 
 An entry takes what `start_test` takes for one user type; settings given to `start_test` itself apply to every entry
-that does not set its own. `variables`, `csv_sources` and `db_sources` are shared by all users. Mixes need the Locust
-engine and work in every runner mode.
+that does not set its own. `variables`, `csv_sources` and `db_sources` are shared by all users. Mixes work on both
+engines, and with Locust in every runner mode. `arrival_rate` takes a single kind of user.
 
 ### WebSocket
 
@@ -1252,8 +1254,11 @@ Added in the 2026-05 expansion. Each one is imported lazily and needs only its o
   `snapshot`; cancellation closes clients and tasks without recording target failures. Each run
   returns an isolated `summary` compatible with SLA gates; legacy global report records and
   optional canonical recording remain available. `requests` retains its success-count meaning;
-  `summary.totals.requests` counts all measured attempts. Full protocol and distributed
-  parity remain outstanding. The `bench` subcommand wraps native execution:
+  `summary.totals.requests` counts all measured attempts.
+
+  Besides HTTP the engine runs `consul_user`, `graphql_ws_user`, `grpc_user`, `redis_user`, `soap_user`, `socket_user`, `sse_user`, `vault_user` and `websocket_user`, with the
+  task fields of their Locust versions, and `users` mixes them. Other user types and master/worker modes need Locust.
+  `grpc_user` needs a process that has not imported Locust. The `bench` subcommand wraps native execution:
 
   Selecting Locust patches its interpreter. Run native I/O in a fresh interpreter
   after Locust; CLI `bench` and the desktop supervisor provide this isolation.

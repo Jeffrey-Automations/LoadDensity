@@ -118,7 +118,7 @@ pip install je_load_density
 | Extra | 加入 |
 |-------|------|
 | `gui` | PySide6 + qt-material(圖形前端) |
-| `websocket` | `websocket-client`(WebSocket 使用者模板) |
+| `websocket` | `websocket-client`(WebSocket 使用者模板)與 `websockets`(asyncio 引擎使用) |
 | `grpc` | `grpcio` + `protobuf`(gRPC 使用者模板) |
 | `mqtt` | `paho-mqtt`(MQTT 使用者模板) |
 | `redis` | `redis`(Redis 使用者模板) |
@@ -453,6 +453,8 @@ start_test(
 
 `fast_http_user` 是預設值;當第三方轉接器需要時,`http_user` 會把 client 換成 `requests` 風格的同步呼叫。
 
+報告與 `LD_persist_records` 涵蓋上次清除紀錄之後的所有測試。`start_test` 加上 `"fresh_records": true` 會在該次測試開始時清除紀錄。
+
 ### 混合負載
 
 `users` 可在一次測試中執行多種使用者。每個項目有自己的 tasks 與設定,`weight` 決定所占比例:
@@ -467,7 +469,7 @@ start_test(
 ```
 
 項目可用的設定與單一使用者類型時的 `start_test` 相同;直接給 `start_test` 的設定會套用到沒有自行指定的項目。
-`variables`、`csv_sources` 與 `db_sources` 由所有使用者共用。混合負載需要 Locust 引擎,適用於所有 runner 模式。
+`variables`、`csv_sources` 與 `db_sources` 由所有使用者共用。兩個引擎都支援混合負載,Locust 引擎適用於所有 runner 模式。`arrival_rate` 只接受一種使用者。
 
 ### WebSocket
 
@@ -1191,7 +1193,7 @@ diagnostics。以 `npm install && npm run package` 建置,再安裝
 
 於 2026-05 擴充加入。每一個都延遲匯入,且只需要它自己的 extra。
 
-- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 與 `LD_start_test` 可選原生 HTTP 執行，預設仍是 Locust；現有 event loop 可用 `await run_async_load(...)`。支援請求參數、五種 HTTP 斷言、擷取、各使用者獨立 cookie／session、四種情境模式、重試、think time、token bucket、ramp 與 stages／spike／soak。HTTP 4xx／5xx 計為失敗，除非明確的 status-code 斷言通過。請求前拒絕不支援的協定、分散式模式與無效設定。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消會關閉 client 與 task，不計為目標失敗。每次回傳獨立的 `summary` 可供 SLA 評估，既有全域報告紀錄與選用 canonical 格式仍保留。`requests` 仍表示成功次數，`summary.totals.requests` 是所有量測次數。完整協定與分散式對等仍列待辦。`bench` 子指令包裝了它:
+- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 與 `LD_start_test` 可選原生 HTTP 執行，預設仍是 Locust；現有 event loop 可用 `await run_async_load(...)`。支援請求參數、五種 HTTP 斷言、擷取、各使用者獨立 cookie／session、四種情境模式、重試、think time、token bucket、ramp 與 stages／spike／soak。HTTP 4xx／5xx 計為失敗，除非明確的 status-code 斷言通過。請求前拒絕不支援的協定、分散式模式與無效設定。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消會關閉 client 與 task，不計為目標失敗。每次回傳獨立的 `summary` 可供 SLA 評估，既有全域報告紀錄與選用 canonical 格式仍保留。`requests` 仍表示成功次數，`summary.totals.requests` 是所有量測次數。除了 HTTP,也能執行 `consul_user`、`graphql_ws_user`、`grpc_user`、`redis_user`、`soap_user`、`socket_user`、`sse_user`、`vault_user` 與 `websocket_user`,task 欄位與 Locust 版本相同,並可用 `users` 混合。其他使用者類型與 master／worker 模式需要 Locust;`grpc_user` 必須在沒有匯入過 Locust 的行程中執行。`bench` 子指令包裝了它:
 
   ```bash
   python -m je_load_density bench https://api.example.com/health --users 10 --duration 10

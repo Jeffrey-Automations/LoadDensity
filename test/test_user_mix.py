@@ -135,11 +135,6 @@ def test_user_and_users_cannot_be_combined():
         start_test({"user": "http_user", "users": [{"user": "http_user"}]})
 
 
-def test_asyncio_engine_refuses_a_mix():
-    with pytest.raises(ValueError, match="engine='locust'"):
-        start_test({"users": [{"user": "http_user"}]}, engine="asyncio")
-
-
 def test_preflight_covers_every_entry():
     workloads = preflight.describe_workloads(
         {"users": [{"user": "http_user", "host": "http://a", "tasks": [1]}, {"user": "mqtt_user"}]},

@@ -70,7 +70,7 @@ start_test 與 prepare_env
 
 ``weight`` 為正整數，未指定時為 1；以 100 位使用者為例，上面會執行 70、20 與 10 位。項目可用的設定與單一使用者類型時的 ``start_test`` 相同，例如 ``tasks``、``host`` 或 ``connection``。直接給 ``start_test`` 的設定會套用到沒有自行指定的項目。``variables``、``csv_sources`` 與 ``db_sources`` 由所有使用者共用，因此不能寫在項目裡。
 
-混合負載需要 ``engine="locust"``。分散式測試時，master 與 worker 要給相同的 ``users`` 清單，因為 Locust 以名稱對應各項目。
+兩個引擎都支援混合負載；``arrival_rate`` 只接受一種使用者。分散式測試時，master 與 worker 要給相同的 ``users`` 清單，因為 Locust 以名稱對應各項目。
 
 prepare_env
 -----------
@@ -138,8 +138,14 @@ Locust 會修改所處直譯器；之後執行原生 I/O 請用獨立行程，CL
 非同步 think time／token bucket、ramp 及 stages／spike／soak。
 每位使用者重用 TLS／proxy client，憑證不修改其他使用者的 trust context。
 自訂 SSLContext 請直接配置憑證並省略 cert／client_cert。
-無效或未支援設定在請求前拒絕；非 HTTP 協定與 master／worker
-仍待補齊。數量、速率、期間須為正數且有限，數量須為整數。
+無效或未支援設定在請求前拒絕；master／worker 模式需要 Locust。
+數量、速率、期間須為正數且有限，數量須為整數。
+
+此引擎也能執行 ``consul_user``、``graphql_ws_user``、``grpc_user``、``redis_user``、
+``soap_user``、``socket_user``、``sse_user``、``vault_user`` 與 ``websocket_user``。
+task 欄位、``host`` 與 ``connection`` 的用法與 Locust 相同，每位虛擬使用者有自己的連線。
+缺少 client 函式庫時，會在測試開始前回報。``grpc_user`` 必須在沒有匯入過 Locust 的行程中執行，
+因為 gevent 會取代其函式庫輪詢用的執行緒；在這種行程中會直接拒絕執行。其他使用者類型需要 Locust。
 
 ``AsyncRunHandle`` 提供 awaitable ``start``／``wait`` 及 ``stop``／``snapshot``。
 兩個引擎均支援 ``stop_requested`` 與 ``on_environment`` callback。

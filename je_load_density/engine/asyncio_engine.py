@@ -1,16 +1,17 @@
-"""Native asyncio HTTP runs with owned clients, tasks, records and cancellation."""
+"""Native asyncio runs with owned connections, tasks, records and cancellation."""
 
 import asyncio
-import ssl
 import time
+from collections import Counter
 from contextlib import AsyncExitStack, nullcontext
 from typing import Any, Dict, List, Optional
 
 from je_load_density.engine import arrivals
-from je_load_density.engine.async_config import number, shape_target, validate_shape, validate_tasks
-from je_load_density.engine.async_http import AsyncThrottle, UserClientPool, execute_step
+from je_load_density.engine.async_config import number, shape_target, validate_shape
+from je_load_density.engine.async_http import AsyncThrottle, execute_step
 from je_load_density.engine.event_pump import EventPump
 from je_load_density.engine.name_lookup import usable_name_lookup
+from je_load_density.engine.user_types import ASYNC_USERS, Workload, build_workload
 from je_load_density.utils.generate_report.generate_summary_report import build_summary
 from je_load_density.utils.parameterization import (
     get_resolver,
@@ -21,6 +22,7 @@ from je_load_density.utils.parameterization import (
 )
 from je_load_density.utils.reliability.run_control import controlled_run
 from je_load_density.utils.scenario.fsm import FsmRunner, StepResult
+from je_load_density.utils.scenario.user_mix_rules import check_user_mix
 from je_load_density.wrapper.user_template.scenario_runner import _condition_passes, _pick_weighted
 
 _OPTIONS = frozenset(
@@ -29,7 +31,10 @@ _OPTIONS = frozenset(
         "load_shape",
         "shape_config",
         "runner_mode",
+        "user",
         "base_url",
+        "connection",
+        "user_mix",
         "stop_requested",
         "on_environment",
         "variables",
@@ -39,24 +44,28 @@ _OPTIONS = frozenset(
 )
 
 
-def _import_httpx():
-    try:
-        import httpx
-    except ImportError as error:
-        raise RuntimeError("httpx is required for the asyncio engine") from error
-    return httpx
+def _workloads(tasks: Any, options: dict, http2: bool) -> List[Workload]:
+    """Take the settings of the users out of the run's options and check them."""
+    shared = {key: options.pop(key) for key in ("base_url", "connection") if key in options}
+    user, mix = options.pop("user", None), options.pop("user_mix", None)
+    if mix is None:
+        return [build_workload({"user": user, "tasks": tasks, **shared}, http2)]
+    if user is not None:
+        raise ValueError("Give either user or user_mix")
+    check_user_mix(mix, ASYNC_USERS)
+    return [build_workload({"tasks": tasks, **shared, **entry}, http2) for entry in mix]
 
 
 class AsyncRunHandle:
     """One run's awaitable lifecycle; stop cooperatively cancels owned I/O."""
 
     def __init__(self, tasks, users=10, duration_seconds=10.0, **options) -> None:
-        self.payload = validate_tasks(tasks)
         self.users = int(number(users, "users", integer=True, minimum=1))
         self.duration = number(duration_seconds, "duration_seconds", minimum=0.000001)
         self.http2 = options.pop("http2", False)
         if not isinstance(self.http2, bool):
             raise ValueError("http2 must be boolean")
+        self.workloads = _workloads(tasks, options, self.http2)
         self.run_context = options.pop("run_context", None)
         limit = options.pop("max_in_flight", None)
         self._configure(options)
@@ -65,6 +74,7 @@ class AsyncRunHandle:
         )
         self.successes, self.failures = [], []
         self.workers = []
+        self._workload_of: dict[asyncio.Task, Workload] = {}
         self._retiring = set()
         self.state = "created"
         self.started = None
@@ -74,7 +84,6 @@ class AsyncRunHandle:
         self._stop = asyncio.Event()
         self._throttles = {}
         self.resolver = get_resolver().fork()
-        self._warm_pool = None
         self.events = EventPump()
 
     def _configure(self, options: dict) -> None:
@@ -82,23 +91,19 @@ class AsyncRunHandle:
         if unknown:
             raise ValueError(f"Unsupported native run options: {sorted(unknown)}")
         if options.get("runner_mode", "local") != "local":
-            raise ValueError("Native asyncio currently supports local HTTP runs only")
+            raise ValueError("Native asyncio currently supports local runs only")
         self.options = options
         self.spawn_rate = number(options.get("spawn_rate", self.users), "spawn_rate", minimum=0.000001)
         self.shape = options.get("load_shape")
         self.shape_config = options.get("shape_config") or {}
         self.arrivals = None
         if self.shape == arrivals.SHAPE:
+            if len(self.workloads) > 1:
+                raise ValueError(f"{arrivals.SHAPE} needs one kind of user")
             self.arrivals = arrivals.Arrivals(arrivals.ArrivalPlan(self.shape_config))
         else:
             validate_shape(self.shape, self.shape_config)
-        self.base_url = options.get("base_url", "")
-        if not isinstance(self.base_url, str):
-            raise ValueError("base_url must be a string")
-        if not self.base_url and any(
-            (task.get("request_url") or task.get("url")).startswith("/") for task in self.payload["tasks"]
-        ):
-            raise ValueError("Relative HTTP tasks require base_url")
+        self.base_url = ", ".join(dict.fromkeys(filter(None, (load.users.host for load in self.workloads))))
         for name in ("stop_requested", "on_environment"):
             if options.get(name) is not None and not callable(options[name]):
                 raise ValueError(f"{name} must be callable")
@@ -174,15 +179,6 @@ class AsyncRunHandle:
         register_csv_sources(self.options.get("csv_sources") or [])
         register_db_sources(self.options.get("db_sources") or [])
 
-    async def _prepare_clients(self) -> None:
-        """Reject static TLS/proxy setup failures before starting target traffic."""
-        await self._warm_pool.client({})
-        for task in self.payload["tasks"]:
-            # Validate independent static options even alongside user-dependent values.
-            transport = {key: task[key] for key in ("verify", "cert", "client_cert", "proxy")
-                         if key in task and "${" not in repr(task[key])}
-            await self._warm_pool.client(transport)
-
     async def _execute(self) -> dict:
         with controlled_run() as self._control, usable_name_lookup(self._loop):
             try:
@@ -205,20 +201,14 @@ class AsyncRunHandle:
         try:
             with scope, use_resolver(self.resolver):
                 self._prepare_sources()
-                httpx = _import_httpx()
-                # Transport initialization precedes the load clock; users share TLS trust,
-                # but keep separate clients, sockets and cookies.
-                self.verify_context = ssl.create_default_context()
-                self._warm_pool = await resources.enter_async_context(
-                    UserClientPool(httpx, self.http2, self.verify_context)
-                )
-                await self._prepare_clients()
+                for workload in self.workloads:
+                    await workload.users.prepare(resources)
                 self.started = time.monotonic()
                 self.state = "running"
                 callback = self.options.get("on_environment")
                 if callback is not None:
                     callback(self)
-                await (self._schedule(httpx) if self.arrivals is None else self._schedule_arrivals(httpx))
+                await (self._schedule() if self.arrivals is None else self._schedule_arrivals())
                 self.state = "cancelled" if self._stop.is_set() else "completed"
         except asyncio.CancelledError:
             primary_failure = True
@@ -267,7 +257,7 @@ class AsyncRunHandle:
                 task.result()
         self.workers = [task for task in self.workers if not task.done()]
 
-    async def _schedule(self, httpx) -> None:
+    async def _schedule(self) -> None:
         spawn_credits, previous = 1.0, self.started
         while not self._stop.is_set():
             self._check_workers()
@@ -281,7 +271,7 @@ class AsyncRunHandle:
             count, rate = target
             spawn_credits = min(max(count, 1), spawn_credits + (now - previous) * rate)
             previous = now
-            await self._resize(httpx, count, int(spawn_credits))
+            await self._resize(count, int(spawn_credits))
             spawn_credits -= self._spawned
             await asyncio.sleep(min(0.02, max(0, self.duration - elapsed)))
 
@@ -294,7 +284,7 @@ class AsyncRunHandle:
             return True
         return False
 
-    async def _schedule_arrivals(self, httpx) -> None:
+    async def _schedule_arrivals(self) -> None:
         """Begin each journey when it is due; when all ``users`` are busy, count it as dropped."""
         queue = self.arrivals
         end = queue.plan.duration
@@ -308,14 +298,23 @@ class AsyncRunHandle:
                     if len(self.workers) >= self.users:
                         queue.dropped += 1
                         continue
-                    self._spawn(httpx)
+                    self._spawn()
                 queue.begin()
             await asyncio.sleep(0.005)
 
-    def _spawn(self, httpx) -> None:
-        self.workers.append(asyncio.create_task(self._user(httpx, self.resolver.fork())))
+    def _next_workload(self) -> Workload:
+        """Choose the kind of user that is furthest below its share of the running ones."""
+        running = Counter(map(id, self._workload_of.values()))
+        return min(self.workloads, key=lambda workload: (running[id(workload)] + 1) / workload.weight)
 
-    async def _resize(self, httpx, count: int, available: int) -> None:
+    def _spawn(self) -> None:
+        workload = self._next_workload()
+        task = asyncio.create_task(self._user(workload, self.resolver.fork()))
+        self._workload_of[task] = workload
+        task.add_done_callback(self._workload_of.pop)
+        self.workers.append(task)
+
+    async def _resize(self, count: int, available: int) -> None:
         excess = self.workers[count:]
         if excess:
             self._stop_workers(excess)
@@ -325,43 +324,40 @@ class AsyncRunHandle:
             self.workers = self.workers[:count]
         self._spawned = min(max(count - len(self.workers), 0), available)
         for _ in range(self._spawned):
-            self._spawn(httpx)
+            self._spawn()
 
-    async def _user(self, httpx, resolver) -> None:
-        pool = self._warm_pool
-        self._warm_pool = None
-        if pool is None:
-            pool = UserClientPool(httpx, self.http2, self.verify_context)
+    async def _user(self, workload: Workload, resolver) -> None:
+        payload = workload.users.payload
         with use_resolver(resolver):
-            async with pool:
+            async with workload.users.session() as session:
                 while not self.worker_stop_requested():
                     if self.arrivals is None:
-                        await self._journey(pool)
+                        await self._journey(session, payload)
                         await asyncio.sleep(0.001)
                     else:
                         await self.arrivals.turn()
-                        await self._journey(pool)
+                        await self._journey(session, payload)
                         self.arrivals.finished += 1
 
-    async def _journey(self, pool) -> None:
-        tasks = self.payload["tasks"]
-        if self.payload["mode"] == "fsm":
-            walk = FsmRunner(tasks).begin(self.payload["max_steps"])
+    async def _journey(self, session, payload: dict) -> None:
+        tasks = payload["tasks"]
+        if payload["mode"] == "fsm":
+            walk = FsmRunner(tasks).begin(payload["max_steps"])
             while walk.task is not None and not self.worker_stop_requested():
-                walk.advance((await self._step(pool, walk.task)).value)
+                walk.advance((await self._step(session, walk.task)).value)
             return
-        if self.payload["mode"] == "weighted":
+        if payload["mode"] == "weighted":
             chosen = _pick_weighted(tasks)
             tasks = [] if chosen is None else [chosen]
         for task in tasks:
             if self.worker_stop_requested():
                 return
-            await self._step(pool, task)
+            await self._step(session, task)
 
-    async def _step(self, pool, task: dict) -> StepResult:
+    async def _step(self, session, task: dict) -> StepResult:
         if not _condition_passes(task):
             return StepResult.SKIPPED
-        return StepResult.SUCCESS if await execute_step(pool, task, self) else StepResult.FAILURE
+        return StepResult.SUCCESS if await execute_step(session, task, self) else StepResult.FAILURE
 
 
 async def run_async_load(
@@ -373,7 +369,11 @@ async def run_async_load(
     run_context=None,
     **options,
 ) -> Dict[str, Any]:
-    """Await HTTP load; legacy requests counts successes, summary counts attempts."""
+    """Await a load run; legacy requests counts successes, summary counts attempts.
+
+    ``user`` selects a type of ``engine.user_types.ASYNC_USERS``, HTTP by default, and ``base_url``
+    and ``connection`` its default target. ``user_mix`` lists several kinds of users instead.
+    """
     handle = AsyncRunHandle(
         tasks, users, duration_seconds, http2=http2, max_in_flight=max_in_flight, run_context=run_context, **options
     )

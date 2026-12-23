@@ -210,12 +210,12 @@ def test_completed_worker_error_is_observed_before_forced_deadline(monkeypatch):
         handle = AsyncRunHandle([{"method": "get", "url": "https://local"}], users=1, duration_seconds=60)
         resize = handle._resize
 
-        async def failed_user(_httpx, _resolver):
+        async def failed_user(_workload, _resolver):
             entered.set()
             raise RuntimeError("worker failed at deadline")
 
-        async def resize_at_deadline(httpx_module, count, available):
-            await resize(httpx_module, count, available)
+        async def resize_at_deadline(count, available):
+            await resize(count, available)
             await entered.wait()
             await asyncio.sleep(0)
             handle.duration = 0
@@ -427,7 +427,7 @@ def test_worker_cleanup_error_propagates_on_stop_and_scale_down(operation):
         try:
             if operation == "scale_down":
                 with pytest.raises(RuntimeError, match="client cleanup failed"):
-                    await handle._resize(None, 0, 0)
+                    await handle._resize(0, 0)
             handle.stop()
             with pytest.raises(RuntimeError, match="client cleanup failed"):
                 await handle.wait()
@@ -526,8 +526,8 @@ def test_shrinking_load_stops_only_retiring_worker_when_transport_swallows_cance
     async def run():
         handle = AsyncRunHandle([{"request_url": "https://local"}], users=2, duration_seconds=20)
 
-        async def schedule(httpx_module):
-            await handle._resize(httpx_module, 2, 2)
+        async def schedule():
+            await handle._resize(2, 2)
             await handle._stop.wait()
 
         monkeypatch.setattr(handle, "_schedule", schedule)
@@ -535,7 +535,7 @@ def test_shrinking_load_stops_only_retiring_worker_when_transport_swallows_cance
         try:
             await asyncio.wait_for(entered.wait(), 1)
             survivor, retiring = handle.workers
-            await asyncio.wait_for(handle._resize(None, 1, 0), 1)
+            await asyncio.wait_for(handle._resize(1, 0), 1)
             assert retiring.done()
             assert not survivor.done()
             assert not handle._stop.is_set()

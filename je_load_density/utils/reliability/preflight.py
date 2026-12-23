@@ -151,7 +151,7 @@ class _Trust:
     def __init__(self, engine: str, user: str) -> None:
         self.native = engine == "asyncio"
         self.user = user
-        self.http = self.native or user in _HTTP_USERS
+        self.http = user in _HTTP_USERS
         # Locust's fast client reads no proxy settings and accepts every certificate.
         self.fast = not self.native and user == "fast_http_user"
         self.default_base = "http://localhost" if self.http and not self.native else ""

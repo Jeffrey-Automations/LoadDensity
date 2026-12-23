@@ -3,6 +3,8 @@
 import asyncio
 from typing import Any, Dict, Optional
 
+from je_load_density.utils.test_record.test_record_class import test_record_instance
+
 
 def start_test(
     user_detail_dict: Dict[str, Any],
@@ -15,15 +17,22 @@ def start_test(
     shape_config: Optional[Dict[str, Any]] = None,
     **kwargs,
 ) -> Dict[str, Any]:
-    """Select Locust (default) or local native asyncio HTTP with the legacy signature.
+    """Select Locust (default) or the local native asyncio engine with the legacy signature.
 
     ``preflight=True`` connects to every target once before users start and raises
     ``PreflightError`` when one cannot be reached. A mapping sets ``targets`` and ``timeout``.
+    ``fresh_records=True`` forgets the records of earlier runs in this process, so that reports
+    made afterwards cover this run only.
     """
     engine = kwargs.pop("engine", "locust")
     if engine not in {"locust", "asyncio"}:
         raise ValueError(f"Unsupported engine: {engine!r}")
+    fresh_records = kwargs.pop("fresh_records", False)
+    if not isinstance(fresh_records, bool):
+        raise ValueError("fresh_records must be true or false")
     _check_reachable(kwargs.pop("preflight", None), user_detail_dict, engine, runner_mode, kwargs)
+    if fresh_records:
+        test_record_instance.clear_records()
     arguments = (
         user_detail_dict,
         user_count,
@@ -52,12 +61,9 @@ def _check_reachable(option: Any, detail: dict, engine: str, runner_mode: str, o
 
 def _start_native(arguments: tuple, options: dict) -> dict:
     detail, users, rate, duration, web_ui, mode, shape, shape_config = arguments
-    if "users" in detail:
-        raise ValueError("A mix of users needs engine='locust'")
-    if detail.get("user", "fast_http_user") not in {"http_user", "fast_http_user", "async_http_user"}:
-        raise ValueError("Native asyncio currently supports HTTP users only")
-    if set(detail) - {"user", "host", "base_url"}:
-        raise ValueError("Unsupported native user configuration")
+    allowed = {"users"} if "users" in detail else {"user", "host", "base_url", "connection"}
+    if set(detail) - allowed:
+        raise ValueError(f"Unsupported native user configuration: {sorted(set(detail) - allowed)}")
     if web_ui:
         raise ValueError("Native asyncio does not provide the Locust web UI")
     try:
@@ -69,7 +75,14 @@ def _start_native(arguments: tuple, options: dict) -> dict:
     from je_load_density.engine.asyncio_engine import run_async_load
 
     tasks = options.pop("tasks", None)
-    options.setdefault("base_url", detail.get("host", detail.get("base_url", "")))
+    if "users" in detail:
+        options["user_mix"] = detail["users"]
+    else:
+        options["user"] = detail.get("user", "fast_http_user")
+    if "connection" in detail:
+        options.setdefault("connection", detail["connection"])
+    host = options.pop("host", None) or detail.get("host") or detail.get("base_url") or ""
+    options.setdefault("base_url", host)
     native = asyncio.run(
         run_async_load(
             tasks,

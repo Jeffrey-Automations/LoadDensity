@@ -1,7 +1,5 @@
-import importlib
-import re
 import time
-from typing import Any, Dict, Tuple
+from typing import Any, Dict
 
 from locust import User, between, task
 
@@ -13,6 +11,13 @@ from je_load_density.utils.parameterization import (
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import request_start_epoch, run_template_tasks
+from je_load_density.wrapper.user_template.grpc_messages import (
+    build_request,
+    build_request_iter,
+    coerce_metadata,
+    import_dotted,
+    response_bytes,
+)
 
 
 def set_wrapper_grpc_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
@@ -27,29 +32,6 @@ def set_wrapper_grpc_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
 
     locust_wrapper_proxy.get_user("grpc_user").configure(user_detail_dict, **kwargs)
     return GrpcUserWrapper
-
-
-_SAFE_DOTTED_PATH = re.compile(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$")
-
-
-def _import_dotted(path: str) -> Any:
-    """
-    Resolve a dotted ``module.attr`` path supplied in a load-test scenario.
-
-    The gRPC user genuinely needs to load operator-authored stub
-    modules at runtime, so a static import literal is not viable. We
-    accept this by validating that ``path`` is a syntactically safe
-    Python identifier chain (no separators, no relative dots, no
-    dunders bridged via traversal) before delegating to importlib.
-    """
-    if not isinstance(path, str) or not _SAFE_DOTTED_PATH.match(path):
-        raise ImportError(f"invalid dotted import path: {path!r}")
-    module_name, _, attr = path.rpartition(".")
-    if not module_name:
-        raise ImportError(f"invalid dotted import path: {path!r}")
-    # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import
-    module = importlib.import_module(module_name)
-    return getattr(module, attr)
 
 
 class GrpcUserWrapper(User):
@@ -117,7 +99,7 @@ class GrpcUserWrapper(User):
         stub_path = step.get("stub_path", "")
         request_path = step.get("request_path", "")
         payload = step.get("payload") or {}
-        metadata = _coerce_metadata(step.get("metadata"))
+        metadata = coerce_metadata(step.get("metadata"))
         timeout = float(step.get("timeout", 10))
         name = step.get("name") or f"{stub_path}.{method_name}"
         rpc_kind = str(step.get("rpc", "unary")).lower()
@@ -125,8 +107,8 @@ class GrpcUserWrapper(User):
         start = time.monotonic()
         try:
             channel = self._ensure_channel(target)
-            stub_cls = _import_dotted(stub_path)
-            request_cls = _import_dotted(request_path)
+            stub_cls = import_dotted(stub_path)
+            request_cls = import_dotted(request_path)
             stub = stub_cls(channel)
             rpc = getattr(stub, method_name)
 
@@ -140,65 +122,26 @@ class GrpcUserWrapper(User):
         run_template_tasks("grpc_user", self._do_step)
 
 
-def _coerce_metadata(metadata: Any) -> Tuple[Tuple[str, str], ...]:
-    if not metadata:
-        return ()
-    if isinstance(metadata, dict):
-        return tuple((str(k), str(v)) for k, v in metadata.items())
-    if isinstance(metadata, list):
-        result = []
-        for item in metadata:
-            if isinstance(item, (list, tuple)) and len(item) == 2:
-                result.append((str(item[0]), str(item[1])))
-        return tuple(result)
-    return ()
-
-
-def _build_request(request_cls, payload):
-    if isinstance(payload, dict):
-        return request_cls(**payload)
-    return request_cls()
-
-
-def _build_request_iter(request_cls, payload):
-    if not isinstance(payload, list):
-        yield _build_request(request_cls, payload)
-        return
-    for item in payload:
-        yield _build_request(request_cls, item)
-
-
-def _response_bytes(response: Any) -> int:
-    if response is None:
-        return 0
-    if hasattr(response, "ByteSize"):
-        try:
-            return int(response.ByteSize())
-        except Exception:
-            return 0
-    return 0
-
-
 def _drain_stream(iterator) -> int:
     total = 0
     for item in iterator:
-        total += _response_bytes(item)
+        total += response_bytes(item)
     return total
 
 
 def _invoke_rpc(rpc, request_cls, payload, metadata, timeout: float, rpc_kind: str) -> int:
     if rpc_kind == "server_stream":
-        request = _build_request(request_cls, payload)
+        request = build_request(request_cls, payload)
         return _drain_stream(rpc(request, timeout=timeout, metadata=metadata))
     if rpc_kind == "client_stream":
-        response = rpc(_build_request_iter(request_cls, payload),
+        response = rpc(build_request_iter(request_cls, payload),
                         timeout=timeout, metadata=metadata)
-        return _response_bytes(response)
+        return response_bytes(response)
     if rpc_kind in {"bidi", "bidirectional", "bidi_stream"}:
         return _drain_stream(
-            rpc(_build_request_iter(request_cls, payload),
+            rpc(build_request_iter(request_cls, payload),
                  timeout=timeout, metadata=metadata)
         )
-    request = _build_request(request_cls, payload)
+    request = build_request(request_cls, payload)
     response = rpc(request, timeout=timeout, metadata=metadata)
-    return _response_bytes(response)
+    return response_bytes(response)

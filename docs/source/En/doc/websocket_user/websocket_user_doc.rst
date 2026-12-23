@@ -7,7 +7,9 @@ Overview
 The WebSocket user template drives a connect / send / recv loop against
 a configured ``ws://`` or ``wss://`` URL. It uses the
 ``websocket-client`` package, which is loaded lazily — install it with
-``pip install je_load_density[websocket]``.
+``pip install je_load_density[websocket]``. On the asyncio engine the same tasks
+run on the ``websockets`` package, which the extra also installs; there a user
+opens a new connection for its next step after the server closed the old one.
 
 Task fields
 -----------

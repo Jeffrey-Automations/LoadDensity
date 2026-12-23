@@ -93,7 +93,7 @@ def test_idle_users_are_reused(target):
         handle = AsyncRunHandle(_TASKS, 50, 0.5, load_shape="arrival_rate", shape_config={"rate": 40})
         spawned = []
         original = handle._spawn
-        handle._spawn = lambda module: (spawned.append(1), original(module))
+        handle._spawn = lambda: (spawned.append(1), original())
         await handle.start()
         return await handle.wait(), len(spawned)
 

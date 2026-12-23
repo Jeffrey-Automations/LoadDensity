@@ -132,6 +132,36 @@ def payload_bytes(value: Any) -> bytes:
     return str(value).encode("utf-8")
 
 
+def wire_bytes(value: Any) -> bytes:
+    """Encode the payload of a raw socket step; text that starts with ``hex:`` holds bytes in hexadecimal."""
+    if isinstance(value, str) and value.startswith("hex:"):
+        return bytes.fromhex(value[4:])
+    return value if isinstance(value, bytes) else str(value or "").encode("utf-8")
+
+
+def require_text(data: Any, expected: Any) -> None:
+    """Raise ``AssertionError`` unless ``data`` contains ``expected``; ``None`` expects nothing."""
+    text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else str(data)
+    if expected is not None and str(expected) not in text:
+        raise AssertionError(f"expected {expected!r} in response")
+
+
+class SseEvents:
+    """Put the lines of a Server-Sent Events stream together to events."""
+
+    def __init__(self) -> None:
+        self._event: Dict[str, str] = {}
+
+    def feed(self, line: str) -> Optional[Dict[str, str]]:
+        """Take the next line; return an event once an empty line ended it."""
+        if not line:
+            event, self._event = self._event, {}
+            return event or None
+        key, _, value = line.partition(":")
+        self._event[key.strip()] = value.lstrip()
+        return None
+
+
 def coerce_response_length(value: Any) -> int:
     """Best-effort length for an arbitrary response payload."""
     if value is None:

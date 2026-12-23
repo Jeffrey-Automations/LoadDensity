@@ -3,9 +3,9 @@
 import asyncio
 import time
 from contextlib import AsyncExitStack
-from dataclasses import dataclass
 from urllib.parse import urljoin
 
+from je_load_density.engine.attempt import Attempt
 from je_load_density.utils.parameterization import parameter_resolver
 from je_load_density.utils.reliability.adaptive_retry import AdaptiveRetryPolicy, classify_error
 from je_load_density.utils.test_record.contract import record_request
@@ -16,12 +16,6 @@ from je_load_density.wrapper.user_template.request_executor import (
     _check_assertions,
 )
 from je_load_density.wrapper.user_template.scenario_runner import _think_time_seconds
-
-
-@dataclass
-class Attempt:
-    entry: dict
-    error: Exception | None
 
 
 class AsyncThrottle:
@@ -50,8 +44,9 @@ class AsyncThrottle:
 class UserClientPool:
     """Reusable transport configurations belong to one virtual user's cookie jar."""
 
-    def __init__(self, httpx, http2: bool, verify_context=None) -> None:
+    def __init__(self, httpx, http2: bool, verify_context=None, base_url: str = "") -> None:
         self.httpx = httpx
+        self.base_url = base_url
         self.http2 = http2
         self.verify_context = verify_context
         self.clients = {}
@@ -64,6 +59,10 @@ class UserClientPool:
 
     async def __aexit__(self, *args):
         return await self.stack.__aexit__(*args)
+
+    async def measure(self, task: dict) -> Attempt:
+        """Perform one resolved task and record how long it took and how it ended."""
+        return await measure(self, task, self.base_url)
 
     async def client(self, task: dict):
         options = {"verify": task.get("verify", True), "http2": self.http2}
@@ -167,8 +166,8 @@ def _classify_native_error(error: BaseException) -> str:
     return classify_error(error)
 
 
-async def execute_step(pool: UserClientPool, raw_task: dict, run) -> bool:
-    """Send one task's request, with its retries, and return whether the last attempt passed."""
+async def execute_step(session, raw_task: dict, run) -> bool:
+    """Perform one task in a user's session, with its retries; return whether the last attempt passed."""
     # Resolve once, keeping CSV/DB rows and idempotency values stable across retries.
     task = parameter_resolver.resolve(raw_task)
     throttle = task.get("throttle")
@@ -181,7 +180,7 @@ async def execute_step(pool: UserClientPool, raw_task: dict, run) -> bool:
         async with run.semaphore:
             if run.worker_stop_requested():
                 return passed
-            attempt = await measure(pool, task, run.base_url)
+            attempt = await session.measure(task)
         record_attempt(attempt, run)
         passed = attempt.error is None
         if run.worker_stop_requested():

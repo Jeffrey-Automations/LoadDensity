@@ -53,7 +53,7 @@ who only need HTTP load testing.
    * - ``gui``
      - PySide6 + qt-material (graphical front-end).
    * - ``websocket``
-     - ``websocket-client`` (WebSocket user template).
+     - ``websocket-client`` (WebSocket user template) and ``websockets`` (asyncio engine).
    * - ``grpc``
      - ``grpcio`` + ``protobuf`` (gRPC user template).
    * - ``mqtt``

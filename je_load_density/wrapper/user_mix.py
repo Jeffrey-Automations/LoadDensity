@@ -6,10 +6,9 @@ from typing import Any
 from locust import User
 
 from je_load_density.utils.parameterization import register_csv_sources, register_db_sources, register_variables
+from je_load_density.utils.scenario.user_mix_rules import SHARED_ONLY, check_user_mix
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template.scenario_runner import check_scenario
-
-_SHARED_ONLY = frozenset({"variables", "csv_sources", "db_sources"})
 
 
 def build_user_mix(entries: Any, registry: Mapping[str, Mapping[str, Any]],
@@ -20,26 +19,12 @@ def build_user_mix(entries: Any, registry: Mapping[str, Mapping[str, Any]],
     ``start_test`` takes for a single user type, such as ``tasks`` or ``host``. ``shared`` holds
     the settings given to ``start_test`` itself; an entry's own ones win.
     """
-    if not isinstance(entries, list) or not entries:
-        raise ValueError("users must be a non-empty list")
-    for index, entry in enumerate(entries):
-        _validate(index, entry, registry)
+    check_user_mix(entries, registry)
     register_variables(shared.get("variables") or {})
     register_csv_sources(shared.get("csv_sources") or [])
     register_db_sources(shared.get("db_sources") or [])
-    defaults = {key: value for key, value in shared.items() if key not in _SHARED_ONLY}
+    defaults = {key: value for key, value in shared.items() if key not in SHARED_ONLY}
     return [_user_class(index, entry, registry, defaults) for index, entry in enumerate(entries)]
-
-
-def _validate(index: int, entry: Any, registry: Mapping[str, Any]) -> None:
-    if not isinstance(entry, Mapping) or entry.get("user") not in registry:
-        raise ValueError(f"users[{index}] needs a supported user type in user")
-    weight = entry.get("weight", 1)
-    if isinstance(weight, bool) or not isinstance(weight, int) or weight < 1:
-        raise ValueError(f"users[{index}].weight must be a positive integer")
-    misplaced = _SHARED_ONLY & set(entry)
-    if misplaced:
-        raise ValueError(f"users[{index}]: give {', '.join(sorted(misplaced))} to start_test, all users share them")
 
 
 def _user_class(index: int, entry: Mapping[str, Any], registry: Mapping[str, Mapping[str, Any]],

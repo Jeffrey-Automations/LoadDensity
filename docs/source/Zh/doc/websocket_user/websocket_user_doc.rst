@@ -4,7 +4,7 @@ WebSocket 使用者
 概觀
 ----
 
-WebSocket user 模板對指定的 ``ws://`` / ``wss://`` URL 做 connect / send / recv 迴圈。底層使用 ``websocket-client``，採 lazy import — 以 ``pip install je_load_density[websocket]`` 安裝。
+WebSocket user 模板對指定的 ``ws://`` / ``wss://`` URL 做 connect / send / recv 迴圈。底層使用 ``websocket-client``，採 lazy import — 以 ``pip install je_load_density[websocket]`` 安裝。asyncio 引擎以同一個 extra 安裝的 ``websockets`` 執行相同的 task；伺服器關閉連線後，使用者會在下一步重新連線。
 
 Task 欄位
 ---------

@@ -13,6 +13,7 @@ from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     default_host,
     request_start_epoch,
+    require_text,
     run_template_tasks,
 )
 
@@ -140,7 +141,7 @@ class WebSocketUserWrapper(User):
     def _recv_only(self, timeout: float, step: Dict[str, Any]) -> int:
         self._ws.settimeout(timeout)
         data = self._ws.recv()
-        _verify_expect(data, step.get("expect"))
+        require_text(data, step.get("expect"))
         return len(data) if data else 0
 
     def _send_then_recv(self, timeout: float, step: Dict[str, Any]) -> int:
@@ -148,20 +149,9 @@ class WebSocketUserWrapper(User):
         self._ws.send(payload)
         self._ws.settimeout(timeout)
         data = self._ws.recv()
-        _verify_expect(data, step.get("expect"))
+        require_text(data, step.get("expect"))
         return len(payload) + (len(data) if data else 0)
 
     @task
     def run_tasks(self) -> None:
         run_template_tasks("websocket_user", self._do_step)
-
-
-def _verify_expect(data: Any, expect: Any) -> None:
-    if expect is None:
-        return
-    if isinstance(data, bytes):
-        text = data.decode("utf-8", errors="replace")
-    else:
-        text = str(data)
-    if str(expect) not in text:
-        raise AssertionError(f"expected {expect!r} in response")
