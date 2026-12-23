@@ -52,5 +52,10 @@
   "devDependencies": {
     "@types/vscode": "~1.91.0",
     "@vscode/vsce": "^4.1.1"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.8"
+    }
   }
 }
