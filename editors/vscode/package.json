@@ -4,7 +4,7 @@
   "description": "Completion + lint diagnostics for LoadDensity action JSON files",
   "version": "0.1.0",
   "publisher": "loaddensity",
-  "engines": { "vscode": "^1.85.0" },
+  "engines": { "vscode": "^1.91.0" },
   "categories": ["Programming Languages", "Linters", "Testing"],
   "keywords": ["loaddensity", "locust", "load testing", "action json"],
   "main": "./extension.js",
@@ -47,10 +47,10 @@
     "package": "vsce package"
   },
   "dependencies": {
-    "vscode-languageclient": "^9.0.1"
+    "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
-    "@types/vscode": "^1.85.0",
-    "@vscode/vsce": "^3.9.2"
+    "@types/vscode": "~1.91.0",
+    "@vscode/vsce": "^4.1.1"
   }
 }

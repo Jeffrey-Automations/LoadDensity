@@ -40,7 +40,7 @@ class Protocol:
         now = time.monotonic()
         if text.strip() and now - self._last_output_log >= 1:
             self._last_output_log = now
-            self.emit("log", text="Test output received.")
+            self.emit("log", text="Test output received.", key="log_output")
         return len(text)
 
     def flush(self) -> None:
@@ -52,7 +52,6 @@ class RunSession:
 
     def __init__(self, config: dict, control: Path, protocol: Protocol) -> None:
         self.config, self.control, self.protocol = config, control, protocol
-        self.environment = None
         self.failed_actions = 0
         self.started = time.monotonic()
         self.started_epoch = math.floor(time.time())
@@ -63,23 +62,19 @@ class RunSession:
         """Each run has its own cancellation file; engine callbacks never touch Qt."""
         return self.control.exists()
 
-    def on_environment(self, environment: object) -> None:
-        """Capture the engine handle for user count updates."""
-        self.environment = environment
-
     def sample(self) -> None:
         """Emit cumulative metrics and a bounded sanitized request tail."""
         from je_load_density.gui.run_protocol import make_snapshot
-        from je_load_density.utils.test_record.test_record_class import test_record_instance
+        from je_load_density.utils.test_record.run_state import run_state
+        from je_load_density.utils.test_record.test_record_class import (
+            test_record_instance,
+        )
 
-        runner = getattr(self.environment, "runner", None)
-        users = getattr(runner, "user_count", self.config.get("users", 0))
-        if self.config["engine"] == "asyncio" and self.environment is not None:
-            users = self.environment.snapshot()["users"]
         self.snapshot = make_snapshot(test_record_instance.test_record_list,
                                       test_record_instance.error_record_list,
-                                      users=users, elapsed=time.monotonic() - self.started,
-                                      start_time=self.started_epoch, end_time=time.time())
+                                      users=self.config.get("users", 0), elapsed=time.monotonic() - self.started,
+                                      start_time=self.started_epoch, end_time=time.time(),
+                                      totals=test_record_instance.live_summary(), run=run_state())
         self.protocol.emit("snapshot", data=self.snapshot)
 
     def pump(self, sleep: Callable[[float], object]) -> None:
@@ -92,8 +87,7 @@ class RunSession:
         """Override engine and lifecycle callbacks, preserving scripted load parameters."""
         from je_load_density.engine.entrypoints import start_test
 
-        kwargs.update(engine=self.config["engine"], stop_requested=self.stop_requested,
-                      on_environment=self.on_environment)
+        kwargs.update(engine=self.config["engine"], stop_requested=self.stop_requested)
         return start_test(*args, **kwargs)
 
     def execute(self) -> None:
@@ -101,21 +95,25 @@ class RunSession:
         if not self.config.get("action_file"):
             self.start({"user": "fast_http_user"}, self.config["users"], self.config["spawn_rate"],
                        self.config["duration"],
-                       tasks={self.config["method"]: {"request_url": self.config["url"]}})
+                       tasks={self.config["method"]: {"request_url": self.config["url"]}}, preflight=True)
             return
         from dataclasses import replace
 
         from je_action_core.reporting import ExecutionReporter
 
         from je_load_density.utils.executor.action_executor import Executor
-        from je_load_density.utils.package_manager.package_manager_class import PackageManager, package_manager
+        from je_load_density.utils.package_manager.package_manager_class import (
+            PackageManager,
+            package_manager,
+        )
 
         session = self
 
         class Reporter(ExecutionReporter):
             def on_failure(self, action, error):
                 session.failed_actions += 1
-                session.protocol.emit("log", text=f"Action failed ({type(error).__name__}).")
+                session.protocol.emit("log", text=f"Action failed ({type(error).__name__}).",
+                                      key="log_action_failed", detail=type(error).__name__)
 
         executor = Executor()
         executor.settings = replace(executor.settings, reporter=Reporter())
@@ -163,7 +161,9 @@ def run(config: dict, control: Path, protocol: Protocol) -> None:
             state = "cancelled"
     except Exception as error:  # Engine boundary: every failure becomes a visible terminal state.
         state = "failed"
-        protocol.emit("log", text=f"Test failed ({type(error).__name__}). Check the action file and target.")
+        name = type(error).__name__
+        protocol.emit("log", text=f"Test failed ({name}). Check the action file and target.", detail=name,
+                      key="log_unreachable" if name == "PreflightError" else "log_test_failed")
     finally:
         session.finished = True
         pump.join(timeout=1)

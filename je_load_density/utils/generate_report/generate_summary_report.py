@@ -36,7 +36,12 @@ def build_summary(success=None, failures=None) -> Dict[str, Any]:
     彙整成功與失敗紀錄為統計摘要。
     Build a summary dict of success/failure counts and per-name
     latency percentiles for charting and regression checks.
+
+    Without arguments it covers the whole run. The figures are exact while every record is kept;
+    once ``max_records`` made the store drop some, percentiles are within 1%.
     """
+    if success is None and failures is None and test_record_instance.dropped_records:
+        return test_record_instance.live_summary()
     success = test_record_instance.test_record_list if success is None else success
     failures = test_record_instance.error_record_list if failures is None else failures
 
@@ -69,6 +74,7 @@ def build_summary(success=None, failures=None) -> Dict[str, Any]:
         },
         "latency_overall": {
             "count": len(all_latencies),
+            "mean_ms": latency_mean(all_latencies),
             "p50_ms": _percentile(all_latencies, 50),
             "p90_ms": _percentile(all_latencies, 90),
             "p95_ms": _percentile(all_latencies, 95),

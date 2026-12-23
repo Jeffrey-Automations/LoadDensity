@@ -34,8 +34,8 @@ def _until(application, predicate, timeout: float = 25) -> None:
 
 
 def _run(application, widget, engine: str, *, cancel: bool) -> None:
-    widget.engine_combobox.setCurrentText(engine)
-    widget.test_time_input.setText("30" if cancel else "1")
+    widget.settings_panel.engine_combobox.setCurrentText(engine)
+    widget.settings_panel.test_time_input.setValue(30 if cancel else 2)
     widget.start_button.click()
     worker = widget.run_load_density_thread
     if widget.run_state != "running":
@@ -53,7 +53,7 @@ def _run(application, widget, engine: str, *, cancel: bool) -> None:
     if widget.run_state != expected:
         details = widget.log_panel.toPlainText()
         raise RuntimeError(f"GUI {engine} expected {expected}, got {widget.run_state}: {details}")
-    if widget.last_summary.get("requests", 0) <= 0 or not widget.results_table.rowCount():
+    if widget.last_summary.get("requests", 0) <= 0 or not widget.requests_panel.model.rowCount():
         raise RuntimeError("GUI failed to retain actual HTTP results")
     if widget.last_summary.get("failures", 0):
         raise RuntimeError("GUI HTTP smoke recorded failed requests")
@@ -86,13 +86,13 @@ def run_gui_probe() -> None:
         window.show()
         application.processEvents()
         widget = window.load_density_widget
-        widget.url_input.setText(f"http://127.0.0.1:{port}/")
-        widget.user_count_input.setText("1")
-        widget.spawn_rate_input.setText("1")
+        widget.settings_panel.url_input.setText(f"http://127.0.0.1:{port}/")
+        widget.settings_panel.user_count_input.setValue(1)
+        widget.settings_panel.spawn_rate_input.setValue(1)
         for engine in ("Locust", "asyncio"):
             for cancel in (False, True):
                 _run(application, widget, engine, cancel=cancel)
-        widget.test_time_input.setText("30")
+        widget.settings_panel.test_time_input.setValue(30)
         widget.run_load_density()
         worker = widget.run_load_density_thread
         _until(application, lambda: widget.last_summary.get("requests", 0) > 0)

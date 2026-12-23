@@ -1,107 +1,76 @@
-TCP Control Socket Server
-=========================
+Remote control
+==============
 
-Overview
---------
+``loaddensity serve`` waits for action files sent over TCP and runs them. Other programs, such as an editor or a test
+runner on another machine, use it to start tests.
 
-The control socket server is je_action_core's threaded TCP action server, run under gevent, that runs
-LoadDensity action JSON sent over the wire. The hardened protocol adds
-length-prefix framing, optional TLS, and a shared-secret token; the
-legacy unauthenticated mode is preserved for backwards compatibility.
+.. warning::
 
-Modes
------
+   Whoever can connect can run commands on this machine. The defaults have no login and no encryption, for older
+   programs. They are only safe on ``localhost``. Everywhere else use ``--framed``, a token and TLS.
+
+.. code-block:: bash
+
+    export LOAD_DENSITY_SOCKET_TOKEN=...
+    loaddensity serve --host 0.0.0.0 --port 9940 --framed --tls-cert server.crt --tls-key server.key
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 30 70
 
-   * - Mode
-     - Notes
-   * - ``legacy``
-     - Single ``recv(8192)``, raw JSON, no auth. Default to keep older
-       clients (e.g. PyBreeze) working.
-   * - ``framed``
-     - 4-byte big-endian length prefix + JSON body. Safer against
-       partial reads and oversized payloads (1 MiB cap).
-   * - ``framed + TLS``
-     - Wrap the connection with ``ssl.create_default_context`` (TLS
-       1.2+ minimum) using a cert/key on disk.
+   * - Option
+     - Meaning
+   * - ``--host``, ``--port``
+     - Address, ``localhost`` and 9940 by default
+   * - ``--framed``
+     - Send the length before each message, so that long action files arrive whole. Up to 1 MiB each.
+   * - ``--token``
+     - Secret that every message must contain. Prefer the variable ``LOAD_DENSITY_SOCKET_TOKEN``: other users of the
+       machine can see options.
+   * - ``--tls-cert``, ``--tls-key``
+     - Certificate and key for encryption, TLS 1.2 or newer
 
-Auth
-----
-
-Pass ``token=`` (or set ``LOAD_DENSITY_SOCKET_TOKEN``) to require a
-shared secret. Once configured:
-
-* ``quit_server`` is rejected without a valid token.
-* All command payloads must use the envelope
-  ``{"token": "...", "command": [...action JSON...]}`` and may set
-  ``"op": "quit"`` to signal a shutdown.
-
-Tokens are compared with ``hmac.compare_digest`` to avoid timing
-oracles.
-
-Starting the server
+Send an action file
 -------------------
 
-Python::
-
-    from je_load_density import start_load_density_socket_server
-
-    start_load_density_socket_server(
-        host="0.0.0.0",
-        port=9940,
-        framed=True,
-        token="ROTATE_ME",
-        certfile="/etc/loaddensity/server.crt",
-        keyfile="/etc/loaddensity/server.key",
-    )
-
-CLI::
-
-    python -m je_load_density serve \
-        --host 0.0.0.0 --port 9940 --framed \
-        --token "$LOAD_DENSITY_SOCKET_TOKEN"
-
-Sending commands (framed mode)
-------------------------------
+With ``--framed``, a message is its length as four bytes, highest first, and then JSON. The answers have the same form,
+one for each command, and ``Return_Data_Over_JE`` comes last.
 
 .. code-block:: python
 
-    import json, socket, struct
+    import json
+    import os
+    import socket
+    import ssl
+    import struct
 
-    payload = json.dumps({
-        "token": "ROTATE_ME",
-        "command": {"load_density": [["LD_summary", {}]]}
-    }).encode("utf-8")
+    def receive(connection: socket.socket, size: int) -> bytes:
+        data = b""
+        while len(data) < size:
+            part = connection.recv(size - len(data))
+            if not part:
+                raise ConnectionError("the server closed the connection")
+            data += part
+        return data
 
-    sock = socket.create_connection(("127.0.0.1", 9940))
-    sock.sendall(struct.pack("!I", len(payload)) + payload)
-    while True:
-        header = sock.recv(4)
-        if not header:
-            break
-        (length,) = struct.unpack("!I", header)
-        chunk = sock.recv(length)
-        if chunk == b"Return_Data_Over_JE\n":
-            break
-        print(chunk.decode("utf-8"))
-    sock.close()
+    message = json.dumps({
+        "token": os.environ["LOAD_DENSITY_SOCKET_TOKEN"],
+        "command": {"load_density": [["LD_summary"]]},
+    }).encode()
 
-Shutdown
---------
+    context = ssl.create_default_context(cafile="server.crt")
+    with socket.create_connection(("load.example.com", 9940)) as plain:
+        with context.wrap_socket(plain, server_hostname="load.example.com") as connection:
+            connection.sendall(struct.pack("!I", len(message)) + message)
+            while True:
+                (size,) = struct.unpack("!I", receive(connection, 4))
+                answer = receive(connection, size).decode()
+                if answer.startswith("Return_Data_Over_JE"):
+                    break
+                print(answer)
 
-* Legacy mode: send the literal string ``quit_server``.
-* Framed mode (with token): send
-  ``{"token": "...", "op": "quit"}``.
+``{"token": "...", "op": "quit"}`` ends the server.
 
-The server prints ``Server shutdown complete`` and exits.
+Without ``--framed`` the message is the plain JSON of at most 8 KiB, and the text ``quit_server`` ends the server.
 
-Notes
------
-
-* ``gevent.monkey.patch_all()`` is invoked on start-up. Plan
-  integration accordingly.
-* The token may be read from the ``LOAD_DENSITY_SOCKET_TOKEN``
-  environment variable so CI secrets stay out of process arguments.
+In Python, ``start_load_density_socket_server(host, port, framed=True, token=...)`` starts it.

@@ -1,7 +1,7 @@
 """
 Datadog DogStatsD UDP sink.
 
-Listens to Locust request events and emits StatsD packets in the
+Listens to the request events of either engine and emits StatsD packets in the
 Datadog dialect:
 
 * ``loaddensity.requests:1|c|#method:get,name:/x,outcome:success``
@@ -15,6 +15,7 @@ import socket
 import threading
 from typing import Any, Callable, List, Optional
 
+from je_load_density.utils.metrics.request_events import request_events
 
 _DEFAULT_PREFIX = "loaddensity"
 
@@ -73,7 +74,7 @@ _LISTENER: Optional[Callable] = None
 def start_statsd_sink(host: str = "127.0.0.1", port: int = 8125,
                       prefix: str = _DEFAULT_PREFIX) -> _StatsdEmitter:
     """
-    Subscribe to Locust request events and emit DogStatsD packets over
+    Subscribe to request events and emit DogStatsD packets over
     UDP. Idempotent — calling twice rebinds.
     """
     global _EMITTER, _LISTENER
@@ -90,12 +91,7 @@ def start_statsd_sink(host: str = "127.0.0.1", port: int = 8125,
                                        latency, length, outcome):
             emitter.emit(packet)
 
-    try:
-        from locust import events
-        events.request.add_listener(_listener)
-    except ImportError:  # pragma: no cover
-        pass
-
+    request_events.subscribe(_listener)
     _EMITTER = emitter
     _LISTENER = _listener
     return emitter
@@ -104,14 +100,7 @@ def start_statsd_sink(host: str = "127.0.0.1", port: int = 8125,
 def stop_statsd_sink() -> None:
     global _EMITTER, _LISTENER
     if _LISTENER is not None:
-        try:
-            from locust import events
-            handlers = list(getattr(events.request, "_handlers", []))
-            if _LISTENER in handlers:
-                handlers.remove(_LISTENER)
-                events.request._handlers = handlers
-        except (ImportError, AttributeError):  # pragma: no cover
-            pass
+        request_events.unsubscribe(_LISTENER)
     if _EMITTER is not None:
         _EMITTER.close()
     _EMITTER = None

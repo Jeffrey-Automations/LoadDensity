@@ -1,0 +1,17 @@
+# A test with three workers: kubectl apply -f example.yaml, then kubectl get loadtests --watch
+apiVersion: integration.automation/v1
+kind: LoadTest
+metadata:
+  name: smoke
+spec:
+  image: registry.example.com/loaddensity:1
+  workers: 3
+  action: |
+    {"load_density": [
+      ["LD_start_test", {
+        "user_detail_dict": {"user": "fast_http_user", "host": "https://api.example.com"},
+        "user_count": 60, "spawn_rate": 10, "test_time": 120, "distributed_records": true,
+        "tasks": [{"method": "get", "request_url": "/health"}]
+      }],
+      ["LD_assert_sla", {"rules": [{"type": "failure_rate", "value": 0.01}]}]
+    ]}

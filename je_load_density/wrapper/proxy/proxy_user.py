@@ -1,4 +1,7 @@
-from typing import Dict, Any
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Dict, Optional, Tuple
 
 from je_load_density.wrapper.proxy.user.amqp_user_proxy import ProxyAmqpUser
 from je_load_density.wrapper.proxy.user.apns_user_proxy import ProxyApnsUser
@@ -45,6 +48,9 @@ from je_load_density.wrapper.proxy.user.vault_user_proxy import ProxyVaultUser
 from je_load_density.wrapper.proxy.user.webpush_user_proxy import ProxyWebPushUser
 from je_load_density.wrapper.proxy.user.websocket_user_proxy import ProxyWebSocketUser
 from je_load_density.wrapper.proxy.user.zmq_user_proxy import ProxyZmqUser
+
+
+_selected: ContextVar[Optional[Tuple[str, Any]]] = ContextVar("load_density_user_settings", default=None)
 
 
 class LocustUserProxy:
@@ -96,10 +102,23 @@ class LocustUserProxy:
         }
 
     def get_user(self, user_type: str) -> Any:
+        """Return the settings of a user type: the ones selected in this greenlet, or the shared ones."""
+        selected = _selected.get()
+        if selected is not None and selected[0] == user_type:
+            return selected[1]
         return self.user_dict.get(user_type)
 
     def set_user(self, user_type: str, user_instance: Any) -> None:
         self.user_dict[user_type] = user_instance
+
+    @contextmanager
+    def select(self, user_type: str, user_instance: Any) -> Iterator[None]:
+        """Use ``user_instance`` as the settings of ``user_type`` within this scope and greenlet."""
+        token = _selected.set((user_type, user_instance))
+        try:
+            yield
+        finally:
+            _selected.reset(token)
 
 
 locust_wrapper_proxy = LocustUserProxy()

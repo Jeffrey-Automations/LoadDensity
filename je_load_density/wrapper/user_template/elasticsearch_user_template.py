@@ -27,6 +27,7 @@ from je_load_density.utils.parameterization import (
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     fire_request_event,
+    run_template_tasks,
     with_connection_defaults,
 )
 
@@ -36,7 +37,7 @@ def set_wrapper_elasticsearch_user(user_detail_dict: Dict[str, Any], **kwargs) -
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("elasticsearch_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("elasticsearch_user").configure(user_detail_dict, **kwargs)
     return ElasticsearchUserWrapper
 
 
@@ -120,14 +121,4 @@ class ElasticsearchUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("elasticsearch_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("elasticsearch_user", self._do_step)

@@ -16,7 +16,7 @@ spec:
       description: Optional comma-separated extras for pip install.
     - name: image
       type: string
-      default: ghcr.io/integration-automation/loaddensity:latest
+      default: python:3.12-slim
   workspaces:
     - name: source
       description: Workspace containing the action JSON.
@@ -34,7 +34,5 @@ spec:
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
-        if [ -n "$LD_EXTRAS" ]; then
-          pip install --quiet "je_load_density[$LD_EXTRAS]"
-        fi
+        pip install --quiet "je_load_density[$LD_EXTRAS]"
         loaddensity run "$LD_ACTION_FILE"

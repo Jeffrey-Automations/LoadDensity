@@ -4,7 +4,6 @@ from typing import Any, Dict
 
 from locust import User, between, task
 
-from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.utils.parameterization import (
     parameter_resolver,
     register_csv_sources,
@@ -14,6 +13,9 @@ from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     default_host,
     request_start_epoch,
+    require_text,
+    run_template_tasks,
+    wire_bytes,
 )
 
 
@@ -27,7 +29,7 @@ def set_wrapper_socket_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
 
-    locust_wrapper_proxy.user_dict.get("socket_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("socket_user").configure(user_detail_dict, **kwargs)
     return SocketUserWrapper
 
 
@@ -70,15 +72,6 @@ class SocketUserWrapper(User):
             start_time=request_start_epoch(start),
         )
 
-    @staticmethod
-    def _to_bytes(value: Any) -> bytes:
-        if isinstance(value, bytes):
-            return value
-        text = str(value or "")
-        if text.startswith("hex:"):
-            return bytes.fromhex(text[4:])
-        return text.encode("utf-8")
-
     def _do_step(self, raw_task: Dict[str, Any]) -> None:
         step = parameter_resolver.resolve(raw_task)
         protocol = str(step.get("protocol", "tcp")).lower()
@@ -86,7 +79,7 @@ class SocketUserWrapper(User):
         host, _, port = target.partition(":")
         port = int(port or 0)
         timeout = float(step.get("timeout", 5))
-        payload = self._to_bytes(step.get("payload", ""))
+        payload = wire_bytes(step.get("payload", ""))
         expect_bytes = int(step.get("expect_bytes", 0))
         expect_substring = step.get("expect_substring")
         name = step.get("name") or f"{protocol}:{target}"
@@ -115,7 +108,7 @@ class SocketUserWrapper(User):
                     if not chunk:
                         break
                     data += chunk
-            _verify_substring(data, expect_substring)
+            require_text(data, expect_substring)
             return len(payload) + len(data)
 
     @staticmethod
@@ -127,30 +120,11 @@ class SocketUserWrapper(User):
             data = b""
             if expect_bytes > 0:
                 data, _ = sock.recvfrom(max(expect_bytes, 1))
-            _verify_substring(data, expect_substring)
+            require_text(data, expect_substring)
             return len(payload) + len(data)
         finally:
             sock.close()
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("socket_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            load_density_logger.warning("socket_user.tasks must be a list")
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
-
-
-def _verify_substring(data: bytes, expect: Any) -> None:
-    if expect is None:
-        return
-    text = data.decode("utf-8", errors="replace")
-    if str(expect) not in text:
-        raise AssertionError(f"expected {expect!r} in response")
+        run_template_tasks("socket_user", self._do_step)

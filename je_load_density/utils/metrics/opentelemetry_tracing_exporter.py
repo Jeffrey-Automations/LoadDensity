@@ -9,9 +9,8 @@ import threading
 import time
 from typing import Any, Dict, Optional
 
-from locust import events
-
 from je_load_density.utils.logging.loggin_instance import load_density_logger
+from je_load_density.utils.metrics.request_events import request_events
 
 _state: Dict[str, Any] = {
     "started": False,
@@ -78,7 +77,7 @@ def start_opentelemetry_tracing_exporter(
                     span.record_exception(exception)
                 span.end(end_time=end)
 
-        events.request.add_listener(_listener)
+        request_events.subscribe(_listener)
         _state["started"] = True
         _state["listener"] = _listener
         _state["provider"] = provider
@@ -91,10 +90,7 @@ def stop_opentelemetry_tracing_exporter() -> None:
     with _lock:
         if not _state["started"]:
             return
-        try:
-            events.request.remove_listener(_state["listener"])
-        except Exception as error:
-            load_density_logger.debug(f"otel tracing listener detach failed: {error!r}")
+        request_events.unsubscribe(_state["listener"])
         provider = _state.get("provider")
         if provider is not None:
             try:

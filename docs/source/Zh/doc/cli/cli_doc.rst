@@ -1,91 +1,78 @@
-CLI 命令列介面
-==============
+命令列
+======
 
-LoadDensity 採子指令式 CLI。執行 ``python -m je_load_density --help`` 可查看完整介面。
+``pip install je_load_density`` 會安裝 ``loaddensity`` 指令，``python -m je_load_density`` 的作用相同。
 
-子指令
-------
+.. code-block:: bash
+
+    loaddensity run smoke.json
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 30 70
 
-   * - 子指令
-     - 用途
+   * - 指令
+     - 作用
    * - ``run FILE``
-     - 執行單一動作 JSON 檔。
-   * - ``run-dir DIR``
-     - 執行目錄下所有 ``.json``。
-   * - ``run-str JSON``
-     - 直接執行 inline JSON 字串（Windows 雙重編碼自動處理）。
-   * - ``init PATH``
-     - 建立新的專案骨架。
+     - 執行 JSON 動作檔
+   * - ``run-dir FOLDER``
+     - 依序執行資料夾中所有 ``.json`` 檔
+   * - ``run-str TEXT``
+     - 執行以文字提供的 JSON
+   * - ``init FOLDER``
+     - 建立含有範例的資料夾，方便開始使用
+   * - ``bench URL``
+     - 不需要動作檔，直接測量一個位址
+   * - ``shell``
+     - 開啟 Python 互動環境，並以 ``ld`` 載入套件
    * - ``serve``
-     - 啟動硬化的 TCP 控制 socket server。
+     - 等待從網路送來的動作檔，見 :doc:`../socket_server/socket_server_doc`
 
-``run``
--------
+``loaddensity COMMAND --help`` 會列出選項。另外還會安裝兩個程式：``loaddensity-mcp``\ （:doc:`../mcp_claude/mcp_claude_doc`）
+與 ``loaddensity-lsp``\ （:doc:`../editor_integration/editor_integration_doc`）。
+
+結束代碼
+--------
+
+檔案中所有命令都成功時，``run``、``run-dir`` 與 ``run-str`` 的結束代碼是 0，任何命令失敗則是其他數字。失敗之後的命令仍會執行，
+因此報告還是會產生。
+
+只有請求失敗並不算失敗。請加上 ``LD_assert_sla``，說明多少失敗才算過多：
+
+.. code-block:: json
+
+    ["LD_assert_sla", {"rules": [{"type": "failure_rate", "value": 0.01}]}]
+
+測量一個位址
+------------
 
 .. code-block:: bash
 
-    python -m je_load_density run smoke.json
+    loaddensity bench https://api.example.com/health --users 20 --duration 30
 
-``smoke.json`` 內容::
+摘要會以 JSON 輸出。伺服器連不上，或沒有任何請求成功時，結束代碼是 1。
 
-    {"load_density": [
-      ["LD_start_test", {
-        "user_detail_dict": {"user": "fast_http_user"},
-        "user_count": 20, "spawn_rate": 10, "test_time": 30,
-        "tasks": [{"method": "get", "request_url": "https://httpbin.org/get"}]
-      }],
-      ["LD_generate_summary_report", {"report_name": "smoke"}]
-    ]}
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
 
-``run-dir``
------------
+   * - 選項
+     - 意義
+   * - ``--users``、``--duration``
+     - 送出請求的使用者人數與秒數
+   * - ``--rps``
+     - 每秒開始這麼多請求，不論回應需要多久。此時 ``--users`` 是同時進行的上限。
+   * - ``--method``、``--body``
+     - HTTP 方法與請求內容
+   * - ``--http2``
+     - 使用 HTTP/2，需要額外套件 ``http2``
+   * - ``--max-in-flight``
+     - 同時進行中的請求上限
+   * - ``--no-preflight``
+     - 不先檢查伺服器是否連得上，直接開始
 
-對目錄樹下所有 ``.json`` 動作檔執行::
+紀錄檔
+------
 
-    python -m je_load_density run-dir ./scenarios
-
-``run-str``
------------
-
-Inline JSON（CI script 友善）::
-
-    python -m je_load_density run-str '{"load_density":[["LD_summary",{}]]}'
-
-``init``
---------
-
-於 PATH 建立專案骨架::
-
-    python -m je_load_density init ./my_load_test
-
-``serve``
----------
-
-啟動控制 socket server。詳見 :doc:`../socket_server/socket_server_doc`。
-
-.. code-block:: bash
-
-    python -m je_load_density serve \
-        --host 0.0.0.0 --port 9940 \
-        --framed --token "$LOAD_DENSITY_SOCKET_TOKEN" \
-        --tls-cert /etc/loaddensity/server.crt \
-        --tls-key /etc/loaddensity/server.key
-
-舊式旗標
---------
-
-之前版本的扁平旗標 ``-e/-d/-c/--execute_str`` 仍接受（在 ``--help`` 中隱藏），維持與 PyBreeze 等下游工具相容。新腳本應使用子指令。
-
-煙霧測試與失敗結束碼
-------------------------------
-
-``run``、``run-dir``、``run-str`` 與舊執行旗標在動作（包含 SLA gate）失敗時回傳非零 exit code。單一檔案的動作仍依序執行並產生原有報告；Python executor 的回傳格式保持相容。基本安裝包含原生 async benchmark 所需的 httpx，HTTP/2 需要 ``http2`` extra。
-
-在 checkout 執行 ``python -m unittest discover -s test/smoke -p "test_*.py"``。標準函式庫 harness 啟動獨立本機 HTTP 服務與子行程，驗證實際 Locust／async 請求、summary／JSON／JUnit、SQLite、SLA 失敗、dashboard JSON／SSE 與 MCP 初始化。Docker 在原始碼樹外使用同一 harness 驗證已安裝 wheel。
-
-
-共用 extras workflow 在 Docker 驗證已安裝的 checkout wheel：PR 在 Python 3.12 覆蓋全部宣告的 extras，另驗證 3.11／3.14 的 base；排程涵蓋所有支援的 Python 次版本。缺少能力會失敗，不會略過。獨立 Compose 健康檢查驗證 Redis／MQTT adapter 與本機 SQLite 查詢。etcd extra 使用 etcd3gw，不降級 protobuf；保留既有步驟格式與手動安裝舊 etcd3 的相容性。
+警告會顯示在畫面上，其他訊息寫入 ``~/.je_load_density/logs/LoadDensity.log``；可用 ``LOAD_DENSITY_LOG_FILE`` 指定其他位置。
+密碼與 token 會被遮蔽。

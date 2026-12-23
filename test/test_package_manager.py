@@ -28,12 +28,14 @@ class TestPackageManager:
                 self.event_dict = {}
 
         pm.executor = FakeExecutor()
+        pm.allow_packages("json")
         pm.add_package_to_executor("json")
         assert len(pm.executor.event_dict) > 0
 
     def test_add_package_no_executor(self):
         pm = PackageManager()
         pm.executor = None
+        pm.allow_packages("json")
         # Should not raise, just prints to stderr
         pm.add_package_to_executor("json")
         assert "json" in pm.installed_package_dict

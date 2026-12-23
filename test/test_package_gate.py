@@ -26,18 +26,12 @@ def shared_gate():
     manager.allow_arbitrary_packages, manager.allowed_packages = saved[0], set(saved[1])
 
 
-def test_unconfigured_gate_still_loads_but_warns():
+def test_unconfigured_gate_refuses_before_importing():
     manager = _manager()
-    with pytest.warns(DeprecationWarning, match="not on the allowlist"):
-        assert manager.add_package_to_executor("json") is None
-    assert "dumps" in manager.executor.event_dict
-
-
-def test_closed_gate_refuses_before_importing():
-    manager = _manager()
-    manager.set_allow_arbitrary_packages(False)
     with patch.object(core_package_manager, "import_module") as importer:
         with pytest.raises(LoadDensityTestExecuteException, match="not allowed"):
+            manager.add_package_to_executor("os")
+        with pytest.raises(LoadDensityTestExecuteException, match="LOAD_DENSITY_ALLOWED_PACKAGES"):
             manager.add_package_to_executor("os")
         importer.assert_not_called()
     assert manager.executor.event_dict == {}
@@ -54,6 +48,26 @@ def test_allowlisted_package_and_its_submodules_load_without_warning():
     assert "dumps" in manager.executor.event_dict
     with pytest.raises(LoadDensityTestExecuteException):
         manager.add_package_to_executor("jsonschema_lookalike")
+
+
+def test_environment_allows_the_packages_it_lists(monkeypatch, capsys):
+    monkeypatch.setenv("LOAD_DENSITY_ALLOWED_PACKAGES", " json , ,xml.sax, *,os;sys")
+    manager = _manager()
+    assert manager.allowed_packages == {"json", "xml.sax"}
+    manager.add_package_to_executor("json")
+    assert "dumps" in manager.executor.event_dict
+    with pytest.raises(LoadDensityTestExecuteException):
+        manager.add_package_to_executor("os")
+    ignored = capsys.readouterr().err
+    assert "'*'" in ignored
+    assert "'os;sys'" in ignored
+
+
+def test_environment_changed_by_a_running_process_does_not_open_the_gate(monkeypatch):
+    manager = _manager()
+    monkeypatch.setenv("LOAD_DENSITY_ALLOWED_PACKAGES", "os")
+    with pytest.raises(LoadDensityTestExecuteException):
+        manager.add_package_to_executor("os")
 
 
 def test_open_gate_loads_anything_without_warning():

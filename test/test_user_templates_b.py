@@ -488,6 +488,19 @@ def test_kafka_produce_reuses_producer_and_falls_back_to_host(monkeypatch):
     assert [c["response_length"] for c in events_of(user)] == [3, 4]
 
 
+def test_kafka_step_and_connection_dict_name_the_brokers(monkeypatch):
+    state = install_fake_kafka(monkeypatch, records=[b"x"])
+    proxy = fresh_proxy(monkeypatch, "kafka_user")
+    proxy.connection = {"bootstrap_servers": "shared:9092"}
+    user = make_user(KafkaUserWrapper)
+
+    user._do_step({"method": "produce", "topic": "t", "value": "v", "bootstrap_servers": "own:9092"})
+    user._do_step({"method": "consume", "topic": "t"})
+
+    assert state.producers[0].bootstrap_servers == "own:9092"
+    assert state.consumers[0].kwargs["bootstrap_servers"] == "shared:9092"
+
+
 def test_kafka_produce_broker_error_is_reported(monkeypatch):
     install_fake_kafka(monkeypatch, send_error=TimeoutError("no ack"))
     fresh_proxy(monkeypatch, "kafka_user")
@@ -560,7 +573,7 @@ def test_kafka_unknown_method_fires_value_error():
 # LDAP
 # ---------------------------------------------------------------------------
 
-def install_fake_ldap3(monkeypatch, entries=(), search_error=None):
+def install_fake_ldap3(monkeypatch, entries=(), search_error=None, answer="success"):
     state = SimpleNamespace(servers=[], connections=[])
 
     class FakeServer:
@@ -574,6 +587,7 @@ def install_fake_ldap3(monkeypatch, entries=(), search_error=None):
             self.args = (user, password, auto_bind)
             self.entries = list(entries)
             self.calls = []
+            self.result = {"result": 0 if answer == "success" else 49, "description": answer, "message": "why"}
             state.connections.append(self)
 
         def bind(self):
@@ -588,6 +602,8 @@ def install_fake_ldap3(monkeypatch, entries=(), search_error=None):
             self.calls.append(("unbind",))
 
     install_module(monkeypatch, "ldap3", Server=FakeServer, Connection=FakeConnection)
+    install_module(monkeypatch, "ldap3.core")
+    install_module(monkeypatch, "ldap3.core.results", DO_NOT_RAISE_EXCEPTIONS=[0, 5, 6, 10, 14, 4, 3])
     return state
 
 
@@ -653,6 +669,16 @@ def test_ldap_search_without_base_dn_and_server_error(monkeypatch):
     calls = events_of(user)
     assert isinstance(calls[0]["exception"], KeyError)
     assert isinstance(calls[1]["exception"], ConnectionError)
+
+
+@pytest.mark.parametrize("method", ["bind", "search"])
+def test_ldap_operation_that_the_server_refuses_is_a_failure(monkeypatch, method):
+    install_fake_ldap3(monkeypatch, answer="invalidCredentials")
+    user = make_user(LdapUserWrapper)
+    user._do_step({"method": "connect", "auto_bind": False})
+    events_of(user).clear()
+    user._do_step({"method": method, "base_dn": "dc=ex"})
+    assert_failure(user, "LDAP", method, RuntimeError, match="invalidCredentials why")
 
 
 def test_ldap_unbind_without_connection_is_success():
@@ -1424,7 +1450,8 @@ def install_fake_asyncua(monkeypatch, value=3.25, children=("a", "b", "c"), read
         async def disconnect(self):
             self.connected = False
 
-    install_module(monkeypatch, "asyncua", Client=FakeClient)
+    ua = SimpleNamespace(NodeId=SimpleNamespace(from_string=lambda text: text))
+    install_module(monkeypatch, "asyncua", Client=FakeClient, ua=ua)
     return state
 
 

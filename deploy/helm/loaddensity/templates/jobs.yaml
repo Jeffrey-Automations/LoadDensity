@@ -1,0 +1,3 @@
+{{ include "loaddensity.job" (dict "root" . "role" "master" "pods" 1 "resources" .Values.master.resources) }}
+---
+{{ include "loaddensity.job" (dict "root" . "role" "worker" "pods" .Values.workers.replicas "resources" .Values.workers.resources) }}

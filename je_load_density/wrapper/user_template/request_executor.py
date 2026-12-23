@@ -93,12 +93,37 @@ def _check_assertions(response: Any, assertions: Iterable[Dict[str, Any]]) -> Tu
     for assertion in assertions:
         kind = str(assertion.get("type", "")).lower()
         handler = _ASSERTION_HANDLERS.get(kind)
-        if handler is None:
-            continue
-        reason = handler(response, assertion)
+        # A misspelt type must not pass for a check that held.
+        reason = handler(response, assertion) if handler else f"unknown assertion type {kind!r}"
         if reason is not None:
             return False, reason
     return True, None
+
+
+def _expects_status(assertions: Iterable[Dict[str, Any]]) -> bool:
+    """Tell whether the task itself says which status is right."""
+    return any(str(assertion.get("type", "")).lower() == "status_code" for assertion in assertions)
+
+
+def judge_response(response: Any, task: Dict[str, Any]) -> Tuple[Optional[Exception], List[Dict[str, Any]]]:
+    """Check a response that arrived, and extract from it when it is right.
+
+    Return why the request failed, or ``None``, and the outcome of each assertion. A status of 400 or
+    more is a failure unless the task's own ``status_code`` assertion expects it.
+    """
+    assertions = task.get("assertions") or []
+    results, error = [], None
+    for assertion in assertions:
+        passed, reason = _check_assertions(response, [assertion])
+        results.append({"type": assertion["type"], "passed": passed})
+        if not passed and error is None:
+            error = AssertionError(reason)
+    if error is None and response.status_code >= 400 and not _expects_status(assertions):
+        error = RuntimeError(f"HTTP {response.status_code}")
+    if error is None:
+        missing = _apply_extractors(response, task.get("extract") or [])
+        error = AssertionError(missing) if missing else None
+    return error, results
 
 
 def _resolve_json_path(response: Any, path: str) -> Any:
@@ -125,26 +150,33 @@ def _resolve_json_path(response: Any, path: str) -> Any:
     return cursor
 
 
-def _apply_extractors(response: Any, extractors: Iterable[Dict[str, Any]]) -> None:
+def _extracted_value(response: Any, extractor: Dict[str, Any]) -> Any:
+    kind = str(extractor.get("from", "json_path")).lower()
+    if kind == "json_path":
+        return _resolve_json_path(response, extractor.get("path", ""))
+    if kind == "header":
+        return (getattr(response, "headers", {}) or {}).get(extractor.get("name", ""))
+    if kind == "status_code":
+        return getattr(response, "status_code", None)
+    return None
+
+
+def _apply_extractors(response: Any, extractors: Iterable[Dict[str, Any]]) -> Optional[str]:
+    """Store what the response holds; return which ``required`` values it does not hold, if any."""
+    missing = []
     for extractor in extractors:
         var_name = extractor.get("var")
         if not var_name:
             continue
-        kind = str(extractor.get("from", "json_path")).lower()
-        if kind == "json_path":
-            value = _resolve_json_path(response, extractor.get("path", ""))
-        elif kind == "header":
-            headers = getattr(response, "headers", {}) or {}
-            value = headers.get(extractor.get("name", ""))
-        elif kind == "status_code":
-            value = getattr(response, "status_code", None)
+        value = _extracted_value(response, extractor)
+        if value is None:
+            if extractor.get("required"):
+                missing.append(var_name)
+        elif extractor.get("scope", "var") == "session":
+            parameter_resolver.register_session_variable(var_name, value)
         else:
-            value = None
-        if value is not None:
-            if extractor.get("scope", "var") == "session":
-                parameter_resolver.register_session_variable(var_name, value)
-            else:
-                parameter_resolver.register_variable(var_name, value)
+            parameter_resolver.register_variable(var_name, value)
+    return f"response has no value for {', '.join(missing)}" if missing else None
 
 
 def _normalise_tasks(raw_tasks: Any) -> List[Dict[str, Any]]:
@@ -194,11 +226,13 @@ def execute_task(method_map: Dict[str, Any], task: Dict[str, Any]) -> None:
     catch_kwargs["catch_response"] = True
     with http_method(request_url, **catch_kwargs) as response:
         ok, reason = _check_assertions(response, assertions)
-        if not ok:
+        if ok:
+            reason = _apply_extractors(response, extractors)
+        if reason is not None:
             response.failure(reason)
-        else:
-            _apply_extractors(response, extractors)
+        elif _expects_status(assertions):
             response.success()
+        # Otherwise Locust decides: without a status check of the task, no answer and 4xx/5xx are failures.
 
 
 def execute_tasks(method_map: Dict[str, Any], raw_tasks: Any) -> None:

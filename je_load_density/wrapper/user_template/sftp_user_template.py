@@ -28,6 +28,7 @@ from je_load_density.utils.parameterization import (
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     fire_request_event,
+    run_template_tasks,
     with_connection_defaults,
 )
 
@@ -37,7 +38,7 @@ def set_wrapper_sftp_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("sftp_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("sftp_user").configure(user_detail_dict, **kwargs)
     return SftpUserWrapper
 
 
@@ -64,7 +65,7 @@ class SftpUserWrapper(User):
 
     def _connect(self, step: Dict[str, Any]) -> int:
         paramiko = _import_paramiko()
-        host = step.get("host", "127.0.0.1")
+        host = step.get("host", self.host)
         port = int(step.get("port", 22))
         self._transport = paramiko.Transport((host, port))
         self._transport.connect(
@@ -131,14 +132,4 @@ class SftpUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("sftp_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("sftp_user", self._do_step)

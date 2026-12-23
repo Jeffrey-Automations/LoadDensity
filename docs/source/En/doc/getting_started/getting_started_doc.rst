@@ -1,100 +1,85 @@
-Getting Started
+Getting started
 ===============
 
-This guide walks you through the basics of running your first
-LoadDensity load test.
+This page runs a first test in three ways: from the command line, from an action file and from Python. Test only
+systems that you may put under load.
 
-User types
-----------
+One address
+-----------
 
-LoadDensity ships six user templates:
+.. code-block:: bash
 
-* ``fast_http_user`` — high-throughput HTTP (``locust.FastHttpUser`` +
-  geventhttpclient).
-* ``http_user`` — ``locust.HttpUser`` + ``requests``.
-* ``websocket_user``, ``grpc_user``, ``mqtt_user``, ``socket_user`` —
-  see Chapter 4.
+    python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
 
-Run a test (Python API)
------------------------
+``bench`` first checks that the target answers, then sends requests with ten users for ten seconds and prints totals
+and percentiles as JSON.
 
-.. code-block:: python
+An action file
+--------------
 
-    from je_load_density import start_test
-
-    start_test(
-        user_detail_dict={"user": "fast_http_user"},
-        user_count=50,
-        spawn_rate=10,
-        test_time=30,
-        variables={"base": "https://httpbin.org"},
-        tasks=[
-            {"method": "get",  "request_url": "${var.base}/get"},
-            {"method": "post", "request_url": "${var.base}/post",
-             "json": {"hello": "world"},
-             "assertions": [{"type": "status_code", "value": 200}]},
-        ],
-    )
-
-Launch the Locust Web UI
-------------------------
-
-.. code-block:: python
-
-    start_test(
-        user_detail_dict={"user": "fast_http_user"},
-        user_count=50, spawn_rate=10, test_time=30,
-        web_ui_dict={"host": "127.0.0.1", "port": 8089},
-        tasks=[{"method": "get", "request_url": "https://httpbin.org/get"}],
-    )
-
-Then open ``http://127.0.0.1:8089`` in your browser.
-
-Run a JSON action script
-------------------------
-
-Create ``test_scenario.json``:
+An action file is a list of commands. Save this as ``smoke.json``:
 
 .. code-block:: json
 
     {"load_density": [
       ["LD_start_test", {
-        "user_detail_dict": {"user": "fast_http_user"},
-        "user_count": 20, "spawn_rate": 10, "test_time": 30,
-        "tasks": [{"method": "get", "request_url": "https://httpbin.org/get"}]
+        "user_detail_dict": {"user": "fast_http_user", "host": "https://api.example.com"},
+        "user_count": 20,
+        "spawn_rate": 10,
+        "test_time": 30,
+        "tasks": [
+          {"method": "get", "request_url": "/products"},
+          {"method": "post", "request_url": "/cart", "json": {"product": 1},
+           "assertions": [{"type": "status_code", "value": 201}]}
+        ]
       }],
-      ["LD_generate_summary_report", {"report_name": "smoke"}]
+      ["LD_generate_html_report", {"html_name": "smoke"}],
+      ["LD_assert_sla", {"rules": [{"type": "failure_rate", "value": 0.01},
+                                   {"type": "latency_p95", "value": 500}]}]
     ]}
 
-Execute via the CLI::
+.. code-block:: bash
 
-    python -m je_load_density run test_scenario.json
+    python -m je_load_density run smoke.json
 
-Or from Python:
+It starts 20 users, ten per second. Each repeats the two requests for 30 seconds. ``smoke.html`` then lists the
+requests, and the command fails if more than 1 % of them failed or if the slowest 5 % took longer than 500 ms.
+
+The same in Python
+------------------
 
 .. code-block:: python
 
-    from je_load_density import execute_action, read_action_json
-    execute_action(read_action_json("test_scenario.json"))
+    from je_load_density import assert_sla, generate_html_report, start_test
 
-JSON script format
-~~~~~~~~~~~~~~~~~~
+    start_test(
+        {"user": "fast_http_user", "host": "https://api.example.com"},
+        user_count=20,
+        spawn_rate=10,
+        test_time=30,
+        tasks=[
+            {"method": "get", "request_url": "/products"},
+            {"method": "post", "request_url": "/cart", "json": {"product": 1},
+             "assertions": [{"type": "status_code", "value": 201}]},
+        ],
+    )
+    generate_html_report("smoke")
+    assert_sla([{"type": "failure_rate", "value": 0.01}, {"type": "latency_p95", "value": 500}])
 
-Each action is a list:
+A project folder
+----------------
 
-* with keyword arguments: ``["action_name", {"param1": "value1"}]``
-* with positional arguments: ``["action_name", ["arg1", "arg2"]]``
-* with no arguments: ``["action_name"]``
+.. code-block:: bash
 
-The top-level document is either a bare action list or a
-``{"load_density": [...]}`` wrapper.
+    python -m je_load_density init ./load_tests
 
-Next steps
-----------
+This creates ``LoadDensity/keyword`` with two action files and ``LoadDensity/executor`` with two scripts that run
+them, one file or the whole folder.
 
-* Parameterise scripts: see :doc:`../parameter_resolver/parameter_resolver_doc`.
-* Layer scenario flow: see :doc:`../scenarios/scenarios_doc`.
-* Run a distributed master/worker fleet:
-  see :doc:`../distributed/distributed_doc`.
-* Ship metrics to Prometheus / InfluxDB / OTel:
-  see :doc:`../metrics/metrics_doc`.
+Where to go next
+----------------
+
+* :doc:`../architecture/architecture_doc` explains the terms: engine, user, task, record.
+* :doc:`../action_executor/action_executor_doc` covers action files.
+* :doc:`../user_types/user_types_doc` lists the protocols other than HTTP.
+* :doc:`../gui/gui_doc` shows the desktop window.

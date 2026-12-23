@@ -1,110 +1,114 @@
-參數解析器
-==========
+變數與測試資料
+==============
 
-概觀
-----
-
-參數解析器會展開任何巢狀 string / list / dict 結構中的 ``${...}`` 占位符。在每個 task 被 user 模板處理之前自動套用，讓資料能在動作之間順暢流動。
-
-支援的占位符
-------------
+任務中的任何文字都可以包含佔位符，步驟執行前才會填入內容。
 
 .. list-table::
    :header-rows: 1
    :widths: 35 65
 
-   * - 占位符
-     - 解析為
-   * - ``${var.NAME}``
-     - 由 ``register_variable`` / ``register_variables`` 設定的值。
+   * - 佔位符
+     - 內容
+   * - ``${var.name}``
+     - 變數
+   * - ``${session.name}``
+     - 以 ``"scope": "session"`` 擷取的變數
    * - ``${env.NAME}``
-     - 環境變數 ``NAME``。
-   * - ``${csv.SOURCE.COLUMN}``
-     - CSV 來源 ``SOURCE`` 的下一筆資料中欄位 ``COLUMN`` 的值（預設循環）。
-   * - ``${faker.METHOD}``
-     - 呼叫 ``Faker().METHOD()``（lazy import，選用相依）。
+     - 環境變數，密碼與權杖應放在這裡。
+   * - ``${csv.users.email}``
+     - CSV 來源 ``users`` 下一列的 ``email`` 欄
+   * - ``${db.users.email}``
+     - 同上，來源為資料庫查詢（額外套件 ``sql``）
+   * - ``${faker.email}``
+     - `Faker <https://faker.readthedocs.io/>`_ 產生的虛構資料（額外套件 ``faker``）
    * - ``${uuid()}``
-     - 新的 UUID 4 字串。
+     - 新的 UUID
    * - ``${now()}``
-     - 本地 ISO-8601 時間（秒）。
-   * - ``${randint(min, max)}``
-     - 介於 ``[min, max]`` 之間、密碼學強度的隨機整數。
+     - 本地日期與時間
+   * - ``${randint(1, 100)}``
+     - 隨機整數，包含上下限
 
-未知占位符會原樣保留，便於 dry run 時偵測缺值。
+``${env...}`` 與 ``${var...}`` 也可用於 ``host``、``connection`` 與資料庫來源的 ``connection_string``，只在測試開始時填入一次。
 
-使用者隔離
-----------
+沒有內容的佔位符會原樣保留在文字中。如果請求的位址包含 ``${``，就是這個原因。
 
-HTTP、FastHTTP 與 Locust HTTPX 使用者各自 fork 變數及 session 狀態。
-擷取規則的 ``scope: "session"`` 對應獨立的 ``${session.NAME}``；
-省略 scope 則寫入目前使用者的 ``${var.NAME}``。
-其他協定模板保留既有 scope。
-Python 可用 ``with use_resolver(get_resolver().fork()):`` 選擇解析器；
-巢狀 scope 在例外後也會還原。每次遞迴 ``resolve(task)`` 對每個
-CSV／DB 來源只取一列，欄位保持配對，使用者間同步分配資料列。
-
-註冊資料
---------
-
-.. code-block:: python
-
-    from je_load_density import (
-        register_variable, register_variables,
-        register_csv_source, register_csv_sources,
-    )
-
-    register_variable("base", "https://api.example.com")
-    register_variables({"token": "abc", "tenant": "acme"})
-
-    register_csv_source("users", "users.csv")            # 循環
-    register_csv_sources([
-        {"name": "products", "file_path": "products.csv", "cycle": False},
-    ])
-
-CSV 必須有 header；每次 ``resolve(task)`` 對每個來源取一列，該 task
-所有欄位共用這列資料，下次 resolve 才會前進。
-
-動作 JSON 用法
---------------
+變數
+----
 
 .. code-block:: json
 
     {"load_density": [
-      ["LD_register_variables", {"variables": {"base": "https://api.example.com"}}],
-      ["LD_register_csv_sources", {"sources": [
-        {"name": "users", "file_path": "users.csv"}
-      ]}],
+      ["LD_register_variables", {"variables": {"tenant": "acme"}}],
       ["LD_start_test", {
-        "user_detail_dict": {"user": "fast_http_user"},
-        "tasks": [{
-          "method": "post",
-          "request_url": "${var.base}/login",
-          "json": {"email": "${csv.users.email}", "password": "${csv.users.password}"}
-        }]
+        "user_detail_dict": {"user": "fast_http_user", "host": "https://api.example.com"},
+        "variables": {"page": "1"},
+        "csv_sources": [{"name": "users", "file_path": "users.csv"}],
+        "tasks": [
+          {"method": "post", "request_url": "/${var.tenant}/login",
+           "json": {"email": "${csv.users.email}", "password": "${csv.users.password}"},
+           "extract": [{"var": "token", "from": "json_path", "path": "token"}]},
+          {"method": "get", "request_url": "/${var.tenant}/orders?page=${var.page}",
+           "auth": {"type": "bearer", "token": "${var.token}"}}
+        ]
       }]
     ]}
 
-從回應擷取值
-------------
+``LD_start_test`` 的 ``variables``、``csv_sources`` 與 ``db_sources``，等同於先執行 ``LD_register_variables``、
+``LD_register_csv_sources`` 與 ``LD_register_db_sources``。變數會保留到 ``LD_clear_resolver`` 為止。
 
-HTTP task 可以宣告 ``extract`` 規則；命中的值會寫回解析器：
+回應可透過 ``extract`` 設定變數，見 :doc:`../assertions/assertions_doc`。在 asyncio 引擎上，以及 Locust 上的 HTTP
+使用者，每位使用者都有自己的變數，不會互相覆蓋權杖。Locust 上的其他使用者類型則共用同一組變數。
+
+檔案或資料庫中的資料列
+----------------------
+
+CSV 檔需要標題列。資料列會依序分配給所有使用者：
+
+* 一個步驟使用同一來源的一列，所以範例中的電子郵件與密碼屬於同一筆。
+* 下一個步驟會取得下一列。要重複使用同一列，請擷取需要的值或存入變數。
+* 用完最後一列後會從頭開始。設定 ``"cycle": false`` 時，佔位符則不再填入。
+* 重送的請求（``retry``）會使用原本那一列。
+* 分散式執行時，每個 worker 都從頭讀取自己的一份。
 
 .. code-block:: json
 
-    {
-      "method": "post",
-      "request_url": "${var.base}/login",
-      "json": {"email": "u@example.com", "password": "secret"},
-      "extract": [
-        {"var": "auth_token", "from": "json_path", "path": "data.token"},
-        {"var": "request_id", "from": "header", "name": "X-Request-Id"},
-        {"var": "status", "from": "status_code"}
-      ]
-    }
+    ["LD_register_db_source", {
+      "name": "users",
+      "connection_string": "postgresql+psycopg://load:${env.DB_PASSWORD}@db.example.com/shop",
+      "query": "SELECT email, password FROM test_users"
+    }]
 
-後續 task 即可用 ``${var.auth_token}`` 取用。
+查詢只在註冊來源時執行一次。
 
-清除
-----
+準備資料庫
+----------
 
-呼叫 ``parameter_resolver.clear()``（或 ``LD_clear_resolver``）以清除累積狀態。
+``LD_apply_db_fixture`` 會在測試前執行 SQL。事後清除需要它的結果，因此請在 Python 中進行：
+
+.. code-block:: python
+
+    from je_load_density import apply_fixture, run_teardown
+
+    fixture = apply_fixture(
+        "sqlite:///shop.db",
+        setup_sql=["INSERT INTO users (email) VALUES ('load@example.com')"],
+        teardown_sql=["DELETE FROM users WHERE email = 'load@example.com'"],
+    )
+    try:
+        ...                                                 # run the test
+    finally:
+        run_teardown(fixture)
+
+在 Python 中使用
+----------------
+
+.. code-block:: python
+
+    from je_load_density import get_resolver, register_csv_source, register_variable, resolve, use_resolver
+
+    register_variable("tenant", "acme")
+    register_csv_source("users", "users.csv", cycle=False)
+    print(resolve({"url": "/${var.tenant}"}))               # {'url': '/acme'}
+
+    with use_resolver(get_resolver().fork()):               # changes in here stay in here
+        register_variable("tenant", "other")

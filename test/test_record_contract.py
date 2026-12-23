@@ -2,8 +2,6 @@ import json
 
 import pytest
 
-pytest.importorskip("je_action_core.request_context", reason="coordinated ActionCore request-record release")
-
 from je_load_density.utils.test_record.contract import from_legacy_record, record_request
 from je_load_density.utils.test_record.run_context import RunContext, get_run_context, use_run_context
 

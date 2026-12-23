@@ -14,7 +14,7 @@ from je_load_density.utils.data import db_fixtures
 from je_load_density.utils.data.factory import build_user, build_user_pool
 from je_load_density.utils.data.pii_anonymizer import find_pii, scrub, scrub_string
 from je_load_density.utils.scenario import cookie_jar
-from je_load_density.utils.scenario.fsm import FsmRunner
+from je_load_density.utils.scenario.fsm import FsmRunner, check_fsm
 
 _LOGIN_FLOW = [
     {"state": "login", "transitions": {"success": "browse", "failure": "retry"}},
@@ -51,9 +51,22 @@ def test_fsm_next_state(current, outcome, expected):
     assert FsmRunner(_LOGIN_FLOW).next_state(current, outcome) == expected
 
 
-def test_fsm_self_transition_ends_the_run():
-    runner = FsmRunner([{"state": "poll", "transitions": {"default": "poll"}}])
-    assert runner.next_state("poll", "success") is None
+def test_fsm_self_transition_repeats_the_state_until_the_limit():
+    task = {"state": "poll", "transitions": {"failure": "poll"}}
+    assert FsmRunner([task]).next_state("poll", "failure") == "poll"
+    assert len(FsmRunner([task]).run(lambda _task: "failure", max_steps=7)) == 7
+    assert len(FsmRunner([{**task, "max_visits": 3}]).run(lambda _task: "failure")) == 3
+
+
+@pytest.mark.parametrize("tasks, max_steps, message", [
+    ([{"method": "get"}], 5, "state name"), ([{"state": "a"}, {"state": "a"}], 5, "unique"),
+    ([{"state": "a", "transitions": {"success": "b"}}], 5, "unknown state 'b'"),
+    ([{"state": "a", "transitions": ["a"]}], 5, "mapping"), ([{"state": "a", "max_visits": 0}], 5, "max_visits"),
+    ([{"state": "a"}], 0, "max_steps"), ([{"state": "a"}], True, "max_steps"),
+])
+def test_check_fsm_rejects_flows_that_cannot_work(tasks, max_steps, message):
+    with pytest.raises(ValueError, match=message):
+        check_fsm(tasks, max_steps)
 
 
 def test_fsm_ignores_malformed_transitions():

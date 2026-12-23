@@ -60,3 +60,17 @@ def test_diff_runs_no_regression_when_within_tolerance(tmp_path):
 
     result = diff_runs(database, baseline_id, current_id, tolerance=0.10)
     assert result["has_regressions"] is False
+
+
+def test_diff_runs_flags_failures_that_the_baseline_did_not_have(tmp_path):
+    database = str(tmp_path / "runs.db")
+    _populate_records([100.0] * 10)
+    baseline_id = persist_records(database, label="baseline")
+    _populate_records([100.0] * 9)
+    failed = {**test_record_instance.test_record_list[0], "error": "HTTP 500"}
+    test_record_instance.error_record_list.append(failed)
+    current_id = persist_records(database, label="current")
+
+    result = diff_runs(database, baseline_id, current_id)
+    assert result["regressions"] == [{"name": "/checkout", "metrics": ["failure_rate"]}]
+    assert not diff_runs(database, current_id, baseline_id)["has_regressions"]

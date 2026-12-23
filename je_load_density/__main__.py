@@ -6,6 +6,8 @@ from typing import List, Optional
 
 from je_action_core.reporting import ExecutionReporter
 
+from je_load_density.engine.bench_cli import add_arguments as add_bench_arguments
+from je_load_density.engine.bench_cli import run as run_bench
 from je_load_density.utils.exception.exception_tags import argparse_get_wrong_data
 from je_load_density.utils.exception.exceptions import LoadDensityTestExecuteException
 from je_load_density.utils.executor.action_executor import executor
@@ -77,20 +79,8 @@ def _cmd_init(args: argparse.Namespace) -> None:
     create_project_dir(args.path)
 
 
-def _cmd_bench(args: argparse.Namespace) -> None:
-    from je_load_density.engine.bench_cli import main as bench_main
-
-    bench_argv: list = [args.url]
-    if args.method:
-        bench_argv += ["--method", args.method]
-    if args.body is not None:
-        bench_argv += ["--body", args.body]
-    bench_argv += ["--users", str(args.users), "--duration", str(args.duration)]
-    if args.http2:
-        bench_argv.append("--http2")
-    if args.max_in_flight is not None:
-        bench_argv += ["--max-in-flight", str(args.max_in_flight)]
-    bench_main(bench_argv)
+def _cmd_bench(args: argparse.Namespace) -> int:
+    return run_bench(args)
 
 
 def _cmd_shell(_: argparse.Namespace) -> None:
@@ -131,13 +121,7 @@ def _build_parser() -> argparse.ArgumentParser:
     init.set_defaults(func=_cmd_init)
 
     bench = sub.add_parser("bench", help="quick asyncio HTTP benchmark for a URL")
-    bench.add_argument("url")
-    bench.add_argument("--method", default="get")
-    bench.add_argument("--body", default=None)
-    bench.add_argument("--users", type=int, default=10)
-    bench.add_argument("--duration", type=float, default=10.0)
-    bench.add_argument("--http2", action="store_true")
-    bench.add_argument("--max-in-flight", type=int, default=None)
+    add_bench_arguments(bench)
     bench.set_defaults(func=_cmd_bench)
 
     shell = sub.add_parser("shell", help="interactive Python REPL with ld pre-imported")
@@ -182,8 +166,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if getattr(args, "func", None) is not None:
-        args.func(args)
-        return 0
+        return args.func(args) or 0
 
     if _dispatch_legacy(args):
         return 0

@@ -1,9 +1,5 @@
-from je_load_density.wrapper.user_template.grpc_user_template import (
-    _build_request_iter,
-    _drain_stream,
-    _invoke_rpc,
-    _response_bytes,
-)
+from je_load_density.wrapper.user_template.grpc_messages import build_request_iter, response_bytes
+from je_load_density.wrapper.user_template.grpc_user_template import _drain_stream, _invoke_rpc
 
 
 class _FakeRequest:
@@ -15,11 +11,11 @@ class _FakeRequest:
 
 
 def test_response_bytes_with_bytesize():
-    assert _response_bytes(_FakeRequest()) == 8
+    assert response_bytes(_FakeRequest()) == 8
 
 
 def test_response_bytes_with_none():
-    assert _response_bytes(None) == 0
+    assert response_bytes(None) == 0
 
 
 def test_drain_stream_sums_bytes():
@@ -28,9 +24,9 @@ def test_drain_stream_sums_bytes():
 
 
 def test_build_request_iter_handles_list_and_single():
-    requests = list(_build_request_iter(_FakeRequest, [{"x": 1}, {"y": 2}]))
+    requests = list(build_request_iter(_FakeRequest, [{"x": 1}, {"y": 2}]))
     assert [r.fields for r in requests] == [{"x": 1}, {"y": 2}]
-    requests = list(_build_request_iter(_FakeRequest, {"x": 1}))
+    requests = list(build_request_iter(_FakeRequest, {"x": 1}))
     assert requests[0].fields == {"x": 1}
 
 

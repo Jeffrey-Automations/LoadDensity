@@ -10,6 +10,8 @@ from je_load_density.utils.parameterization import (
     use_resolver,
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
+from je_load_density.wrapper.user_template._common import default_host
+from je_load_density.wrapper.user_template.fast_http_client import FastHttpClient
 from je_load_density.wrapper.user_template.scenario_runner import run_scenario
 
 
@@ -25,7 +27,7 @@ def set_wrapper_fasthttp_user(user_detail_dict: Dict[str, Any], **kwargs) -> typ
     if isinstance(kwargs.get("db_sources"), list):
         register_db_sources(kwargs["db_sources"])
 
-    locust_wrapper_proxy.user_dict.get("fast_http_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("fast_http_user").configure(user_detail_dict, **kwargs)
     return FastHttpUserWrapper
 
 
@@ -39,22 +41,18 @@ class FastHttpUserWrapper(FastHttpUser):
     wait_time = between(0.1, 0.2)
 
     def __init__(self, environment):
+        self.host = default_host("fast_http_user", self.host)
         super().__init__(environment)
         self._parameter_resolver = parameter_resolver.fork()
+        client = FastHttpClient(self)
         self.method: Dict[str, Any] = {
-            "get": self.client.get,
-            "post": self.client.post,
-            "put": self.client.put,
-            "patch": self.client.patch,
-            "delete": self.client.delete,
-            "head": self.client.head,
-            "options": self.client.options,
+            name: client.method(name) for name in ("get", "post", "put", "patch", "delete", "head", "options")
         }
 
     @task
     def test(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("fast_http_user")
+        proxy_user = locust_wrapper_proxy.get_user("fast_http_user")
         if not proxy_user or not proxy_user.tasks:
             return
         with use_resolver(self._parameter_resolver):
-            run_scenario(self.method, proxy_user.tasks)
+            run_scenario(self.method, proxy_user.tasks, self.environment)

@@ -9,7 +9,7 @@ from je_load_density.wrapper.user_template import _common
 
 
 @pytest.mark.parametrize("module_name,class_name,args", [
-    ("async_http", "AsyncHttpUserWrapper", ("health", 42, 3)),
+    ("async_http", "AsyncHttpUserWrapper", ("health", "http://host/health", 42, None, None)),
     ("grpc", "GrpcUserWrapper", ("health", "host", 42, 3)),
     ("kafka", "KafkaUserWrapper", ("health", 42, 3)),
     ("mongo", "MongoUserWrapper", ("health", 42, 3)),

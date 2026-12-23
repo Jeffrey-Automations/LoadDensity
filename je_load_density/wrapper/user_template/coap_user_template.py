@@ -27,6 +27,7 @@ from je_load_density.wrapper.user_template._common import (
     fire_request_event,
     payload_bytes,
     run_template_coroutine,
+    run_template_tasks,
     with_connection_defaults,
 )
 
@@ -36,7 +37,7 @@ def set_wrapper_coap_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("coap_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("coap_user").configure(user_detail_dict, **kwargs)
     return CoapUserWrapper
 
 
@@ -72,6 +73,8 @@ async def _send_coap(step: Dict[str, Any]) -> Tuple[str, int]:
             payload=body,
         )
         response = await context.request(request).response
+        if not response.code.is_successful():
+            raise RuntimeError(f"CoAP {response.code}")
         return str(response.code), len(response.payload)
     finally:
         await context.shutdown()
@@ -96,14 +99,4 @@ class CoapUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("coap_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("coap_user", self._do_step)

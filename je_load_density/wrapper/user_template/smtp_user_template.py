@@ -13,7 +13,6 @@ A ``connection`` dict given to the setter supplies default step fields; keys in 
 
 import smtplib
 import time
-from email.message import EmailMessage
 from typing import Any, Callable, Dict, Optional
 
 from locust import User, between, task
@@ -28,6 +27,8 @@ from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     coerce_response_length,
     fire_request_event,
+    mail_message,
+    run_template_tasks,
     with_connection_defaults,
 )
 
@@ -37,27 +38,14 @@ def set_wrapper_smtp_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("smtp_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("smtp_user").configure(user_detail_dict, **kwargs)
     return SmtpUserWrapper
-
-
-def _build_message(step: Dict[str, Any]) -> EmailMessage:
-    message = EmailMessage()
-    message["From"] = step.get("from", "")
-    to_value = step.get("to", [])
-    if isinstance(to_value, list):
-        message["To"] = ", ".join(to_value)
-    else:
-        message["To"] = str(to_value)
-    message["Subject"] = step.get("subject", "")
-    message.set_content(step.get("body", ""))
-    return message
 
 
 class SmtpUserWrapper(User):
     """Locust user driving smtplib calls."""
 
-    host = "smtp.example.com"
+    host = "127.0.0.1"
     wait_time = between(0.1, 0.2)
 
     def __init__(self, environment):
@@ -65,7 +53,7 @@ class SmtpUserWrapper(User):
         self._client: Optional[smtplib.SMTP] = None
 
     def _connect(self, step: Dict[str, Any]) -> Any:
-        host = step.get("host", "127.0.0.1")
+        host = step.get("host", self.host)
         port = int(step.get("port", 25))
         timeout = float(step.get("timeout", 10))
         use_ssl = bool(step.get("ssl", False))
@@ -86,7 +74,7 @@ class SmtpUserWrapper(User):
         """Send the message and return its bytes, whose length is the step's response length."""
         if self._client is None:
             raise RuntimeError("smtp client not connected")
-        message = _build_message(step)
+        message = mail_message(step)
         self._client.send_message(message)
         return message.as_bytes()
 
@@ -124,14 +112,4 @@ class SmtpUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("smtp_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("smtp_user", self._do_step)

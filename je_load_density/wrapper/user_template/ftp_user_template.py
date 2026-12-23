@@ -30,6 +30,7 @@ from je_load_density.utils.parameterization import (
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     fire_request_event,
+    run_template_tasks,
     with_connection_defaults,
 )
 
@@ -39,14 +40,14 @@ def set_wrapper_ftp_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("ftp_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("ftp_user").configure(user_detail_dict, **kwargs)
     return FtpUserWrapper
 
 
 class FtpUserWrapper(User):
     """Locust user driving ftplib calls."""
 
-    host = "ftp.example.com"
+    host = "127.0.0.1"
     wait_time = between(0.1, 0.2)
 
     def __init__(self, environment):
@@ -54,7 +55,7 @@ class FtpUserWrapper(User):
         self._client: Optional[ftplib.FTP] = None
 
     def _connect(self, step: Dict[str, Any]) -> int:
-        host = step.get("host", "127.0.0.1")
+        host = step.get("host", self.host)
         port = int(step.get("port", 21))
         timeout = float(step.get("timeout", 10))
         # Plain FTP is what this user load-tests; FTPS servers need a TLS template of their own.
@@ -132,14 +133,4 @@ class FtpUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("ftp_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("ftp_user", self._do_step)

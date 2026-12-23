@@ -101,6 +101,12 @@ if TYPE_CHECKING:
     )
     from je_load_density.utils.generate_report.generate_service_map import build_service_map as build_service_map
     from je_load_density.utils.generate_report.generate_service_map import generate_service_map as generate_service_map
+    from je_load_density.utils.generate_report.generate_markdown_report import (
+        build_markdown_report as build_markdown_report,
+    )
+    from je_load_density.utils.generate_report.generate_markdown_report import (
+        generate_markdown_report as generate_markdown_report,
+    )
     from je_load_density.utils.generate_report.generate_summary_report import build_summary as build_summary
     from je_load_density.utils.generate_report.generate_summary_report import (
         generate_summary_report as generate_summary_report,
@@ -119,6 +125,7 @@ if TYPE_CHECKING:
     from je_load_density.utils.graphql.graphql_task import extract_field as extract_field
     from je_load_density.utils.graphql.graphql_task import graphql_to_http_task as graphql_to_http_task
     from je_load_density.utils.json.json_file.json_file import read_action_json as read_action_json
+    from je_load_density.utils.json.json_file.json_file import write_action_json as write_action_json
     from je_load_density.utils.json.json_file.toml_file import read_action_toml as read_action_toml
     from je_load_density.utils.json.json_file.toml_file import write_action_toml as write_action_toml
     from je_load_density.utils.json.json_file.yaml_file import read_action_yaml as read_action_yaml
@@ -251,6 +258,11 @@ if TYPE_CHECKING:
     from je_load_density.utils.security.ssrf_checks import render_ssrf_tasks as render_ssrf_tasks
     from je_load_density.utils.sla.sla_gates import assert_sla as assert_sla
     from je_load_density.utils.sla.sla_gates import evaluate_sla as evaluate_sla
+    from je_load_density.utils.reliability.preflight import PreflightError as PreflightError
+    from je_load_density.utils.reliability.run_control import RunAbortedError as RunAbortedError
+    from je_load_density.utils.sla.sla_guard import SlaBreachError as SlaBreachError
+    from je_load_density.utils.sla.sla_guard import install_sla_guard as install_sla_guard
+    from je_load_density.utils.sla.sla_guard import uninstall_sla_guard as uninstall_sla_guard
     from je_load_density.utils.socket_server.load_density_socket_server import (
         start_load_density_socket_server as start_load_density_socket_server,
     )
@@ -259,6 +271,7 @@ if TYPE_CHECKING:
     from je_load_density.utils.test_record.sqlite_persistence import fetch_run_records as fetch_run_records
     from je_load_density.utils.test_record.sqlite_persistence import list_runs as list_runs
     from je_load_density.utils.test_record.sqlite_persistence import persist_records as persist_records
+    from je_load_density.utils.test_record.test_record_class import configure_records as configure_records
     from je_load_density.utils.test_record.test_record_class import test_record_instance as test_record_instance
     from je_load_density.utils.throttle.rps_throttle import RpsThrottle as RpsThrottle
     from je_load_density.utils.throttle.rps_throttle import get_throttle as get_throttle
@@ -270,6 +283,7 @@ if TYPE_CHECKING:
 _MODULE_UTILS_RELIABILITY_ADAPTIVE_RETRY = "je_load_density.utils.reliability.adaptive_retry"
 _MODULE_UTILS_RELIABILITY_FAILURE_BUDGET = "je_load_density.utils.reliability.failure_budget"
 _MODULE_UTILS_RELIABILITY_NETWORK_CONDITIONER = "je_load_density.utils.reliability.network_conditioner"
+_MODULE_UTILS_SLA_SLA_GUARD = "je_load_density.utils.sla.sla_guard"
 _MODULE_UTILS_AUTH_OAUTH2 = "je_load_density.utils.auth.oauth2"
 _MODULE_UTILS_THROTTLE_RPS_THROTTLE = "je_load_density.utils.throttle.rps_throttle"
 _MODULE_UTILS_LOAD_SHAPES_SHAPES = "je_load_density.utils.load_shapes.shapes"
@@ -334,6 +348,14 @@ _EXPORTS = {
     "build_service_map": ("je_load_density.utils.generate_report.generate_service_map", "build_service_map"),
     "build_slack_summary": ("je_load_density.utils.notifier.slack", "build_slack_summary"),
     "build_ssrf_targets": (_MODULE_UTILS_SECURITY_SSRF_CHECKS, "build_ssrf_targets"),
+    "build_markdown_report": (
+        "je_load_density.utils.generate_report.generate_markdown_report",
+        "build_markdown_report",
+    ),
+    "generate_markdown_report": (
+        "je_load_density.utils.generate_report.generate_markdown_report",
+        "generate_markdown_report",
+    ),
     "build_summary": ("je_load_density.utils.generate_report.generate_summary_report", "build_summary"),
     "build_te_cl": (_MODULE_UTILS_SECURITY_SMUGGLING_CHECKS, "build_te_cl"),
     "build_te_te": (_MODULE_UTILS_SECURITY_SMUGGLING_CHECKS, "build_te_te"),
@@ -536,6 +558,7 @@ _EXPORTS = {
     "summarise_records": ("je_load_density.utils.regression.diff", "summarise_records"),
     "tag_run": (_MODULE_UTILS_GOVERNANCE_RUN_TAGGING, "tag_run"),
     "task": ("locust", "task"),
+    "configure_records": ("je_load_density.utils.test_record.test_record_class", "configure_records"),
     "test_record_instance": ("je_load_density.utils.test_record.test_record_class", "test_record_instance"),
     "toxiproxy_add_toxic": (_MODULE_UTILS_CHAOS_TOXIPROXY, "add_toxic"),
     "toxiproxy_create_proxy": (_MODULE_UTILS_CHAOS_TOXIPROXY, "create_proxy"),
@@ -548,12 +571,18 @@ _EXPORTS = {
     "translate": (_MODULE_UTILS_DX_I18N, "t"),
     "trend_runs": ("je_load_density.utils.regression.multi_run_trend", "trend_runs"),
     "uninstall_failure_budget": (_MODULE_UTILS_RELIABILITY_FAILURE_BUDGET, "uninstall_failure_budget"),
+    "PreflightError": ("je_load_density.utils.reliability.preflight", "PreflightError"),
+    "RunAbortedError": ("je_load_density.utils.reliability.run_control", "RunAbortedError"),
+    "SlaBreachError": (_MODULE_UTILS_SLA_SLA_GUARD, "SlaBreachError"),
+    "install_sla_guard": (_MODULE_UTILS_SLA_SLA_GUARD, "install_sla_guard"),
+    "uninstall_sla_guard": (_MODULE_UTILS_SLA_SLA_GUARD, "uninstall_sla_guard"),
     "uninstall_network_conditioner": (
         _MODULE_UTILS_RELIABILITY_NETWORK_CONDITIONER,
         "uninstall_network_conditioner",
     ),
     "verify_share_link": ("je_load_density.utils.governance.share_link", "verify_share_link"),
     "with_watchdog": ("je_load_density.utils.reliability.process_supervisor", "with_watchdog"),
+    "write_action_json": ("je_load_density.utils.json.json_file.json_file", "write_action_json"),
     "write_action_toml": ("je_load_density.utils.json.json_file.toml_file", "write_action_toml"),
     "write_action_yaml": ("je_load_density.utils.json.json_file.yaml_file", "write_action_yaml"),
 }
@@ -564,6 +593,7 @@ __all__ = [
     "start_test",
     "locust_wrapper_proxy",
     "prepare_env",
+    "configure_records",
     "test_record_instance",
     "execute_action",
     "execute_files",
@@ -582,6 +612,7 @@ __all__ = [
     "generate_chart_report",
     "build_summary",
     "read_action_json",
+    "write_action_json",
     "start_load_density_socket_server",
     "SequentialTaskSet",
     "task",
@@ -644,6 +675,11 @@ __all__ = [
     "CircuitOpenError",
     "install_failure_budget",
     "uninstall_failure_budget",
+    "PreflightError",
+    "RunAbortedError",
+    "SlaBreachError",
+    "install_sla_guard",
+    "uninstall_sla_guard",
     "NetworkConditioner",
     "install_network_conditioner",
     "uninstall_network_conditioner",
@@ -778,6 +814,8 @@ __all__ = [
     "search_catalog",
     # Reports (additional)
     "generate_excel_report",
+    "build_markdown_report",
+    "generate_markdown_report",
     "generate_sarif_report",
     "generate_cyclonedx_report",
     "generate_service_map",

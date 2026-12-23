@@ -4,9 +4,17 @@ import tempfile
 from pathlib import Path
 
 
+def _asyncio_session(user: str) -> None:
+    """Check that the asyncio engine finds the client library of ``user``; no process may import Locust before."""
+    from je_load_density.engine.protocols import session_class
+
+    session_class(user).check_installed()
+
+
 def amqp() -> None:
     import pika
 
+    _asyncio_session("amqp_user")
     if pika.ConnectionParameters(host="127.0.0.1", socket_timeout=1).host != "127.0.0.1":
         raise RuntimeError("AMQP connection configuration failed")
 
@@ -54,6 +62,14 @@ def etcd() -> None:
     client.session.close()
 
 
+def ftp() -> None:
+    from aioftp import Client
+
+    _asyncio_session("ftp_user")
+    if Client.parse_epsv_response("(|||2121|)")[1] != 2121:
+        raise RuntimeError("FTP passive reply parsing failed")
+
+
 def grpc() -> None:
     import grpc as grpc_sdk
 
@@ -83,9 +99,18 @@ def http3() -> None:
         raise RuntimeError("QUIC did not generate a client handshake")
 
 
+def imap() -> None:
+    from aioimaplib import IMAP4_PORT
+
+    _asyncio_session("imap_user")
+    if IMAP4_PORT != 143:
+        raise RuntimeError("IMAP client configuration failed")
+
+
 def kafka() -> None:
     from kafka.protocol.metadata import MetadataRequest
 
+    _asyncio_session("kafka_user")
     if not MetadataRequest[0]([]).encode():
         raise RuntimeError("Kafka metadata request encoding failed")
 
@@ -161,6 +186,7 @@ def opcua() -> None:
 def pulsar() -> None:
     import pulsar as pulsar_sdk
 
+    _asyncio_session("pulsar_user")
     client = pulsar_sdk.Client("pulsar://127.0.0.1:9", operation_timeout_seconds=1)
     client.close()
 
@@ -181,8 +207,17 @@ def redis() -> None:
 def sftp() -> None:
     import paramiko
 
+    _asyncio_session("sftp_user")
     if not paramiko.RSAKey.generate(2048).asbytes():
         raise RuntimeError("SSH key encoding failed")
+
+
+def smtp() -> None:
+    from aiosmtplib import SMTP
+
+    _asyncio_session("smtp_user")
+    if SMTP(hostname="127.0.0.1", port=9).is_connected:
+        raise RuntimeError("SMTP client configuration failed")
 
 
 def snmp() -> None:

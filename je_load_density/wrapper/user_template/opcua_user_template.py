@@ -27,6 +27,8 @@ from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     fire_request_event,
     new_template_event_loop,
+    opcua_node,
+    run_template_tasks,
     with_connection_defaults,
 )
 
@@ -36,7 +38,7 @@ def set_wrapper_opcua_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("opcua_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("opcua_user").configure(user_detail_dict, **kwargs)
     return OpcuaUserWrapper
 
 
@@ -73,21 +75,21 @@ class OpcuaUserWrapper(User):
     async def _async_read(self, step: Dict[str, Any]) -> int:
         if self._client is None:
             raise RuntimeError("opcua not connected")
-        node = self._client.get_node(step["node_id"])
+        node = opcua_node(self._client, step["node_id"])
         value = await node.read_value()
         return len(str(value))
 
     async def _async_write(self, step: Dict[str, Any]) -> int:
         if self._client is None:
             raise RuntimeError("opcua not connected")
-        node = self._client.get_node(step["node_id"])
+        node = opcua_node(self._client, step["node_id"])
         await node.write_value(step["value"])
         return len(str(step["value"]))
 
     async def _async_browse(self, step: Dict[str, Any]) -> int:
         if self._client is None:
             raise RuntimeError("opcua not connected")
-        node = self._client.get_node(step.get("node_id", "i=85"))
+        node = opcua_node(self._client, step.get("node_id", "i=85"))
         children = await node.get_children()
         return len(children)
 
@@ -128,14 +130,4 @@ class OpcuaUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("opcua_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("opcua_user", self._do_step)

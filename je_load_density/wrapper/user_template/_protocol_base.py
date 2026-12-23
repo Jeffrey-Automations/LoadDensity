@@ -17,6 +17,7 @@ from je_load_density.utils.parameterization import parameter_resolver
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     fire_request_event,
+    run_template_tasks,
     with_connection_defaults,
 )
 
@@ -27,6 +28,7 @@ class ProtocolUserBase(User):
     abstract = True
     _proxy_key: str = ""
     _request_type: str = "GENERIC"
+    _host_field: str = ""  # the step field that names the server, for templates that read nothing else
     host = "127.0.0.1"
     wait_time = between(0.1, 0.2)
 
@@ -38,6 +40,8 @@ class ProtocolUserBase(User):
 
     def _do_step(self, raw_task: Dict[str, Any]) -> None:
         step = with_connection_defaults(self._proxy_key, parameter_resolver.resolve(raw_task))
+        if self._host_field:
+            step = {self._host_field: self.host, **step}
         method = str(step.get("method", "")).lower()
         handler = self._command_for(method)
         if handler is None:
@@ -55,17 +59,7 @@ class ProtocolUserBase(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get(self._proxy_key)
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks(self._proxy_key, self._do_step)
 
 
 def make_setter(proxy_key: str, user_cls: type) -> Callable[..., type]:
@@ -80,7 +74,7 @@ def make_setter(proxy_key: str, user_cls: type) -> Callable[..., type]:
             register_variables(kwargs["variables"])
         if isinstance(kwargs.get("csv_sources"), list):
             register_csv_sources(kwargs["csv_sources"])
-        locust_wrapper_proxy.user_dict.get(proxy_key).configure(user_detail_dict, **kwargs)
+        locust_wrapper_proxy.get_user(proxy_key).configure(user_detail_dict, **kwargs)
         return user_cls
 
     return _setter

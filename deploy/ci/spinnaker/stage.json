@@ -17,7 +17,7 @@
           "restartPolicy": "Never",
           "containers": [{
             "name": "loaddensity",
-            "image": "ghcr.io/integration-automation/loaddensity:latest",
+            "image": "registry.example.com/loaddensity:1",
             "args": ["loaddensity", "run", "/etc/loaddensity/action.json"]
           }]
         }

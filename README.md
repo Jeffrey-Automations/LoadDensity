@@ -1,14 +1,14 @@
 # LoadDensity
 
 <p align="center">
-  <strong>Multi-protocol load & stress automation: Locust + WebSocket + gRPC + MQTT + raw sockets, behind one JSON-driven action executor with batteries included.</strong>
+  <strong>Load tests for web services, message brokers, databases, devices and more, written in JSON or Python, run on Locust or asyncio.</strong>
 </p>
 
 <p align="center">
-  <a href="https://pypi.org/project/je-load-density/"><img src="https://img.shields.io/pypi/v/je_load_density" alt="PyPI Version"></a>
-  <a href="https://pypi.org/project/je-load-density/"><img src="https://img.shields.io/pypi/pyversions/je_load_density" alt="Python Version"></a>
+  <a href="https://pypi.org/project/je-load-density/"><img src="https://img.shields.io/pypi/v/je_load_density" alt="PyPI version"></a>
+  <a href="https://pypi.org/project/je-load-density/"><img src="https://img.shields.io/pypi/pyversions/je_load_density" alt="Python versions"></a>
   <a href="https://github.com/Jeffrey-Automations/LoadDensity/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Jeffrey-Automations/LoadDensity" alt="License"></a>
-  <a href="https://loaddensity.readthedocs.io/en/latest/"><img src="https://readthedocs.org/projects/loaddensity/badge/?version=latest" alt="Documentation Status"></a>
+  <a href="https://loaddensity.readthedocs.io/en/latest/"><img src="https://readthedocs.org/projects/loaddensity/badge/?version=latest" alt="Documentation status"></a>
 </p>
 
 <p align="center">
@@ -16,1178 +16,317 @@
   <a href="README/README_zh-CN.md">简体中文</a>
 </p>
 
----
+LoadDensity simulates many users of a system and measures how it copes. You describe what the users do in a JSON file, in
+Python, or in a window. LoadDensity runs them, shows the figures while the test runs, writes reports, and tells your CI
+job whether the result is good enough.
 
-LoadDensity (`je_load_density`) started as a Locust wrapper and grew into a full multi-protocol load framework: HTTP, FastHttp, WebSocket, gRPC, MQTT, and raw TCP/UDP user templates behind one JSON-driven action executor, plus modules for parameterised data, scenario flow, reports, observability, distributed runners, recording, persistent storage, and an MCP control surface so Claude can drive load tests end-to-end. Every executor command has a deterministic name (`LD_*`) and a single dispatch point, so an action JSON can mix protocols, exporters, and reports in the same script.
+<p align="center"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/LoadDensity/main/docs/source/_static/gui_running.png" width="860" alt="The window during a test, with users, response time and requests per second on one time axis"></p>
 
-> **Optional dependencies, opt-in install** — every protocol driver and exporter ships behind a `pip install je_load_density[<extra>]` extra. The base install footprint is unchanged for users who only need HTTP load testing.
+- **One format for everything.** Web, message brokers, databases, files, mail and devices use the same action file.
+- **Two engines.** Locust with its ecosystem, or a light asyncio engine that checks your tasks before it starts.
+- **Realistic users.** Logins, values taken from earlier answers, data from CSV files and databases, mixed kinds of users.
+- **Honest results.** Every request is recorded. Rules decide whether a run passed, and saved runs can be compared.
+- **Made for CI.** Exit codes, JUnit, Markdown and SARIF reports, a GitHub Action, and guards that stop a hopeless test.
+- **From one laptop to a cluster.** The same file runs on one machine, on a master with workers, or on Kubernetes.
 
-## Table of Contents
+## Contents
 
-- [Highlights](#highlights)
-- [Installation](#installation)
-- [Architecture](#architecture)
-  - [System overview](#system-overview)
-  - [Action lifecycle](#action-lifecycle)
-  - [User dispatch](#user-dispatch)
-  - [Module map](#module-map)
-- [Quick Start](#quick-start)
-- [Recipes](#recipes)
-- [Core API](#core-api)
-- [Action Executor](#action-executor)
-- [User Templates](#user-templates)
-  - [HTTP / FastHttp](#http--fasthttp)
-  - [WebSocket](#websocket)
-  - [gRPC](#grpc)
-  - [MQTT](#mqtt)
-  - [Raw TCP / UDP](#raw-tcp--udp)
-- [Parameter Resolver](#parameter-resolver)
-- [Scenario Modes](#scenario-modes)
-- [Assertions & Extractors](#assertions--extractors)
-- [Load Shapes](#load-shapes)
-- [Think Time & Throttle](#think-time--throttle)
-- [Reliability](#reliability)
-- [SLA Gates & Regression Diff](#sla-gates--regression-diff)
-- [Reports](#reports)
-- [Percentile charts and dashboard](#percentile-charts-and-dashboard)
-- [Live Dashboard](#live-dashboard)
-- [Observability](#observability)
-- [Slack / Teams / StatsD](#slack--teams--statsd)
-- [Distributed Master / Worker](#distributed-master--worker)
-- [HAR Record / Replay](#har-record--replay)
-- [Importers](#importers)
-- [k6 / JMeter Importers](#k6--jmeter-importers)
-- [Auth](#auth)
-- [Persistent Records (SQLite)](#persistent-records-sqlite)
-- [MCP Server (for Claude)](#mcp-server-for-claude)
-- [Hardened Control Socket](#hardened-control-socket)
-- [Action JSON Linter, Schema & LSP](#action-json-linter-schema--lsp)
-- [GitHub Actions Annotations](#github-actions-annotations)
-- [GitHub Action & pre-commit](#github-action--pre-commit)
-- [VS Code Extension](#vs-code-extension)
-- [Examples & Local Lab](#examples--local-lab)
-- [GUI](#gui)
-- [CLI Usage](#cli-usage)
-- [Smoke tests](#smoke-tests)
-- [Test Record](#test-record)
-- [Exception Handling](#exception-handling)
-- [Logging](#logging)
-- [Supported Platforms](#supported-platforms)
-- [More Modules](#more-modules)
-- [Security](#security)
+- [Install](#install)
+- [First test](#first-test)
+- [What it can test](#what-it-can-test)
+- [Write a test](#write-a-test)
+- [Choose the load](#choose-the-load)
+- [Judge the result](#judge-the-result)
+- [Several machines](#several-machines)
+- [Import what you have](#import-what-you-have)
+- [Window, assistants, editors and CI](#window-assistants-editors-and-ci)
+- [Safety](#safety)
+- [Documentation](#documentation)
+- [Development](#development)
 - [License](#license)
 
-## Highlights
+## Install
 
-- **One executor, 41 user types.** HTTP, FastHttp, **Async HTTP/2 (httpx)**, HTTP/3, WebSocket, SSE, gRPC (unary + server/client/bidi streaming), MQTT, raw TCP/UDP, SQL (SQLAlchemy), Redis, Kafka, **MongoDB**, and many more (AMQP, NATS, Pulsar, Cassandra, Elasticsearch, Modbus, OPC-UA, LDAP, SNMP, SMTP/IMAP, FTP/SFTP, …) — all dispatched from the same `LD_start_test` command through a `user_detail_dict["user"]` key.
-- **Action JSON as a contract.** Every command resolves through `Executor.event_dict`; the action list is the same whether it is hand-authored, generated by HAR import, sent over the control socket, or driven by an MCP tool.
-- **Parameter resolver everywhere.** `${var.NAME}`, `${env.NAME}`, `${csv.SOURCE.COL}`, `${db.SOURCE.COL}`, `${faker.method}`, plus built-in `${uuid()}`, `${now()}`, `${randint(min,max)}` helpers; values extracted from one response can feed the next task's URL, headers, body, or assertions.
-- **Scenario flow without Python.** Declare tasks as `sequence` (default), `weighted`, or `conditional` with `run_if` / `skip_if` predicates; per-task `think_time`, `throttle.rps`, and `retry` (`{transient, flaky, permanent}` budgets) control pacing & resilience without writing wait loops.
-- **Built-in load shapes.** `load_shape="stages"|"spike"|"soak"` with a JSON `shape_config` — no Locust subclass required.
-- **Production-grade reliability.** Adaptive retry with exponential backoff + jitter + per-error-class budgets, sliding-window failure budget / circuit breaker, process supervisor with hard-timeout watchdog, in-process network conditioner (latency / jitter / loss).
-- **SLA gates + regression diff.** `LD_assert_sla` fails CI when latency / failure-rate / request-count rules breach; `LD_diff_runs` compares two SQLite-persisted runs and flags per-name regressions over a tolerance.
-- **Seven report formats.** HTML, JSON, XML, CSV, JUnit XML, percentile-summary JSON, plus optional matplotlib **chart reports** (`latency-over-time` + `RPS-over-time` PNGs via `[charts]` extra).
-- **Four live exporters.** Prometheus HTTP endpoint, InfluxDB line-protocol UDP/HTTP sink, OpenTelemetry OTLP gRPC exporter, **Datadog DogStatsD UDP** sink — all lazily imported and gated by the matching install extra.
-- **Live web dashboard.** Responsive metric cards, separate latency/RPS charts with percentile bands, SSE connection status and a per-name table, served by `start_dashboard()`.
-- **Slack + Teams notifiers.** Block Kit + MessageCard summary posters keyed off the build_summary output (`LD_post_slack_summary`, `LD_post_teams_summary`).
-- **Assertions + extractors.** `status_code`, `contains`, `not_contains`, `json_path`, `header` assertions run under Locust's `catch_response`; extractors with sources `json_path` / `header` / `status_code` write back into the parameter resolver.
-- **Distributed runners.** `runner_mode="master"` / `"worker"` with a configurable healthy-worker startup gate, native heartbeat monitoring and virtual-user rebalancing after worker loss.
-- **Six importers.** HAR (browser traffic), Postman v2.1 collections, OpenAPI 3.x specs, standalone cURL commands, **k6 scripts**, and **JMeter JMX** plans — each converts to action JSON or a single task ready for `LD_start_test`.
-- **Auth helpers.** Stdlib OAuth2 client (`client_credentials` / `password` / `refresh` with token cache), JWT signer (HS256/384/512 + RS256/384/512), AWS SigV4 request signer, plus mTLS client-cert support on every HTTP user template via `task["cert"]`.
-- **Persistent records.** Optional SQLite sink with `runs` / `records` / `metadata` schema, indexed for cross-run regression checks; works against an empty file out of the box.
-- **MCP server.** `python -m je_load_density.mcp_server` exposes 13 tools so Claude (Desktop, Code, any MCP client) can run tests, manage projects, and pull reports without leaving chat.
-- **Action JSON tooling.** Built-in linter (`LD_lint_action`), JSON Schema exporter (`LD_export_schema`), GitHub Actions annotation emitter (`LD_emit_github_annotations`), stdlib LSP server (`python -m je_load_density.action_lsp`), composite **GitHub Action** wrapper (`action.yml`), **pre-commit hook**, and **VS Code extension** skeleton — editor + CI integration end-to-end.
-- **Hardened control socket.** 4-byte big-endian length-prefix framing (1 MiB cap), optional TLS via `ssl.create_default_context`, shared-secret token via env var or arg, plus a backwards-compatible legacy mode for downstream tools such as PyBreeze.
-- **Safe executor.** An action JSON file can call the `LD_*` commands and nothing else except a 22-name builtin allowlist (`print`, `len`, `sorted`, `sum`, …). Everything outside it — `eval`, `exec`, `compile`, `__import__`, `open`, `input`, and the attribute and scope builtins `getattr` / `setattr` / `vars` / `globals` — is simply not registered, so it cannot be dispatched.
-- **Live GUI.** Optional PySide6 front-end with a live stats panel (RPS / avg / p95 / failures), translated to English, Traditional Chinese, Japanese, and Korean.
-- **CLI subcommands.** `run` / `run-dir` / `run-str` / `init` / `bench` / `shell` / `serve`. Legacy `-e/-d/-c/--execute_str` single-flag form is preserved for downstream tools.
-- **Cross-platform.** Windows 10/11, macOS, Ubuntu/Linux, Raspberry Pi (3B+ and later) on Python 3.11+.
-
-## Installation
-
-**Stable:**
+Python 3.11 or newer, on Windows, macOS or Linux (also on a Raspberry Pi).
 
 ```bash
 pip install je_load_density
 ```
 
-Pulls in [Locust](https://locust.io/), `httpx` (the native asyncio engine and `bench`), `defusedxml` and `je_action_core` (the action executor shared with APITestka, MailThunder and FileAutomation, itself dependency-free) — nothing else.
-
-### Optional extras
-
-Install only the slices you use:
-
-| Extra | Adds |
-|-------|------|
-| `gui` | PySide6 + qt-material (graphical front-end) |
-| `websocket` | `websocket-client` (WebSocket user template) |
-| `grpc` | `grpcio` + `protobuf` (gRPC user template) |
-| `mqtt` | `paho-mqtt` (MQTT user template) |
-| `redis` | `redis` (Redis user template) |
-| `kafka` | `kafka-python` (Kafka user template) |
-| `sql` | `sqlalchemy` (SQL user template + `${db.*}` placeholder) |
-| `mongo` | `pymongo` (MongoDB user template) |
-| `http2` | `httpx[http2]` (Async HTTP/2 user template) |
-| `auth` | `cryptography` (RS256/384/512 JWT signing) |
-| `reliability` | `psutil` (ProcessSupervisor) |
-| `prometheus` | `prometheus-client` (Prometheus exporter) |
-| `opentelemetry` | OpenTelemetry SDK + OTLP gRPC exporter |
-| `metrics` | `prometheus` + `opentelemetry` bundle |
-| `charts` | `matplotlib` (chart-rendering reports) |
-| `yaml` | `pyyaml` (OpenAPI YAML loading) |
-| `faker` | `Faker` (powers `${faker.method}` placeholders) |
-| `http3` | `aioquic` (HTTP/3 user template) |
-| `amqp` / `nats` / `pulsar` | `pika` / `nats-py` / `pulsar-client` (message-broker user templates) |
-| `cassandra` / `elasticsearch` / `neo4j` / `couchbase` / `memcached` / `etcd` | The matching client libraries (data-store user templates; `etcd` uses `etcd3gw`) |
-| `ldap` / `snmp` / `modbus` / `opcua` / `coap` / `zmq` / `thrift` | `ldap3` / `pysnmp` / `pymodbus[serial]` / `asyncua` / `aiocoap` / `pyzmq` / `thriftpy2` |
-| `sftp` | `paramiko` (SFTP user template) |
-| `webpush` | `pywebpush` (Web Push user template) |
-| `datadog` | `ddtrace` |
-| `pdf` | `reportlab` (PDF report) |
-| `k8s` | `kopf` + `kubernetes` (Kubernetes operator in `deploy/`) |
-| `aws` / `gcp` / `azure` / `cloud` | `boto3` / `google-auth` / `azure-identity` + `azure-mgmt-containerinstance` / all three (cloud workers) |
-| `mcp` | Nothing: the MCP server needs no SDK; kept so old install commands still work |
-| `all` | Everything above |
+That is enough for HTTP. Other protocols need a client library, which comes with an extra:
 
 ```bash
+pip install "je_load_density[redis,mqtt]"
 pip install "je_load_density[gui]"
-pip install "je_load_density[mqtt,grpc,websocket]"
-pip install "je_load_density[metrics]"
 pip install "je_load_density[all]"
 ```
 
-### Development install
+[All extras](https://loaddensity.readthedocs.io/en/latest/En/doc/installation/installation_doc.html)
+
+## First test
+
+Test only systems that you may put under load. The quickest look at one address:
+
+```bash
+loaddensity bench https://api.example.com/health --users 20 --duration 30
+```
+
+A real test is an action file, a list of commands. Save this as `smoke.json`:
+
+```json
+{"load_density": [
+  ["LD_start_test", {
+    "engine": "asyncio",
+    "user_detail_dict": {"user": "http_user", "host": "https://api.example.com"},
+    "user_count": 20, "spawn_rate": 10, "test_time": 30,
+    "tasks": [
+      {"method": "get", "request_url": "/products", "think_time": 0.5},
+      {"method": "post", "request_url": "/cart", "json": {"product": 1},
+       "assertions": [{"type": "status_code", "value": 201}]}
+    ]
+  }],
+  ["LD_generate_html_report", {"html_name": "smoke"}],
+  ["LD_assert_sla", {"rules": [
+    {"type": "failure_rate", "value": 0.01},
+    {"type": "latency_p95", "value": 500},
+    {"type": "requests", "op": "gte", "value": 500}
+  ]}]
+]}
+```
+
+```bash
+loaddensity run smoke.json
+```
+
+Twenty users repeat the two requests for 30 seconds. `smoke.html` shows the result. The command fails when more than 1 %
+of the requests failed, when the slowest 5 % took longer than 500 ms, or when fewer than 500 requests were sent.
+
+The same in Python:
+
+```python
+from je_load_density import assert_sla, generate_html_report, start_test
+
+start_test(
+    {"user": "http_user", "host": "https://api.example.com"},
+    user_count=20, spawn_rate=10, test_time=30, engine="asyncio",
+    tasks=[
+        {"method": "get", "request_url": "/products", "think_time": 0.5},
+        {"method": "post", "request_url": "/cart", "json": {"product": 1},
+         "assertions": [{"type": "status_code", "value": 201}]},
+    ],
+)
+generate_html_report("smoke")
+assert_sla([{"type": "failure_rate", "value": 0.01}, {"type": "latency_p95", "value": 500}])
+```
+
+Without `"engine": "asyncio"` the test runs on Locust:
+
+| | Locust (default) | asyncio |
+|---|---|---|
+| Wrong fields in a task | ignored | refused before the test starts |
+| Locust's web page and plugins | yes | no |
+| Constant arrival rate, HTTP/2 for all HTTP users | no | yes |
+| Your own event loop | no | `run_async_load` |
+
+## What it can test
+
+| Area | User types |
+|---|---|
+| Web and RPC | `http_user`, `fast_http_user`, `async_http_user`, `http3_user`, `websocket_user`, `graphql_ws_user`, `sse_user`, `soap_user`, `grpc_user`, `thrift_user`, `fuzz_http_user` |
+| Message brokers | `amqp_user`, `kafka_user`, `mqtt_user`, `nats_user`, `pulsar_user`, `zmq_user` |
+| Databases | `sql_user`, `redis_user`, `memcached_user`, `mongo_user`, `cassandra_user`, `couchbase_user`, `elasticsearch_user`, `neo4j_user`, `etcd_user` |
+| Infrastructure | `consul_user`, `vault_user`, `ldap_user` |
+| Files and mail | `ftp_user`, `sftp_user`, `smtp_user`, `imap_user` |
+| Push | `apns_user`, `fcm_user`, `webpush_user` |
+| Devices and sockets | `modbus_user`, `opcua_user`, `coap_user`, `snmp_user`, `socket_user` |
+
+All of them run on both engines with the same tasks, and one test can mix them. The
+[user type reference](https://loaddensity.readthedocs.io/en/latest/En/doc/user_types/user_type_reference.html) lists methods, fields and extras.
+
+## Write a test
+
+Tasks run in order, by weight, by condition, or as a state machine. Values from one answer feed the next request, and
+every user has variables and cookies of its own.
+
+```json
+["LD_start_test", {
+  "engine": "asyncio",
+  "user_count": 100, "spawn_rate": 10, "test_time": 300,
+  "csv_sources": [{"name": "users", "file_path": "users.csv"}],
+  "user_detail_dict": {"users": [
+    {"user": "http_user", "weight": 9, "host": "https://shop.example.com", "tasks": [
+      {"method": "post", "request_url": "/login",
+       "json": {"email": "${csv.users.email}", "password": "${csv.users.password}"},
+       "extract": [{"var": "token", "from": "json_path", "path": "data.token", "required": true}]},
+      {"method": "get", "request_url": "/orders", "auth": {"type": "bearer", "token": "${var.token}"},
+       "think_time": {"min": 1, "max": 3}, "retry": {"transient": 2}}
+    ]},
+    {"user": "redis_user", "weight": 1, "host": "redis://cache.example.com:6379/0", "tasks": [
+      {"method": "get", "key": "stock:${randint(1, 500)}"}
+    ]}
+  ]}
+}]
+```
+
+| Placeholder | Value |
+|---|---|
+| `${env.NAME}` | Environment variable; use it for passwords and tokens |
+| `${var.name}` | Variable from `variables`, or taken from an answer with `extract` |
+| `${csv.source.column}`, `${db.source.column}` | Next row of a CSV file or a database query |
+| `${uuid()}`, `${now()}`, `${randint(1, 6)}`, `${faker.email}` | New value for every request |
+
+More: [action files](https://loaddensity.readthedocs.io/en/latest/En/doc/action_executor/action_executor_doc.html),
+[HTTP users](https://loaddensity.readthedocs.io/en/latest/En/doc/http_users/http_users_doc.html),
+[test data](https://loaddensity.readthedocs.io/en/latest/En/doc/parameter_resolver/parameter_resolver_doc.html),
+[scenarios](https://loaddensity.readthedocs.io/en/latest/En/doc/scenarios/scenarios_doc.html),
+[assertions](https://loaddensity.readthedocs.io/en/latest/En/doc/assertions/assertions_doc.html),
+[login](https://loaddensity.readthedocs.io/en/latest/En/doc/auth/auth_doc.html)
+
+## Choose the load
+
+| `load_shape` | Load |
+|---|---|
+| none | Users start at `spawn_rate` until `user_count` run |
+| `stages` | A list of steps, each with a duration and a number of users |
+| `spike` | Normal load, a rush, normal load |
+| `soak` | Steady load for hours |
+| `arrival_rate` | A fixed number of journeys per second, however slowly the system answers (asyncio) |
+
+```json
+{"load_shape": "arrival_rate", "user_count": 300, "test_time": 180,
+ "shape_config": {"stages": [{"duration": 60, "rate": 100}, {"duration": 120, "rate": 100}]}}
+```
+
+`preflight` checks that the servers can be reached before users start. `LD_install_failure_budget` and
+`LD_install_sla_guard` stop a test in which too much fails or answers stay too slow.
+`LD_install_network_conditioner` adds delay and loss.
+
+More: [load shapes and finding the limit](https://loaddensity.readthedocs.io/en/latest/En/doc/load_shapes/load_shapes_doc.html),
+[stopping and stressing](https://loaddensity.readthedocs.io/en/latest/En/doc/reliability/reliability_doc.html)
+
+## Judge the result
+
+- **Read:** HTML, Markdown and PDF reports, charts as PNG.
+- **Process:** summary as JSON, single requests as CSV, XLSX, JSON or XML.
+- **CI:** JUnit, Allure, SARIF, and a summary on the page of a GitHub job or in a GitLab merge request.
+- **Decide:** `LD_assert_sla` fails the run when a rule does not hold.
+- **Compare:** `LD_persist_records` saves a run to a SQLite file; `LD_diff_runs` lists what became slower or fails now.
+- **Watch:** a live page in the browser, and exporters for Prometheus, InfluxDB, StatsD, OpenTelemetry and Datadog.
+- **Tell others:** Slack, Teams, PagerDuty and Opsgenie.
+
+```python
+from je_load_density import diff_runs, list_runs
+
+current, baseline = list_runs("runs.db", limit=2)
+for regression in diff_runs("runs.db", baseline["id"], current["id"], tolerance=0.10)["regressions"]:
+    print(regression["name"], regression["metrics"])
+```
+
+More: [reports](https://loaddensity.readthedocs.io/en/latest/En/doc/generate_report/generate_report_doc.html),
+[rules and comparisons](https://loaddensity.readthedocs.io/en/latest/En/doc/sla/sla_doc.html),
+[records](https://loaddensity.readthedocs.io/en/latest/En/doc/test_record/test_record_doc.html),
+[live page](https://loaddensity.readthedocs.io/en/latest/En/doc/live_dashboard/live_dashboard_doc.html),
+[metrics](https://loaddensity.readthedocs.io/en/latest/En/doc/metrics/metrics_doc.html),
+[notifications](https://loaddensity.readthedocs.io/en/latest/En/doc/notifiers/notifiers_doc.html)
+
+## Several machines
+
+All machines run the same action file. The environment tells each its role:
+
+```bash
+# on the master
+LOAD_DENSITY_RUNNER_MODE=master LOAD_DENSITY_EXPECTED_WORKERS=2 loaddensity run load.json
+
+# on every worker
+LOAD_DENSITY_RUNNER_MODE=worker LOAD_DENSITY_MASTER_HOST=10.0.0.10 loaddensity run load.json
+```
+
+Add `"distributed_records": true` to `LD_start_test`, and set the same secret `LOAD_DENSITY_CLUSTER_TOKEN` everywhere for
+the asyncio engine. `deploy/` holds an image to build, a Helm chart, a Kubernetes operator and Terraform; Python functions
+start workers on AWS, Azure and Google Cloud.
+
+More: [several machines](https://loaddensity.readthedocs.io/en/latest/En/doc/distributed/distributed_doc.html)
+
+## Import what you have
+
+Browser recordings (HAR), Postman collections, OpenAPI files, curl commands, k6 scripts and JMeter plans become action
+files:
+
+```python
+from je_load_density import har_to_action_json, load_har, write_action_json
+
+write_action_json("session.json", har_to_action_json(load_har("session.har"), include=[r"^https://api\.example\.com/"]))
+```
+
+Recordings contain cookies and passwords; remove them before you share the file.
+
+More: [import and record](https://loaddensity.readthedocs.io/en/latest/En/doc/importers/importers_doc.html)
+
+## Window, assistants, editors and CI
+
+- **Window:** `python -m je_load_density.gui` sets up a test, draws users, response times and requests per second on one time
+  axis, and compares saved runs. It speaks five languages and has a dark and a light theme.
+  [More](https://loaddensity.readthedocs.io/en/latest/En/doc/gui/gui_doc.html)
+- **AI assistants:** the MCP server `loaddensity-mcp` exposes 13 tools, so that Claude and others can write and run tests.
+  For Claude Code: `claude mcp add loaddensity -- loaddensity-mcp`. [More](https://loaddensity.readthedocs.io/en/latest/En/doc/mcp_claude/mcp_claude_doc.html)
+- **Editors:** a VS Code extension, a JetBrains plugin, a language server and a JSON Schema for action files.
+- **CI:** a GitHub Action, a pre-commit hook, and templates for other systems.
+  [More](https://loaddensity.readthedocs.io/en/latest/En/doc/editor_integration/editor_integration_doc.html)
+
+```yaml
+- uses: Jeffrey-Automations/LoadDensity@v0.0.86
+  with:
+    action-file: load_tests/smoke.json
+```
+
+| Command | What it does |
+|---|---|
+| `loaddensity run FILE` | Runs an action file |
+| `loaddensity run-dir FOLDER` | Runs all action files of a folder |
+| `loaddensity run-str TEXT` | Runs JSON given as text |
+| `loaddensity bench URL` | Measures one address |
+| `loaddensity init FOLDER` | Creates a folder with an example |
+| `loaddensity shell` | Opens a Python prompt with LoadDensity loaded |
+| `loaddensity serve` | Runs action files sent over the network |
+
+More: [command line](https://loaddensity.readthedocs.io/en/latest/En/doc/cli/cli_doc.html)
+
+## Safety
+
+- An action file can run the `LD_...` commands and a few harmless Python functions, and nothing else. Some commands still
+  write files and send requests, so read a file from others before you run it.
+- Keep secrets in environment variables. Passwords and tokens are masked in the log.
+- `loaddensity serve` has no login unless you set a token. Read
+  [remote control](https://loaddensity.readthedocs.io/en/latest/En/doc/socket_server/socket_server_doc.html) before you open it to a network.
+- The [security checks](https://loaddensity.readthedocs.io/en/latest/En/doc/security_testing/security_testing_doc.html) send requests that look like attacks.
+  Use them only where you have permission.
+
+Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
+## Documentation
+
+- [Manual](https://loaddensity.readthedocs.io/en/latest/), in English and Traditional Chinese
+- [Getting started](https://loaddensity.readthedocs.io/en/latest/En/doc/getting_started/getting_started_doc.html)
+- [Command reference](https://loaddensity.readthedocs.io/en/latest/En/doc/action_executor/command_reference.html): all `LD_...` commands with their arguments
+- [User type reference](https://loaddensity.readthedocs.io/en/latest/En/doc/user_types/user_type_reference.html)
+- [Examples](examples/README.md): the folder `examples/` ships 12 runnable recipes
+- [Local lab](docker/README.md): `docker compose -f docker/docker-compose.yml up -d` starts servers to try them on
+- [Architecture](architecture.md) and [update log](docs/updates/README.md), for contributors
+
+## Development
 
 ```bash
 git clone https://github.com/Jeffrey-Automations/LoadDensity.git
 cd LoadDensity
 pip install -e ".[all]"
-pip install -r requirements.txt
+pip install -r dev_requirements.txt
+pytest test/
+python scripts/docs_reference.py --check
 ```
 
-Hard requirements: Python **3.11+** (3.11 to 3.14), `locust`, `httpx>=0.27`, `defusedxml>=0.7.1`, `je_action_core>=0.0.2`.
-
-## Architecture
-
-### System overview
-
-```mermaid
-flowchart LR
-  subgraph Authoring
-    A1["Action JSON files"]
-    A2["Programmatic start_test"]
-    A3["HAR → action JSON"]
-    A4["MCP / Claude"]
-  end
-
-  subgraph Core
-    EXE["Action Executor<br/>event_dict (LD_*)"]
-    RES["Parameter Resolver<br/>${var} / ${env} / ${csv} / ${faker}"]
-    REC["test_record_instance"]
-  end
-
-  subgraph Runners
-    LOC["Locust local"]
-    MAS["Locust master"]
-    WRK["Locust worker"]
-  end
-
-  subgraph Templates
-    HTTP["HTTP / FastHttp"]
-    WS["WebSocket"]
-    GRPC["gRPC"]
-    MQTT["MQTT"]
-    SOCK["Raw TCP/UDP"]
-  end
-
-  subgraph Outputs
-    REP["Reports<br/>HTML/JSON/XML/CSV/JUnit/Summary"]
-    EXP["Exporters<br/>Prometheus · InfluxDB · OTel"]
-    SQL["SQLite persistence"]
-  end
-
-  A1 --> EXE
-  A2 --> EXE
-  A3 --> A1
-  A4 --> EXE
-  EXE --> RES
-  EXE --> LOC
-  EXE --> MAS
-  EXE --> WRK
-  LOC --> HTTP & WS & GRPC & MQTT & SOCK
-  MAS --> WRK
-  WRK --> HTTP & WS & GRPC & MQTT & SOCK
-  HTTP & WS & GRPC & MQTT & SOCK --> REC
-  REC --> REP
-  REC --> EXP
-  REC --> SQL
-```
-
-### Action lifecycle
-
-```mermaid
-flowchart LR
-  IN["Action<br/>[cmd, args_or_kwargs]"] --> DISP["event_dict[cmd]"]
-  DISP -- "LD_start_test" --> SEED["Seed resolver from<br/>variables / csv_sources"]
-  SEED --> PICK["Pick user template<br/>(_USER_REGISTRY)"]
-  PICK --> ENV["prepare_env<br/>(local / master / worker)"]
-  ENV --> RUN["Locust runner ticks"]
-  RUN --> EXPAND["Parameter resolver<br/>expands ${...} per task"]
-  EXPAND --> EXEC["execute_task<br/>(per-protocol request)"]
-  EXEC -- response --> ASSERT["assertions + extractors"]
-  ASSERT --> EVT["Locust request event"]
-  EVT --> REC["test_record_instance.append"]
-  DISP -- "LD_generate_*_report" --> RREAD["Read from test_record_instance"]
-  RREAD --> OUT["Report file(s)"]
-```
-
-### User dispatch
-
-```mermaid
-flowchart TB
-  CMD["start_test(user_detail_dict={...})"] --> KEY{"user key?"}
-  KEY -- "fast_http_user (default)" --> FH["FastHttpUserWrapper<br/>(geventhttpclient)"]
-  KEY -- "http_user" --> H["HttpUserWrapper<br/>(requests)"]
-  KEY -- "websocket_user" --> WS["WebSocketUserWrapper<br/>(websocket-client)"]
-  KEY -- "grpc_user" --> G["GrpcUserWrapper<br/>(grpcio + importlib lookup)"]
-  KEY -- "mqtt_user" --> M["MqttUserWrapper<br/>(paho-mqtt)"]
-  KEY -- "socket_user" --> S["SocketUserWrapper<br/>(stdlib TCP / UDP)"]
-  FH & H & WS & G & M & S --> SC["scenario_runner<br/>(sequence / weighted / conditional)"]
-  SC --> RX["request_executor.execute_task"]
-```
-
-### Module map
-
-```
-je_load_density/
-├── __init__.py                       # Public API re-exports
-├── __main__.py                       # CLI: run / run-dir / run-str / init / serve
-├── gui/                              # Optional PySide6 front-end
-│   ├── language_wrapper/             # En / zh-TW / Ja / Ko translations
-│   ├── load_density_gui_thread.py    # Worker thread for non-blocking starts
-│   ├── log_to_ui_filter.py           # Forward logger records to the UI pane
-│   ├── main_widget.py                # Form-based test configurator
-│   ├── main_window.py                # PySide6 main window shell
-│   └── stats_panel.py                # Live RPS / avg / p95 / failures panel
-├── mcp_server/                       # MCP server (13 tools for Claude)
-│   ├── __main__.py
-│   └── server.py
-├── utils/
-│   ├── callback/                     # callback_executor (post-action callbacks)
-│   ├── exception/                    # LoadDensity* exception hierarchy + tags
-│   ├── executor/                     # Executor class · event_dict · safe builtins
-│   ├── file_process/                 # Directory walker · project scaffolder
-│   ├── generate_report/              # HTML / JSON / XML / CSV / JUnit / Summary
-│   ├── get_data_structure/           # API data helper (legacy)
-│   ├── json/                         # JSON read/write · placeholder normaliser
-│   ├── logging/                      # Configured load_density_logger
-│   ├── metrics/                      # Prometheus · InfluxDB · OpenTelemetry sinks
-│   ├── package_manager/              # Dynamic package loader (LD_add_package_*)
-│   ├── parameterization/             # ParameterResolver + CSV / faker sources
-│   ├── project/                      # Project template + create_project_dir
-│   ├── recording/                    # HAR → action JSON converter
-│   ├── socket_server/                # Length-framed TCP control plane (+TLS+token)
-│   ├── test_record/                  # In-memory record list + SQLite persistence
-│   └── xml/                          # defusedxml-backed XML helpers
-└── wrapper/
-    ├── create_locust_env/            # prepare_env / create_env (local/master/worker)
-    ├── event/                        # request_hook (binds Locust events → records)
-    ├── proxy/                        # Per-protocol task store (locust_wrapper_proxy)
-    │   └── user/                     # fast_http / http / websocket / grpc / mqtt / socket
-    ├── start_wrapper/                # start_test dispatcher (_USER_REGISTRY)
-    └── user_template/                # Locust user classes + scenario_runner + request_executor
-load_density_driver/                  # Standalone driver builds
-test/                                 # pytest test suite
-docs/                                 # Sphinx documentation (En / Zh / API)
-```
-
-## Quick Start
-
-### HTTP load test in Python
-
-```python
-from je_load_density import start_test
-
-start_test(
-    user_detail_dict={"user": "fast_http_user"},
-    user_count=50,
-    spawn_rate=10,
-    test_time=30,
-    variables={"base": "https://httpbin.org"},
-    tasks=[
-        {"method": "get",  "request_url": "${var.base}/get"},
-        {"method": "post", "request_url": "${var.base}/post",
-         "json": {"hello": "world"},
-         "assertions": [{"type": "status_code", "value": 200}]},
-    ],
-)
-```
-
-### Action JSON
-
-```json
-{"load_density": [
-  ["LD_register_variables", {"variables": {"base": "https://httpbin.org"}}],
-  ["LD_start_test", {
-    "user_detail_dict": {"user": "fast_http_user"},
-    "user_count": 20, "spawn_rate": 10, "test_time": 30,
-    "tasks": [
-      {"method": "get",  "request_url": "${var.base}/get"},
-      {"method": "post", "request_url": "${var.base}/post",
-       "json": {"hello": "world"}}
-    ]
-  }],
-  ["LD_generate_summary_report", {"report_name": "smoke"}]
-]}
-```
-
-Run via the CLI:
-
-```bash
-python -m je_load_density run smoke.json
-```
-
-### Action shapes
-
-```python
-["command"]                                    # no args
-["command", {"key": "value"}]                  # kwargs
-["command", [arg1, arg2]]                      # positional
-```
-
-The top-level document is either a bare list or a `{"load_density": [...]}` wrapper.
-
-## Recipes
-
-Short copy-paste snippets covering the most common needs. Each works as either a Python `start_test` call or the `LD_start_test` action.
-
-| Recipe | Demonstrates |
-|---|---|
-| **HTTP smoke** | `fast_http_user` + `status_code` assertion + summary report. |
-| **Auth flow** | `extract` token from login response, reuse via `${var.auth}` header on protected calls. |
-| **Weighted mix** | `mode: "weighted"` with `weight` per task to skew traffic toward hot endpoints. |
-| **WebSocket echo** | `websocket_user` `connect → sendrecv → close` with `expect` substring assertion. |
-| **gRPC unary** | `grpc_user` with `stub_path` / `request_path` + metadata tuple list + per-call timeout. |
-| **MQTT pub/sub** | `mqtt_user` `connect → subscribe → publish → disconnect` against a local broker. |
-| **Raw TCP/UDP** | `socket_user` with `payload` (text or `hex:…`) and `expect_substring`. |
-| **Distributed run** | One `runner_mode="master"` + N `runner_mode="worker"` processes against the same action JSON. |
-| **HAR replay** | `LD_load_har` → `LD_har_to_action_json` with regex include / exclude. |
-| **Metrics export** | `LD_start_prometheus_exporter`, `LD_start_influxdb_sink`, `LD_start_opentelemetry_exporter`. |
-| **Persist results** | `LD_persist_records` to SQLite with `label` + `metadata`, then `LD_list_runs` for trend. |
-| **MCP-driven** | Wire Claude to `python -m je_load_density.mcp_server` and call `run_test` / `generate_reports`. |
-| **SLA gate** | `LD_assert_sla` with `latency_p95` / `failure_rate` rules to fail CI on regression. |
-| **Spike shape** | `load_shape="spike"` + `shape_config` to drive baseline → spike → baseline ramp. |
-| **Think time + throttle** | `task["think_time"]` and `task["throttle"]={"rps":...}` to pace traffic. |
-| **Postman / OpenAPI / cURL** | `LD_postman_to_action_json` / `LD_openapi_to_action_json` / `LD_curl_to_task` for one-shot imports. |
-| **Redis / Kafka / SQL** | Use `user_detail_dict={"user": "redis_user"}` etc with protocol-specific task fields. |
-
-Pair the table with the dedicated chapter (see Table of Contents) for the full parameter surface.
-
-## Core API
-
-```python
-from je_load_density import (
-    start_test, prepare_env, create_env,
-    execute_action, execute_files, executor, add_command_to_executor,
-    test_record_instance, locust_wrapper_proxy,
-    register_variable, register_variables,
-    register_csv_source, register_csv_sources,
-    parameter_resolver, resolve,
-    har_to_action_json, har_to_tasks, load_har,
-    persist_records, list_runs, fetch_run_records,
-    start_prometheus_exporter, stop_prometheus_exporter,
-    start_influxdb_sink, stop_influxdb_sink,
-    start_opentelemetry_exporter, stop_opentelemetry_exporter,
-    start_load_density_socket_server,
-    generate_html_report, generate_json_report, generate_xml_report,
-    generate_csv_report, generate_junit_report, generate_summary_report,
-    build_summary,
-    create_project_dir, callback_executor, read_action_json,
-)
-```
-
-The full public surface lives in `__all__` at `je_load_density/__init__.py`.
-
-## Action Executor
-
-The action executor maps a string command name to a Python callable. Every backend, exporter, and report helper registers under `event_dict`.
-
-### Built-in `LD_*` commands
-
-| Group | Commands |
-|-------|----------|
-| Core | `LD_start_test`, `LD_execute_action`, `LD_execute_files`, `LD_add_package_to_executor`, `LD_start_socket_server` |
-| Reports | `LD_generate_html(_report)`, `LD_generate_json(_report)`, `LD_generate_xml(_report)`, `LD_generate_csv_report`, `LD_generate_junit_report`, `LD_generate_summary_report`, `LD_generate_chart_report`, `LD_summary` |
-| Persistence | `LD_persist_records`, `LD_list_runs`, `LD_fetch_run_records`, `LD_clear_records` |
-| Parameters | `LD_register_variable(s)`, `LD_register_csv_source(s)`, `LD_register_db_source(s)`, `LD_clear_resolver` |
-| Recording | `LD_load_har`, `LD_har_to_*`, `LD_postman_to_*`, `LD_openapi_to_*`, `LD_curl_to_task`, `LD_k6_script_to_*`, `LD_jmeter_to_*` |
-| Metrics | `LD_start/stop_prometheus_exporter`, `LD_start/stop_influxdb_sink`, `LD_start/stop_opentelemetry_exporter`, `LD_start/stop_statsd_sink` |
-| Quality / DX | `LD_lint_action`, `LD_lint_action_file`, `LD_export_schema`, `LD_emit_github_annotations` |
-| SLA / regression | `LD_evaluate_sla`, `LD_assert_sla`, `LD_diff_runs` |
-| Reliability | `LD_install_failure_budget`, `LD_uninstall_failure_budget`, `LD_install_network_conditioner`, `LD_uninstall_network_conditioner` |
-| Dashboard / notify | `LD_start_dashboard`, `LD_stop_dashboard`, `LD_post_slack_summary`, `LD_post_teams_summary` |
-
-Only an allowlist of side-effect-free Python built-ins is a command as well (`SAFE_BUILTINS`, 22 names such as `print`, `len`, `sorted`); anything that runs code, reaches attributes or touches files (`eval`, `exec`, `compile`, `__import__`, `open`, `input`, `getattr`, …) is not.
-
-**Package gate.** Because `LD_add_package_to_executor` can load `os` or `subprocess`, an action file or socket client that names them could run anything. The host program decides what may load: `executor.allow_packages("name", …)` lists the packages (submodules included) and `executor.set_allow_arbitrary_packages(False)` refuses the rest before importing them; neither is an action command, so an action file cannot open its own gate. A refused package is recorded as a `LoadDensityTestExecuteException` in that action's result. Until the host calls either switch, any package still loads but raises a `DeprecationWarning`: a future release will refuse unlisted packages by default.
-
-### Custom commands
-
-```python
-from je_load_density import add_command_to_executor
-
-def slack_notify(message: str) -> None:
-    ...
-
-add_command_to_executor({"LD_slack_notify": slack_notify})
-```
-
-## User Templates
-
-Every template registers under `start_test` via `user_detail_dict={"user": "<key>"}`. Tasks share the same shape across HTTP, WebSocket, gRPC, MQTT, and raw socket users; only the protocol-specific fields differ.
-
-### HTTP / FastHttp
-
-```python
-start_test(
-    user_detail_dict={"user": "fast_http_user"},
-    user_count=50, spawn_rate=10, test_time=60,
-    variables={"base": "https://api.example.com"},
-    tasks=[
-        {"method": "post", "request_url": "${var.base}/login",
-         "json": {"email": "u@example.com", "password": "secret"},
-         "extract": [{"var": "auth", "from": "json_path", "path": "data.token"}]},
-        {"method": "get", "request_url": "${var.base}/profile",
-         "headers": {"Authorization": "Bearer ${var.auth}"},
-         "assertions": [{"type": "status_code", "value": 200}]},
-    ],
-)
-```
-
-`fast_http_user` is the default; `http_user` swaps the client for `requests`-style synchronous calls when third-party adapters require it.
-
-### WebSocket
-
-`pip install "je_load_density[websocket]"`
-
-```python
-start_test(
-    user_detail_dict={"user": "websocket_user"},
-    user_count=10, spawn_rate=5, test_time=60,
-    tasks=[
-        {"method": "connect", "request_url": "wss://echo.example.com/socket"},
-        {"method": "sendrecv", "payload": '{"ping": 1}', "expect": "pong"},
-        {"method": "close"},
-    ],
-)
-```
-
-### gRPC
-
-`pip install "je_load_density[grpc]"`
-
-```python
-start_test(
-    user_detail_dict={"user": "grpc_user"},
-    user_count=20, spawn_rate=5, test_time=60,
-    tasks=[{
-        "name": "say_hello",
-        "target": "localhost:50051",
-        "stub_path": "pkg.greeter_pb2_grpc.GreeterStub",
-        "request_path": "pkg.greeter_pb2.HelloRequest",
-        "method": "SayHello",
-        "payload": {"name": "world"},
-        "metadata": [["x-token", "abc"]],
-        "timeout": 5,
-    }],
-)
-```
-
-`stub_path` and `request_path` are validated against a strict identifier regex before `importlib.import_module`, so traversal-style attacks are rejected.
-
-### MQTT
-
-`pip install "je_load_density[mqtt]"`
-
-```python
-start_test(
-    user_detail_dict={"user": "mqtt_user"},
-    user_count=10, spawn_rate=5, test_time=60,
-    tasks=[
-        {"method": "connect",   "broker": "127.0.0.1:1883"},
-        {"method": "subscribe", "topic":  "telemetry/in", "qos": 1},
-        {"method": "publish",   "topic":  "telemetry/out", "payload": "ping", "qos": 1},
-        {"method": "disconnect"},
-    ],
-)
-```
-
-### Raw TCP / UDP
-
-Stdlib only; nothing to install.
-
-```python
-start_test(
-    user_detail_dict={"user": "socket_user"},
-    user_count=20, spawn_rate=5, test_time=60,
-    tasks=[
-        {"protocol": "tcp", "target": "127.0.0.1:9000",
-         "payload": "PING\n", "expect_bytes": 64,
-         "expect_substring": "PONG"},
-        {"protocol": "udp", "target": "127.0.0.1:9000",
-         "payload": "hex:DEADBEEF", "expect_bytes": 4},
-    ],
-)
-```
-
-## Parameter Resolver
-
-Placeholders are expanded automatically on every task:
-
-| Placeholder | Resolves to |
-|-------------|-------------|
-| `${var.NAME}` | Value passed to `register_variable(s)` |
-| `${session.NAME}` | Value extracted with `scope: "session"` in the current virtual user |
-| `${env.NAME}` | Environment variable `NAME` |
-| `${csv.SOURCE.COL}` | Next row from CSV source `SOURCE` (cycles by default) |
-| `${faker.METHOD}` | `Faker().METHOD()` (lazy import) |
-| `${uuid()}` | New UUID 4 string |
-| `${now()}` | Local ISO-8601 timestamp (seconds) |
-| `${randint(min, max)}` | Cryptographically-strong random int |
-
-```python
-from je_load_density import register_variable, register_csv_source
-
-register_variable("base", "https://api.example.com")
-register_csv_source("users", "users.csv")
-```
-
-Or from action JSON:
-
-```json
-["LD_register_variables", {"variables": {"base": "https://api.example.com"}}]
-["LD_register_csv_sources", {"sources": [{"name": "users", "file_path": "users.csv"}]}]
-```
-
-Unknown placeholders are left in place so missing data is visible during a dry run.
-
-HTTP, FastHTTP and the Locust HTTPX user keep independent variable/session state for each
-virtual user. Extraction writes only to that user's resolver; `scope: "session"` selects
-`${session.NAME}`. CSV/DB fields in one resolved task use the same row, with synchronized
-row allocation across users. Python callers can select an explicit fork with
-`with use_resolver(get_resolver().fork()):`. Other protocol templates retain legacy scope.
-Package, native async and executor imports load Locust only when a Locust API is selected.
-
-## Scenario Modes
-
-```json
-{
-  "mode": "weighted",
-  "tasks": [
-    {"method": "get", "request_url": "/products", "weight": 3},
-    {"method": "get", "request_url": "/expensive", "weight": 1}
-  ]
-}
-```
-
-| Mode | Behaviour |
-|------|-----------|
-| `sequence` | Run every task in order each tick (default) |
-| `weighted` | Pick one task per tick by `weight` |
-| `conditional` | Use `run_if` / `skip_if` predicates evaluated against the parameter resolver |
-
-Predicates: `bool`, `"${var.x}"`, `{"equals": [a,b]}`, `{"not_equals": [a,b]}`, `{"in": [needle, haystack]}`, `{"truthy": value}`.
-
-## Assertions & Extractors
-
-Both run under Locust's `catch_response`; failed assertions surface in every report.
-
-```json
-{
-  "method": "post",
-  "request_url": "${var.base}/login",
-  "json": {"email": "u@example.com", "password": "secret"},
-  "assertions": [
-    {"type": "status_code", "value": 200},
-    {"type": "json_path", "path": "data.role", "value": "admin"}
-  ],
-  "extract": [
-    {"var": "auth_token", "from": "json_path", "path": "data.token"},
-    {"var": "request_id", "from": "header",    "name": "X-Request-Id"}
-  ]
-}
-```
-
-Assertion types: `status_code`, `contains`, `not_contains`, `json_path`, `header`. Extractor sources: `json_path`, `header`, `status_code`.
-
-## Load Shapes
-
-```python
-start_test(
-    user_detail_dict={"user": "fast_http_user"},
-    load_shape="spike",
-    shape_config={"baseline_users": 20, "spike_users": 200,
-                  "spawn_rate": 50, "pre_seconds": 30,
-                  "spike_seconds": 30, "post_seconds": 30},
-    tasks=[...],
-)
-```
-
-Built-ins: `"stages"` (list of `{duration, users, spawn_rate}`),
-`"spike"`, `"soak"`. All return Locust `LoadTestShape` subclasses
-behind the scenes.
-
-## Think Time & Throttle
-
-```json
-[
-  {"method": "get", "request_url": "${var.base}/home",
-   "think_time": {"min": 0.5, "max": 1.5}},
-  {"method": "get", "request_url": "${var.base}/checkout",
-   "throttle": {"key": "checkout", "rps": 25, "burst": 5}}
-]
-```
-
-Both controls are per-task and resolved before the request fires.
-Throttle buckets are shared across users by `key`.
-
-## Reliability
-
-```python
-from je_load_density import (
-    AdaptiveRetryPolicy, run_with_retry,
-    install_failure_budget, install_network_conditioner,
-    with_watchdog,
-)
-
-# Adaptive retry — exponential backoff + jitter + per-error-class budget
-policy = AdaptiveRetryPolicy(transient_budget=5, flaky_budget=2,
-                              base_delay=0.1, max_delay=2.0)
-run_with_retry(lambda: do_request(), policy=policy)
-
-# Per-task retry (declarative)
-# task["retry"] = {"transient": 3, "flaky": 1, "base_delay": 0.2}
-
-# Failure budget — abort the run when 5% of the last 30s fail
-install_failure_budget(threshold=0.05, window_seconds=30,
-                       runner_quit_callback=lambda: env.runner.quit())
-
-# Network conditioner — inject latency / jitter / loss
-install_network_conditioner(latency_ms=50, jitter_ms=20, loss_rate=0.01,
-                             name_filter="/checkout")
-
-# Watchdog — hard-kill a hung CI run
-with_watchdog(lambda: execute_action(action_json), timeout_seconds=600)
-```
-
-## SLA Gates & Regression Diff
-
-```python
-from je_load_density import assert_sla, build_summary, diff_runs
-
-assert_sla([
-    {"type": "failure_rate", "value": 0.02},
-    {"type": "latency_p95", "value": 800},
-    {"type": "latency_p95", "name": "/checkout", "value": 500},
-    {"type": "requests", "op": "gte", "value": 1000},
-], summary=build_summary())
-
-report = diff_runs("loadtests.db",
-                   baseline_run_id=42, current_run_id=43,
-                   tolerance=0.10)
-if report["has_regressions"]:
-    raise SystemExit(report["regressions"])
-```
-
-Supported rule types: `latency_p50` / `_p90` / `_p95` / `_p99`,
-`latency_mean`, `failure_rate`, `requests`. `op` is `lt` (default
-`lte`), `gt`, `gte`. Per-endpoint rules pass `name`.
-
-## Reports
-
-Six formats consumed from `test_record_instance`:
-
-```python
-from je_load_density import (
-    generate_html_report, generate_json_report, generate_xml_report,
-    generate_csv_report, generate_junit_report, generate_summary_report,
-)
-
-generate_html_report("report")           # report.html
-generate_json_report("report")           # report_success.json + report_failure.json
-generate_xml_report("report")            # report_success.xml  + report_failure.xml
-generate_csv_report("report")            # report.csv
-generate_junit_report("report-junit")    # report-junit.xml (CI)
-generate_summary_report("report-sum")    # totals + per-name p50/p90/p95/p99
-```
-
-| Format | Output shape | Spec-driven? |
-|--------|--------------|--------------|
-| HTML | `<base>.html` (success + failure table, colour-coded) | single |
-| JSON | `<base>_success.json` + `<base>_failure.json` | split |
-| XML | `<base>_success.xml` + `<base>_failure.xml` | split |
-| CSV | `<base>.csv` | single |
-| JUnit | `<base>-junit.xml` (CI-native) | single |
-| Summary | `<base>.json` (per-name p50/p90/p95/p99) | single |
-
-Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR` for the runners it starts, a report asked for under a relative name is written below that directory, and the path each generator returns is the one it wrote. An absolute name is used as given, and without the variable nothing changes.
-
-## Percentile charts and dashboard
-
-Qt, browser and `[charts]` PNG reports share request-start time buckets that include
-successful and failed requests. Charts show a p50 line, p50–p95 and p95–p99 bands,
-with RPS on a separate chart. Empty or unmeasured latency windows are gaps; timed
-requests still count toward throughput. Invalid/negative/nonfinite latency is
-excluded from latency statistics without dropping request counts.
-
-Live charts retain the newest 120 one-second buckets. PNG reports retain up to
-10,000 buckets by default; `generate_chart_report(..., bucket_size_seconds=1.0,
-max_buckets=10000)` controls the limits. Partial buckets use actual duration for
-RPS. Window percentiles use `round(p / 100 * (n - 1))` (Python ties-to-even);
-overall summary/card percentiles preserve linear interpolation. Report filenames,
-return keys and existing dashboard snapshot keys remain compatible;
-`latency_windows` adds bounded chart data. SSE clients can stream while other
-clients fetch snapshots, and stopping the dashboard closes the stream.
-
-The desktop GUI adds engine/load controls and isolated run processes with Start/Stop lifecycle.
-
-## Live Dashboard
-
-```python
-from je_load_density import start_dashboard
-
-start_dashboard(host="127.0.0.1", port=8765, refresh_seconds=1.0)
-# open http://127.0.0.1:8765 → /events streams JSON snapshots via SSE
-```
-
-## Observability
-
-```python
-from je_load_density import (
-    start_prometheus_exporter, start_influxdb_sink, start_opentelemetry_exporter,
-)
-
-start_prometheus_exporter(port=9646, addr="127.0.0.1")
-start_influxdb_sink(transport="udp", host="influxdb", port=8089)
-start_opentelemetry_exporter(endpoint="http://otel-collector:4317",
-                             service_name="loaddensity")
-```
-
-| Sink | Metrics |
-|------|---------|
-| Prometheus | `loaddensity_requests_total`, `loaddensity_request_latency_ms`, `loaddensity_response_bytes` |
-| InfluxDB | `loaddensity_request` line-protocol points (UDP or HTTP) |
-| OTel | `loaddensity.requests`, `loaddensity.request.latency`, `loaddensity.response.size` |
-
-All three are loaded lazily and gated by the matching install extra.
-
-## Slack / Teams / StatsD
-
-```python
-from je_load_density import (
-    post_slack_summary, post_teams_summary, start_statsd_sink,
-)
-
-start_statsd_sink(host="dogstatsd", port=8125, prefix="loaddensity")
-post_slack_summary("https://hooks.slack.com/services/...")
-post_teams_summary("https://outlook.office.com/webhook/...")
-```
-
-## Distributed Master / Worker
-
-Canonical aggregation is opt-in: the master passes
-`run_context=DistributedRunContext()` from
-`je_load_density.utils.test_record.distributed_context`; each worker sets
-`distributed_records=True`. This requires the coordinated ActionCore record API.
-The master validates transport/run/worker identity and deduplicates record IDs;
-accepted records populate legacy reports once. `env.record_delivery.snapshot()`
-exposes queue/delivery diagnostics. Defaults are 100 records / 262,144 bytes per
-batch, 65,536 bytes per record, 1,000 records / 4,194,304 queued bytes, 0.1-second
-retry and 2-second final drain/acknowledgement budgets. Overflow or incomplete
-delivery fails explicitly. Buffers are in memory; delivered history needs export
-for durable storage. Ongoing load rebalancing recreates capacity; it does not
-replay HTTP side effects, migrate sessions or promise exactly-once execution.
-
-```python
-# master
-start_test(
-    user_detail_dict={"user": "fast_http_user"},
-    runner_mode="master",
-    master_bind_host="0.0.0.0", master_bind_port=5557,
-    expected_workers=4,
-    web_ui_dict={"host": "0.0.0.0", "port": 8089},
-    user_count=400, spawn_rate=40, test_time=600,
-    tasks=[...],
-)
-
-# worker
-start_test(
-    user_detail_dict={"user": "fast_http_user"},
-    runner_mode="worker",
-    master_host="10.0.0.10", master_port=5557,
-    tasks=[...],
-)
-```
-
-The master waits for healthy ready workers before ramping. Defaults are
-`worker_startup_timeout=60`, `worker_heartbeat_interval=5`, `worker_lost_timeout=15`
-seconds and `worker_startup_policy="fail"`. An unmet worker count raises
-`TimeoutError` after cleanup. Explicit `"degraded"` policy permits a shortfall,
-but at least one ready worker is required, including when `expected_workers=0`.
-Use matching heartbeat settings on every node; loss detection follows interval ticks.
-Locust rebalances virtual-user capacity after loss/reconnection. All workers lost
-terminates the run; master results include `distributed_health`, observed capacity
-and affected worker IDs. Stateful journeys may restart; requests are not replayed.
-Finite-work leases and canonical worker-record aggregation remain pending.
-
-`on_environment(env)` runs before startup in the execution thread;
-`stop_requested()` cooperatively cancels startup, ramp-up or execution. Callback
-errors propagate after cleanup. `prepare_env` owns runner/UI/RPC/auxiliary tasks;
-direct `create_env` callers must call `cleanup_env(env)` when finished.
-
-## HAR Record / Replay
-
-```python
-from je_load_density import load_har, har_to_action_json
-
-har = load_har("recording.har")
-action_json = har_to_action_json(
-    har,
-    user="fast_http_user",
-    user_count=20, spawn_rate=10, test_time=120,
-    include=[r"api\.example\.com"],
-    exclude=[r"\.svg$"],
-)
-```
-
-Captures from Chrome / Firefox DevTools, mitmproxy, Charles, etc. all work. Status codes flow through as `status_code` assertions on every generated task.
-
-## Importers
-
-```python
-from je_load_density import (
-    load_har, har_to_action_json,
-    load_postman_collection, postman_to_action_json,
-    load_openapi, openapi_to_action_json,
-    curl_to_task,
-)
-
-action_a = har_to_action_json(load_har("recording.har"))
-action_b = postman_to_action_json(load_postman_collection("collection.json"))
-action_c = openapi_to_action_json(load_openapi("openapi.yaml"))
-task     = curl_to_task("curl -X POST https://api/login -d '{\"x\":1}'")
-```
-
-OpenAPI substitutes `{param}` path segments with `${var.param}` so the
-caller can supply values via `register_variables`.
-
-## k6 / JMeter Importers
-
-```python
-from je_load_density import (
-    load_k6_script, k6_script_to_action_json,
-    load_jmeter_jmx, jmeter_to_action_json,
-)
-
-action = k6_script_to_action_json(load_k6_script("script.js"))
-action = jmeter_to_action_json(load_jmeter_jmx("plan.jmx"))
-```
-
-Combined with the existing HAR / Postman / OpenAPI / cURL importers,
-LoadDensity reads from every common load-test source format.
-
-## Auth
-
-```python
-from je_load_density import (
-    OAuth2Client, sign_jwt, sign_aws_request,
-)
-
-client = OAuth2Client("https://idp/token", "id", "secret", scope="read:x")
-token = client.get_client_credentials()  # cached for the lifetime of expires_in
-
-jwt = sign_jwt({"sub": "alice"}, secret="topsecret",
-                algorithm="HS256", expires_in_seconds=300)
-
-aws_headers = sign_aws_request(
-    method="GET",
-    url="https://s3.amazonaws.com/mybucket/key",
-    region="us-east-1", service="s3",
-    access_key="AK", secret_key="sk",
-)
-```
-
-mTLS:
-
-```json
-{"method": "get", "request_url": "https://mtls.api/x",
- "cert": ["/etc/ssl/client.pem", "/etc/ssl/key.pem"]}
-```
-
-## Persistent Records (SQLite)
-
-```python
-from je_load_density import persist_records, list_runs, fetch_run_records
-
-run_id = persist_records(
-    "loadtests.db",
-    label="checkout-2026-04-28",
-    metadata={"branch": "dev", "commit": "abc1234"},
-)
-for row in list_runs("loadtests.db", limit=10):
-    print(row)
-```
-
-Schema is created lazily; an empty file is fine. Indexes on `run_id` and `name` keep cross-run queries fast.
-
-## MCP Server (for Claude)
-
-```bash
-pip install je_load_density
-python -m je_load_density.mcp_server
-```
-
-The server speaks MCP (JSON-RPC 2.0, one message per line) over stdio itself, so it needs no `mcp` SDK; the `[mcp]` extra is empty and only kept so old install commands still work.
-
-Wire it into Claude Desktop / Code:
-
-```json
-{
-  "mcpServers": {
-    "loaddensity": {
-      "command": "python",
-      "args": ["-m", "je_load_density.mcp_server"]
-    }
-  }
-}
-```
-
-Thirteen tools are exposed: `run_test`, `run_action_json`, `create_project`, `list_executor_commands`, `import_har`, `generate_reports`, `summary`, `persist_records`, `list_runs`, `fetch_run`, `clear_records`, `generate_from_openapi`, `generate_from_curls`.
-
-Every path a tool takes (`create_project`'s `path`, `import_har`'s `file_path`, the `database_path` of the run tools, `generate_from_openapi`'s `openapi_path`, and `generate_reports`'s `base_name`) must resolve inside the server's root. The root is the working directory unless `JE_LOAD_DENSITY_MCP_ROOT` points elsewhere. A path outside it is refused, so a model steered by content it reads cannot read or write files elsewhere.
-
-## Hardened Control Socket
-
-```bash
-python -m je_load_density serve \
-    --host 0.0.0.0 --port 9940 --framed \
-    --token "$LOAD_DENSITY_SOCKET_TOKEN" \
-    --tls-cert /etc/loaddensity/server.crt \
-    --tls-key /etc/loaddensity/server.key
-```
-
-- 4-byte big-endian length-prefixed frames (1 MiB cap)
-- Optional TLS (cert/key on disk; `ssl.create_default_context`, TLS 1.2+ minimum)
-- Shared-secret token compared with `hmac.compare_digest`; once configured, all payloads must use `{"token": "...", "command": [...]}` and may set `"op": "quit"` to stop the server
-- Token also reads from the `LOAD_DENSITY_SOCKET_TOKEN` env var
-- Legacy unauthenticated mode preserved for backwards compatibility
-
-## Action JSON Linter, Schema & LSP
-
-```python
-from je_load_density import lint_action, export_schema
-
-findings = lint_action({"load_density": [["LD_typo"]]})
-# [{'rule': 'unknown-command', 'severity': 'error', ...}]
-
-export_schema("docs/reference/loaddensity-action-schema.json")
-```
-
-Stdlib LSP for editor integration:
-
-```bash
-python -m je_load_density.action_lsp   # or: loaddensity-lsp
-```
-
-`textDocument/completion` returns every `LD_*` command;
-`publishDiagnostics` runs the linter on every change.
-
-## GitHub Actions Annotations
-
-```python
-from je_load_density import emit_github_annotations
-
-emit_github_annotations(title="LoadDensity")
-# ::error title=LoadDensity::GET /checkout (HTTP 500): timeout
-```
-
-One `::error::` line per failure record; reviewers see them inline in
-the PR *Files Changed* view.
-
-## GitHub Action & pre-commit
-
-```yaml
-# .github/workflows/load.yml
-- uses: ./   # or: Jeffrey-Automations/LoadDensity@v1
-  with:
-    action-file: actions/smoke.json
-    extras: "metrics,websocket"
-    fail-on-error: "true"
-```
-
-```yaml
-# .pre-commit-config.yaml
-- repo: https://github.com/Jeffrey-Automations/LoadDensity
-  rev: v1.0.0
-  hooks:
-    - id: loaddensity-lint
-```
-
-## VS Code Extension
-
-`editors/vscode/` ships a minimal extension that launches
-`python -m je_load_density.action_lsp` over stdio for completion +
-diagnostics. Build with `npm install && npm run package` and install
-the resulting `.vsix`. The `.github/workflows/editors.yml` workflow packages it, checks the
-Chrome extension and builds the JetBrains plugin on every change under `editors/`.
-
-## Examples & Local Lab
-
-* [`examples/`](examples/) ships 12 runnable recipes (smoke, auth flow,
-  weighted mix, WebSocket, MQTT, Redis, spike shape, SLA gates, HAR /
-  Postman / OpenAPI imports).
-* [`docker/`](docker/) brings up httpbin, Mosquitto (MQTT), Redis,
-  Kafka, and Prometheus with one `docker compose up -d`.
-
-## GUI
-
-```bash
-pip install "je_load_density[gui]"
-```
-
-```python
-import sys
-from PySide6.QtWidgets import QApplication
-from je_load_density.gui.main_window import LoadDensityUI
-
-app = QApplication(sys.argv)
-window = LoadDensityUI()
-window.show()
-sys.exit(app.exec())
-```
-
-The GUI ships English, Traditional Chinese, Japanese, and Korean translations. Settings appear
-left; run state, Start/Stop, metrics, charts and recent requests appear right. Each run uses an
-isolated interpreter for Locust or asyncio. Stop requests cooperative cancellation and escalates
-after three seconds. Completed/failed results remain visible; recent requests retain at most 200 sanitized
-rows and logs retain 500 blocks. Existing persisted history remains available. Action-file runs
-preserve workload settings and report actions; the selected engine applies to `LD_start_test`.
-Frames are limited to 128 KiB, retaining fewer request rows when needed. Charts receive
-up to 120 windows calculated from the complete child records, independently of the request tail.
-
-## CLI Usage
-
-```
-python -m je_load_density run FILE              # execute one action JSON file
-python -m je_load_density run-dir DIR           # execute every .json in DIR
-python -m je_load_density run-str JSON          # execute an inline JSON string
-python -m je_load_density init PATH             # scaffold a project skeleton
-python -m je_load_density bench URL [--users N] # quick asyncio HTTP benchmark (no Locust)
-python -m je_load_density shell                 # interactive REPL with ld pre-imported
-python -m je_load_density serve [--host ...]    # start the control socket
-```
-
-Legacy single-flag form (`-e/-d/-c/--execute_str`) is still accepted for backwards compatibility with downstream tools.
-
-Installing the package also adds three console scripts: `loaddensity` (the same as `python -m je_load_density`), `loaddensity-mcp` (the MCP server) and `loaddensity-lsp` (the action JSON language server).
-
-## Smoke tests
-
-`run`, `run-dir`, `run-str` and legacy execute flags return a nonzero exit code when an action (including an SLA gate) fails. Actions in a file still run in order and produce their usual reports. The Python executor return format is preserved. Base installation includes httpx for the native async benchmark; HTTP/2 needs the `http2` extra.
-
-Run `python -m unittest discover -s test/smoke -p "test_*.py"` from a checkout. The stdlib harness starts a separate local HTTP server and subprocesses to verify real Locust/async requests, summary/JSON/JUnit files, SQLite, SLA failures, dashboard JSON/SSE and MCP initialization. Docker runs the same harness outside the source tree against an installed wheel.
-
-Dev and Stable CI build the checkout wheel and test base, each declared extra and all in separate Docker containers. Pull requests cover every extra on Python 3.12 plus base on 3.11/3.14; scheduled runs cover all supported Python minors. Each cell runs `pip check`, a non-skipping capability probe and the six smoke tests. A separate Compose job waits for healthy Redis/MQTT services and checks real adapter requests; SQLite is checked locally. The `etcd` extra uses `etcd3gw` (etcd v3 HTTP gateway), preserving existing steps and supporting legacy manually installed etcd3. See [Docker checks](docker/README.md).
-
-## Test Record
-
-Canonical SQLite export uses `persist_canonical_records(database_path, context)` and `fetch_canonical_records(database_path, run_id)` from `utils.test_record.sqlite_persistence`. Separate `request_runs_v1` / `request_records_v1` tables preserve legacy runs. Writes validate snapshots, deduplicate identical IDs within each run, reject conflicting retries and roll back the entire batch on failure. Reads revalidate stored records. JSON export is `context.to_json()`.
-
-Canonical request records are available as an opt-in API with an ActionCore release that provides
-`je_action_core.request_context` (or the coordinated development checkout). Legacy record lists and reports
-continue to work with the existing dependency floor. Create
-`RunContext(source="loaddensity", phase="load", engine="asyncio")` from
-`je_load_density.utils.test_record.run_context`, pass it as `run_context` to `run_async_load`, and call
-`context.to_json()` for versioned results. For Locust, pass `run_context` to `start_test`/`prepare_env`/`create_env`;
-the context is bound to isolated environment events, including requests fired by greenlets.
-`use_run_context(context)` also captures direct request events in the current scope.
-Canonical records use numeric/null status, measured milliseconds, structured errors and run identities;
-full response payloads are disabled by default. Async return summaries count only their own invocation.
-
-`test_record_instance.test_record_list` and `error_record_list` collect every request with `Method`, `test_url`, `name`, `status_code`, `response_time_ms`, `response_length`, `start_time` (epoch seconds, so reports can restore request order across the two lists), and (for failures) `error`. Reports and the SQLite sink read directly from these lists.
-
-## Exception Handling
-
-```
-LoadDensityTestException
-├── LoadDensityTestJsonException
-├── LoadDensityGenerateJsonReportException
-├── LoadDensityTestExecuteException
-├── LoadDensityAssertException
-├── LoadDensityHTMLException
-├── LoadDensityAddCommandException
-├── XMLException → XMLTypeException
-└── CallbackExecutorException
-```
-
-These inherit from `LoadDensityTestException`, so catching that one class covers them. `LocustNotFoundException` is separate and derives from `Exception` directly.
-
-## Logging
-
-LoadDensity exposes a single configured logger (`load_density_logger`) under `je_load_density.utils.logging.loggin_instance`. Hook it into your existing log infrastructure with the standard `logging` module APIs.
-
-It writes WARNING+ to stderr and INFO+ to `~/.je_load_density/logs/LoadDensity.log` (set `LOAD_DENSITY_LOG_FILE` to write elsewhere, or to `os.devnull` to turn the file off). The file is opened on the first record, so importing the package writes nothing to the working directory; it is shared and appended to by every process, each line carrying the process id.
-
-## Supported Platforms
-
-| Platform | Status |
-|----------|--------|
-| Windows 10 / 11 | Fully supported |
-| macOS | Fully supported |
-| Ubuntu / Linux | Fully supported |
-| Raspberry Pi | Tested on 3B+ and later |
-
-Python 3.11+ required.
-
-## More Modules
-
-Added in the 2026-05 expansion. Each one is imported lazily and needs only its own extra.
-
-- **Asyncio engine.** `start_test(..., engine="asyncio")` and `LD_start_test` select native HTTP
-  execution; Locust remains the default. `await run_async_load(...)` works in an existing event
-  loop. Native runs support request kwargs, all five HTTP assertion types, extractors, per-user
-  cookies/session variables, sequence/weighted/conditional scenarios, retry, think time, token
-  buckets, ramp and stages/spike/soak. HTTP 4xx/5xx fail unless an explicit passing status-code
-  assertion expects that response. Preflight rejects unsupported protocols, distributed modes
-  and malformed options before requests. `AsyncRunHandle` exposes `start`, `stop`, `wait` and
-  `snapshot`; cancellation closes clients and tasks without recording target failures. Each run
-  returns an isolated `summary` compatible with SLA gates; legacy global report records and
-  optional canonical recording remain available. `requests` retains its success-count meaning;
-  `summary.totals.requests` counts all measured attempts. Exporter and full protocol/distributed
-  parity remain outstanding. The `bench` subcommand wraps native execution:
-
-  Selecting Locust patches its interpreter. Run native I/O in a fresh interpreter
-  after Locust; CLI `bench` and the desktop supervisor provide this isolation.
-
-  ```bash
-  python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
-  ```
-
-  Options: `--method`, `--body`, `--http2`, `--max-in-flight`.
-- **Cloud workers** (`aws`, `gcp`, `azure` or `cloud` extras): `cloud.aws_fargate.launch_fargate_workers`, `cloud.aws_lambda.invoke_lambda_workers` (with `lambda_worker_handler` as the function entry), `cloud.azure_aci.launch_aci_workers` and `cloud.gcp_cloud_run.run_cloud_run_job` start remote workers for a distributed run.
-
-Cloud launchers validate counts/resources before contacting providers. `cloud.CloudLaunchError` retains prior accepted responses, failed worker indices and available failed response details; provider exceptions remain chained. Fargate rejects partial/malformed submissions. Lambda distinguishes execution success from Event acceptance and DryRun validation, closes payload streams and preserves FunctionError payloads. Cloud Run refreshes credentials per call; configure `parallelism` on the deployed Job, since per-run overrides support `task_count` but reject `parallelism`. ACI waits for provisioning and returns unique `name`, `status="Succeeded"` and `resource_id`. Launchers do not roll back accepted resources or retry launch requests.
-- **Chaos helpers**: `utils.chaos.toxiproxy` adds and removes latency or bandwidth toxics on a Toxiproxy instance (`install_latency`, `install_bandwidth`, `reset_all`); `utils.chaos.chaos_mesh` builds and applies Chaos Mesh manifests (`build_network_delay`, `apply_manifest`, `delete_manifest`).
-- **Stub server**: `utils.stub_server.start_stub_server` / `stop_stub_server` serve canned responses from a thread. If the test process has selected Locust, run the native asyncio client and server in fresh interpreters to avoid gevent scheduling changes.
-- **More report formats** next to the seven above: Allure, cost, CycloneDX, Excel, latency histogram, PDF (`pdf` extra), SARIF and a service map, one `generate_*_report.py` module each under `utils/generate_report/`.
-- **Deployment templates** in `deploy/`: a Helm chart, a Kubernetes operator (`k8s` extra), Terraform, a Grafana dashboard and CI templates.
-
-## Security
-
-Report vulnerabilities privately. The policy, supported versions, and operator notes are in [SECURITY.md](SECURITY.md).
+The last line tells whether the reference pages of the manual match the code. Pull requests go to `dev`. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
-
-Copyright (c) 2022~2026 JE-Chen
+MIT, see [LICENSE](LICENSE).

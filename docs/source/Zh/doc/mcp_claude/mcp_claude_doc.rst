@@ -1,73 +1,60 @@
-MCP Server（給 Claude）
-=======================
+AI 助理（MCP）
+==============
 
-概觀
-----
-
-LoadDensity 內含一個 `Model Context Protocol <https://modelcontextprotocol.io/>`_ server，將框架功能以 MCP 工具暴露。Claude（Desktop、Code 或任何 MCP 客戶端）可藉此驅動壓力測試、產生報告、匯入 HAR、檢視持久化資料，無需離開對話。
-
-安裝
-----
+LoadDensity 也是 `Model Context Protocol <https://modelcontextprotocol.io/>`_ 的伺服器。Claude 與其他支援這項協定的助理
+可以藉此撰寫與執行測試，並讀取結果。不需要額外套件。
 
 .. code-block:: bash
 
-    pip install je_load_density
+    claude mcp add loaddensity -- loaddensity-mcp
 
-server 自己在 stdio 上講 MCP（JSON-RPC 2.0，一行一則訊息），不需要
-``mcp`` SDK。``[mcp]`` extra 是空的，只是讓舊的安裝指令還能用。
-
-啟動
-----
-
-.. code-block:: bash
-
-    python -m je_load_density.mcp_server
-
-Server 透過 stdio 講 MCP。請接到你選用的客戶端（Claude Desktop ``claude_desktop_config.json``、Claude Code 等）：
+以上是 Claude Code 的指令。其他程式則使用類似以下的設定：
 
 .. code-block:: json
 
     {
       "mcpServers": {
         "loaddensity": {
-          "command": "python",
-          "args": ["-m", "je_load_density.mcp_server"]
+          "command": "loaddensity-mcp",
+          "env": {"JE_LOAD_DENSITY_MCP_ROOT": "/home/me/load-tests"}
         }
       }
     }
 
-提供的工具
-----------
+接著就可以提出要求，例如：「以 20 位使用者對 https://staging.example.com/health 測試 30 秒，並列出最慢的請求。」
+
+可以使用哪些檔案
+----------------
+
+伺服器只會讀寫 ``JE_LOAD_DENSITY_MCP_ROOT`` 之下的檔案；沒有設定時，則是啟動時所在的資料夾。助理執行的是一般動作檔，其中的
+命令不受這個資料夾限制。``run_test`` 與 ``run_action_json`` 會產生真正的負載，請讓你的程式在呼叫前先徵求同意。
+
+工具
+----
+
+所有名稱都以 ``load_density.`` 開頭。
 
 .. list-table::
    :header-rows: 1
    :widths: 35 65
 
-   * - Tool
-     - 用途
-   * - ``load_density.run_test``
-     - 跑一個 Locust 壓測（HTTP / WS / gRPC / MQTT / Socket）。
-   * - ``load_density.run_action_json``
-     - 執行動作 JSON 文件。
-   * - ``load_density.create_project``
-     - 在 PATH 建立專案骨架。
-   * - ``load_density.list_executor_commands``
-     - 列出 executor 註冊的所有 ``LD_*`` 指令。
-   * - ``load_density.import_har``
-     - 將 HAR 檔轉成可執行的動作 JSON。
-   * - ``load_density.generate_reports``
-     - 產生 HTML / JSON / XML / CSV / JUnit / summary 任意組合。
-   * - ``load_density.summary``
-     - 回傳彙整統計（totals、per-name p50/p90/p95/p99）。
-   * - ``load_density.persist_records``
-     - 將目前紀錄寫入 SQLite 資料庫。
-   * - ``load_density.list_runs``
-     - 列出近期持久化的 runs。
-   * - ``load_density.fetch_run``
-     - 取出某次 run 的所有紀錄。
-   * - ``load_density.clear_records``
-     - 開始新一輪前清除記憶體中的紀錄。
-   * - ``load_density.generate_from_openapi``
-     - 從 OpenAPI 規格產生可執行的 action JSON。
-   * - ``load_density.generate_from_curls``
-     - 從一串 cURL 指令產生可執行的 action JSON。
+   * - 工具
+     - 作用
+   * - ``run_test``
+     - 執行一個測試
+   * - ``run_action_json``
+     - 執行以 JSON 提供的動作檔
+   * - ``list_executor_commands``
+     - 列出所有 ``LD_...`` 命令
+   * - ``create_project``
+     - 建立含有範例的資料夾
+   * - ``import_har``、``generate_from_openapi``、``generate_from_curls``
+     - 將錄製內容、OpenAPI 檔或 curl 指令轉換成動作檔
+   * - ``summary``
+     - 傳回上次測試的總數與百分位數
+   * - ``generate_reports``
+     - 產生報告
+   * - ``persist_records``、``list_runs``、``fetch_run``
+     - 儲存執行結果並讀取
+   * - ``clear_records``
+     - 在新測試之前清除紀錄

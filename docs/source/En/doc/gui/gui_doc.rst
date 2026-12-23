@@ -1,95 +1,104 @@
-GUI (Graphical User Interface)
-==============================
+Desktop window
+==============
 
-Overview
---------
-
-LoadDensity ships an optional PySide6 graphical front-end. It carries
-settings on the left and state, Start/Stop, metrics, charts and recent requests
-on the right. Choose a target or action file, Locust/asyncio engine and load
-controls. Each run uses a fresh interpreter; the Qt parent never imports Locust.
-Action files retain their workload and report actions.
-
-Stop requests cooperative cancellation and escalates after three seconds.
-Closing an active window stops the child and joins its QThread. Results remain
-visible after completion/failure. Recent requests retain at most 200 sanitized rows,
-logs retain 500 blocks and existing persisted history remains available.
-The 128 KiB frame limit may retain fewer request rows. Charts receive up to 120
-windows computed from complete child records, independently of the request tail.
-
-Install
--------
+The optional window sets up one test, shows it live and explains the result. It
+is written with PySide6 and runs every test in a process of its own, on Locust or
+on the asyncio engine.
 
 .. code-block:: bash
 
     pip install "je_load_density[gui]"
+    python -m je_load_density.gui
 
-Pulls in:
+.. image:: /_static/gui_running.png
+   :alt: The window during a test, with users, response time and requests per second on one time axis
 
-* ``PySide6`` — Qt for Python bindings.
-* ``qt-material`` — Material design theme.
+Setting up a test
+-----------------
 
-Launch
-------
+* **Target.** *One address* sends one request again and again. *Action file* runs a
+  JSON or YAML file, which brings its own users, duration and reports; the engine
+  chosen in the window applies to its ``LD_start_test``.
+* **Load.** Users, users started per second, and the duration. The sentence below
+  says when all users run and for how long. It turns into a warning when the test
+  would end before every user has started.
+* **Engine.** Locust runs every user type. asyncio is lighter and speaks HTTP/2.
+* **Save as action file** writes the form as a file that
+  ``python -m je_load_density run`` executes.
 
-.. code-block:: python
+A problem, such as an address without ``http://``, is named at its field, and
+nothing starts. With *One address*, the window also connects to the target once
+before it starts users, and says so when there is no answer.
 
-    import sys
-    from PySide6.QtWidgets import QApplication
-    from je_load_density.gui.main_window import LoadDensityUI
+Reading the timeline
+--------------------
 
-    app = QApplication(sys.argv)
-    window = LoadDensityUI()
-    window.show()
-    sys.exit(app.exec())
-
-Layout
-------
-
-* **Test parameter form** — Target/action file, engine, duration, users, spawn rate and HTTP method.
-* **Start/Stop** — Launch or cancel a child supervised by a background ``QThread``.
-* **Live stats panel** — Total requests, current rate, average and p95
-  latency, failure count, from child snapshots.
-* **Log panel** — Real-time framework log feed.
-* **Material Design theme** — ``dark_amber.xml`` from ``qt-material``.
-
-Languages
----------
-
-The GUI ships with English, Traditional Chinese, Japanese, and
-Korean translations. Switch via the ``LanguageWrapper.reset_language``
-helper:
-
-.. code-block:: python
-
-    from je_load_density.gui.language_wrapper.multi_language_wrapper import (
-        language_wrapper,
-    )
-    language_wrapper.reset_language("Japanese")     # or Korean / Traditional_Chinese / English
-
-Architecture
-------------
+Three charts share one time axis:
 
 .. list-table::
    :header-rows: 1
    :widths: 30 70
 
-   * - Component
-     - Description
-   * - ``LoadDensityUI``
-     - ``QMainWindow`` host. Applies theme and wires the central widget.
-   * - ``LoadDensityWidget``
-     - Form + start button + stats panel + log panel.
-   * - ``StatsPanel``
-     - Receives cumulative run snapshots through GUI-thread signals.
-   * - ``LoadDensityGUIThread``
-     - Background ``QThread`` supervising an isolated interpreter and bounded JSON frames.
-   * - ``InterceptAllFilter``
-     - Captures log records into a thread-safe queue.
-   * - ``log_message_queue``
-     - Bridges the logger and the GUI log panel.
+   * - Chart
+     - What it shows
+   * - Users
+     - The planned load as a dashed outline, and the users that run on top of it.
+   * - Response time
+     - The median (p50) and the slowest 5 % and 1 % (p95, p99) of each second,
+       failed requests included. A second without a request leaves a gap.
+   * - Requests per second
+     - All requests, and the failed ones once there are any.
 
-.. note::
+Point at a chart to read all three at that second. With the keyboard, move to a
+chart with ``Tab`` and use the left and right arrow keys; ``Escape`` returns to the
+newest values. In the picture above, throughput stops growing after 16 seconds
+while response times rise: the target is saturated.
 
-    On Windows the main window sets ``AppUserModelID`` via ``ctypes`` so
-    the taskbar correctly identifies the application.
+Tests longer than two minutes can be viewed as a whole or for the last two
+minutes. The charts keep the newest hour. **Copy values** copies one CSV row per
+second for a spreadsheet.
+
+Other tabs
+----------
+
+* **Requests** lists the newest 200 requests with status and response time. Up to
+  50 failed requests stay in the list, however many successes follow.
+* **Log** shows the messages of the run, 500 lines at most.
+* **Saved runs** compares the runs in a SQLite file that ``LD_persist_records``
+  wrote. The last column gives the change of p95 against the run before.
+
+Addresses are shown without user names, passwords and query strings, and request
+bodies and headers never leave the test process.
+
+Language, theme and keys
+------------------------
+
+The **Display** menu switches the language (English, Traditional Chinese,
+Simplified Chinese, Japanese, Korean) and the theme (dark, light, or the same as
+the system). Both apply at once and are remembered. ``F5`` starts the test and
+``Shift+F5`` stops it.
+
+Placing it in another window
+----------------------------
+
+.. code-block:: python
+
+    from je_load_density.gui.main_widget import LoadDensityWidget
+
+    widget = LoadDensityWidget()            # dark, unless the user picked a theme
+    widget = LoadDensityWidget(default_theme="light")
+
+Call ``widget.shutdown()`` before the window around it closes. It cancels an active
+test and waits for its process; it returns ``False`` if that did not work in time.
+To choose the language in code, call ``language_wrapper.reset_language("Japanese")``
+from ``je_load_density.gui.language_wrapper.multi_language_wrapper`` before creating
+the widget, or ``widget.retranslate()`` afterwards.
+
+How a run is supervised
+-----------------------
+
+``LoadDensityGUIThread`` starts ``je_load_density.gui.run_worker`` in a new
+interpreter, so the window never loads Locust or gevent. The process reports totals,
+charts and recent requests as JSON lines of at most 128 KiB, four times a second.
+**Stop** asks the engine to finish and ends the process after three seconds.
+Closing the window does the same and waits for it.

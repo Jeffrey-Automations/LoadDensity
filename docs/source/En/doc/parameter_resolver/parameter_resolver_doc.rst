@@ -1,120 +1,118 @@
-Parameter Resolver
-==================
+Variables and test data
+=======================
 
-Overview
---------
-
-The parameter resolver expands ``${...}`` placeholders inside any
-nested string / list / dict structure. It is invoked automatically on
-every task before the user template touches it, so values flow
-seamlessly between actions.
-
-Supported placeholders
-----------------------
+Every text in a task may contain placeholders. They are filled in just before the step runs.
 
 .. list-table::
    :header-rows: 1
    :widths: 35 65
 
    * - Placeholder
-     - Resolves to
-   * - ``${var.NAME}``
-     - The value passed to ``register_variable`` / ``register_variables``.
+     - Value
+   * - ``${var.name}``
+     - A variable
+   * - ``${session.name}``
+     - A variable that was extracted with ``"scope": "session"``
    * - ``${env.NAME}``
-     - Environment variable ``NAME``.
-   * - ``${csv.SOURCE.COLUMN}``
-     - The next row from CSV source ``SOURCE`` (cycles by default).
-   * - ``${faker.METHOD}``
-     - Calls ``Faker().METHOD()`` (lazy import, optional dependency).
+     - An environment variable. The right place for passwords and tokens.
+   * - ``${csv.users.email}``
+     - Column ``email`` of the next row of the CSV source ``users``
+   * - ``${db.users.email}``
+     - The same for a database query (extra ``sql``)
+   * - ``${faker.email}``
+     - A made-up value from `Faker <https://faker.readthedocs.io/>`_ (extra ``faker``)
    * - ``${uuid()}``
-     - A new UUID 4 string.
+     - A new UUID
    * - ``${now()}``
-     - Local time in ISO-8601 (seconds resolution).
-   * - ``${randint(min, max)}``
-     - Cryptographically-strong random int in ``[min, max]``.
+     - Local date and time
+   * - ``${randint(1, 100)}``
+     - A random whole number, both limits included
 
-Unknown placeholders are left in place so missing data is visible
-during a dry run.
+``${env...}`` and ``${var...}`` also work in ``host``, ``connection`` and the ``connection_string`` of a database
+source. They are filled in once, when the test starts.
 
-Registering data
-----------------
+A placeholder without a value stays in the text as it is. Requests to an address that contains ``${`` are a sign of
+that.
 
-.. code-block:: python
-
-    from je_load_density import (
-        register_variable, register_variables,
-        register_csv_source, register_csv_sources,
-    )
-
-    register_variable("base", "https://api.example.com")
-    register_variables({"token": "abc", "tenant": "acme"})
-
-    register_csv_source("users", "users.csv")            # cycles
-    register_csv_sources([
-        {"name": "products", "file_path": "products.csv", "cycle": False},
-    ])
-
-CSV files must have a header row. One recursive ``resolve(task)`` uses one row
-per referenced CSV/DB source, so credentials in different fields stay paired.
-Separate calls advance the source; forked users share synchronized allocation.
-
-Virtual-user sessions
----------------------
-
-HTTP, FastHTTP and Locust HTTPX users fork variable/session state once per user.
-Extracted values persist in that user's journey. ``scope: "session"`` writes to
-the separate ``${session.NAME}`` namespace; omitted scope uses ``${var.NAME}``.
-Other protocol templates retain the legacy resolver scope. Python callers can
-select explicit state with ``with use_resolver(get_resolver().fork()):``;
-nested scopes restore the previous resolver even after an exception.
-
-Action-JSON usage
------------------
-
-The same APIs are available through the executor so an entire run can
-be parameterised from JSON:
+Variables
+---------
 
 .. code-block:: json
 
     {"load_density": [
-      ["LD_register_variables", {"variables": {"base": "https://api.example.com"}}],
-      ["LD_register_csv_sources", {"sources": [
-        {"name": "users", "file_path": "users.csv"}
-      ]}],
+      ["LD_register_variables", {"variables": {"tenant": "acme"}}],
       ["LD_start_test", {
-        "user_detail_dict": {"user": "fast_http_user"},
-        "tasks": [{
-          "method": "post",
-          "request_url": "${var.base}/login",
-          "json": {"email": "${csv.users.email}", "password": "${csv.users.password}"}
-        }]
+        "user_detail_dict": {"user": "fast_http_user", "host": "https://api.example.com"},
+        "variables": {"page": "1"},
+        "csv_sources": [{"name": "users", "file_path": "users.csv"}],
+        "tasks": [
+          {"method": "post", "request_url": "/${var.tenant}/login",
+           "json": {"email": "${csv.users.email}", "password": "${csv.users.password}"},
+           "extract": [{"var": "token", "from": "json_path", "path": "token"}]},
+          {"method": "get", "request_url": "/${var.tenant}/orders?page=${var.page}",
+           "auth": {"type": "bearer", "token": "${var.token}"}}
+        ]
       }]
     ]}
 
-Extracting values from responses
---------------------------------
+``variables``, ``csv_sources`` and ``db_sources`` of ``LD_start_test`` do the same as the commands
+``LD_register_variables``, ``LD_register_csv_sources`` and ``LD_register_db_sources`` before it. Variables stay until
+``LD_clear_resolver``.
 
-HTTP tasks may declare ``extract`` rules; matching values are written
-back into the resolver under the chosen variable name:
+A response sets a variable with ``extract``, see :doc:`../assertions/assertions_doc`. On the asyncio engine, and for
+HTTP users on Locust, each user has variables of its own, so users do not overwrite each other's tokens. The other user
+types on Locust share one set.
+
+Rows from a file or database
+----------------------------
+
+A CSV file needs a header line. Rows are handed out one after the other to all users together:
+
+* One step uses one row of a source, so e-mail and password in the example belong together.
+* The next step takes the next row. To use the same row again, extract what you need or store it in a variable.
+* After the last row it starts from the beginning. With ``"cycle": false`` the placeholders stay unfilled instead.
+* A repeated request (``retry``) keeps its row.
+* In distributed runs each worker reads its own copy from the start.
 
 .. code-block:: json
 
-    {
-      "method": "post",
-      "request_url": "${var.base}/login",
-      "json": {"email": "u@example.com", "password": "secret"},
-      "extract": [
-        {"var": "auth_token", "from": "json_path", "path": "data.token"},
-        {"var": "request_id", "from": "header", "name": "X-Request-Id"},
-        {"var": "status", "from": "status_code"}
-      ]
-    }
+    ["LD_register_db_source", {
+      "name": "users",
+      "connection_string": "postgresql+psycopg://load:${env.DB_PASSWORD}@db.example.com/shop",
+      "query": "SELECT email, password FROM test_users"
+    }]
 
-Subsequent tasks can read ``${var.auth_token}`` straight from the
-resolver.
+The query runs once, when the source is registered.
 
-Clearing
---------
+Preparing a database
+--------------------
 
-Call ``parameter_resolver.clear()`` (or ``LD_clear_resolver``) between
-runs to discard accumulated state.
+``LD_apply_db_fixture`` runs SQL before a test. Cleaning up afterwards needs its result, so do this in Python:
+
+.. code-block:: python
+
+    from je_load_density import apply_fixture, run_teardown
+
+    fixture = apply_fixture(
+        "sqlite:///shop.db",
+        setup_sql=["INSERT INTO users (email) VALUES ('load@example.com')"],
+        teardown_sql=["DELETE FROM users WHERE email = 'load@example.com'"],
+    )
+    try:
+        ...                                                 # run the test
+    finally:
+        run_teardown(fixture)
+
+In Python
+---------
+
+.. code-block:: python
+
+    from je_load_density import get_resolver, register_csv_source, register_variable, resolve, use_resolver
+
+    register_variable("tenant", "acme")
+    register_csv_source("users", "users.csv", cycle=False)
+    print(resolve({"url": "/${var.tenant}"}))               # {'url': '/acme'}
+
+    with use_resolver(get_resolver().fork()):               # changes in here stay in here
+        register_variable("tenant", "other")

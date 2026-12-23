@@ -27,22 +27,21 @@ class RpsThrottle:
         self._lock = threading.Lock()
 
     def acquire(self) -> None:
-        sleep_for = self._consume_or_wait_seconds()
-        if sleep_for > 0:
-            time.sleep(sleep_for)
-            self._consume_or_wait_seconds(force=True)
-
-    def _consume_or_wait_seconds(self, force: bool = False) -> float:
+        """Wait for a token and take it; callers are served one after the other."""
         with self._lock:
             now = time.monotonic()
-            elapsed = now - self._last_refill
-            self._tokens = min(self._burst, self._tokens + elapsed * self._rps)
+            self._tokens = min(self._burst, self._tokens + (now - self._last_refill) * self._rps) - 1.0
             self._last_refill = now
-            if self._tokens >= 1.0 or force:
-                self._tokens = max(0.0, self._tokens - 1.0)
-                return 0.0
-            deficit = 1.0 - self._tokens
-            return deficit / self._rps
+            if self._tokens < 0:
+                self._wait(-self._tokens / self._rps)
+
+    def _wait(self, seconds: float) -> None:
+        try:
+            time.sleep(seconds)
+        except BaseException:
+            # A user that is stopped while it waits sends nothing, so its token goes to the next one.
+            self._tokens += 1.0
+            raise
 
 
 _THROTTLES: Dict[str, RpsThrottle] = {}

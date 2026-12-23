@@ -1,0 +1,6 @@
+# Values of the check in .github/workflows/deploy-check.yml.
+image:
+  repository: loaddensity
+  tag: ci
+  pullPolicy: Never
+secret: smoke-environment

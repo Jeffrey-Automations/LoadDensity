@@ -88,8 +88,9 @@ class ParameterResolver:
 
         A recursive resolve call reuses one row for every ``${db.NAME.column}``
         field. Forked resolvers share row advancement. SQLAlchemy is a soft dependency.
+        ``connection_string`` may take its password from ``${env...}`` or a variable.
         """
-        rows = self._read_db(connection_string, query)
+        rows = self._read_db(self.resolve(connection_string), query)
         with self._lock:
             self._db_sources[name] = _RowProvider(rows, cycle)
 
@@ -217,6 +218,18 @@ class ParameterResolver:
         """
         return self._resolve_value(value, {})
 
+    def resolve_static(self, value: str) -> Optional[str]:
+        """
+        Resolve a string from variables and the environment only, consuming no row.
+        Return None when a placeholder needs per-request data or has no value yet.
+        """
+        for token in _PLACEHOLDER_PATTERN.findall(value):
+            prefix, dot, _ = token.strip().partition(".")
+            if _FUNCTION_PATTERN.match(token.strip()) or (dot and prefix.lower() not in {"env", "var"}):
+                return None
+        resolved = self.resolve(value)
+        return None if _PLACEHOLDER_PATTERN.search(resolved) else resolved
+
     def _resolve_value(self, value: Any, rows: _ResolvedRows) -> Any:
         if isinstance(value, str):
             return self._resolve_string(value, rows)
@@ -300,6 +313,18 @@ parameter_resolver = _ResolverFacade()
 def resolve(value: Any) -> Any:
     """Resolve a request using the selected resolver, falling back to legacy state."""
     return parameter_resolver.resolve(value)
+
+
+def unresolved_placeholder(value: Any) -> Optional[str]:
+    """Return the first placeholder left in ``value``, for example ``${env.TOKEN}``, or ``None``."""
+    if isinstance(value, str):
+        found = _PLACEHOLDER_PATTERN.search(value)
+        return found.group(0) if found else None
+    if isinstance(value, dict):
+        value = value.values()
+    elif not isinstance(value, (list, tuple)):
+        return None
+    return next(filter(None, map(unresolved_placeholder, value)), None)
 
 
 def register_variable(name: str, value: Any) -> None:

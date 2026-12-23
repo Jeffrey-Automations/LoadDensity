@@ -1,94 +1,74 @@
-TCP 控制 Socket Server
-======================
+遠端控制
+========
 
-概觀
-----
+``loaddensity serve`` 會等待以 TCP 送來的動作檔並執行。編輯器或另一台機器上的測試工具等程式，可以用它啟動測試。
 
-控制 socket server 是 je_action_core 的多執行緒 TCP 動作伺服器，在 gevent 下執行，將收到的 LoadDensity 動作 JSON 透過網路執行。硬化版協定加入 length-prefix framing、選用 TLS，以及共享密鑰 token；舊版未驗證模式仍保留以維持相容。
+.. warning::
 
-模式
-----
+   能夠連線的人就能在這台機器上執行命令。為了相容較舊的程式，預設沒有登入機制也沒有加密，只有在 ``localhost`` 上才安全。
+   其他情況請使用 ``--framed``、token 與 TLS。
+
+.. code-block:: bash
+
+    export LOAD_DENSITY_SOCKET_TOKEN=...
+    loaddensity serve --host 0.0.0.0 --port 9940 --framed --tls-cert server.crt --tls-key server.key
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 30 70
 
-   * - 模式
-     - 註記
-   * - ``legacy``
-     - 單次 ``recv(8192)``、純 JSON、無驗證。預設模式以維持舊客戶端（如 PyBreeze）相容。
-   * - ``framed``
-     - 4-byte big-endian 長度前綴 + JSON body。對 partial read 與超大 payload 較安全（1 MiB 上限）。
-   * - ``framed + TLS``
-     - 以 ``ssl.create_default_context``（TLS 1.2+）包裝連線，需 cert/key 檔案。
+   * - 選項
+     - 意義
+   * - ``--host``、``--port``
+     - 位址，預設為 ``localhost`` 與 9940
+   * - ``--framed``
+     - 在每則訊息前傳送長度，讓較長的動作檔能完整送達。每則最多 1 MiB。
+   * - ``--token``
+     - 每則訊息都必須包含的密鑰。建議使用 ``LOAD_DENSITY_SOCKET_TOKEN`` 變數，因為這台機器的其他使用者看得到選項。
+   * - ``--tls-cert``、``--tls-key``
+     - 加密用的憑證與金鑰，使用 TLS 1.2 以上版本
 
-驗證
-----
+傳送動作檔
+----------
 
-傳入 ``token=``（或設定 ``LOAD_DENSITY_SOCKET_TOKEN``）即可要求共享密鑰。一旦設定：
-
-* ``quit_server`` 沒有正確 token 將被拒絕。
-* 所有指令 payload 必須使用 envelope ``{"token": "...", "command": [...action JSON...]}``，可以 ``"op": "quit"`` 表示停機。
-
-Token 以 ``hmac.compare_digest`` 比對，避免 timing oracle。
-
-啟動 server
------------
-
-Python::
-
-    from je_load_density import start_load_density_socket_server
-
-    start_load_density_socket_server(
-        host="0.0.0.0",
-        port=9940,
-        framed=True,
-        token="ROTATE_ME",
-        certfile="/etc/loaddensity/server.crt",
-        keyfile="/etc/loaddensity/server.key",
-    )
-
-CLI::
-
-    python -m je_load_density serve \
-        --host 0.0.0.0 --port 9940 --framed \
-        --token "$LOAD_DENSITY_SOCKET_TOKEN"
-
-傳送指令（framed 模式）
------------------------
+使用 ``--framed`` 時，一則訊息是四個位元組的長度（高位在前），接著是 JSON。回應的格式相同，每個命令一則，最後一則是
+``Return_Data_Over_JE``。
 
 .. code-block:: python
 
-    import json, socket, struct
+    import json
+    import os
+    import socket
+    import ssl
+    import struct
 
-    payload = json.dumps({
-        "token": "ROTATE_ME",
-        "command": {"load_density": [["LD_summary", {}]]}
-    }).encode("utf-8")
+    def receive(connection: socket.socket, size: int) -> bytes:
+        data = b""
+        while len(data) < size:
+            part = connection.recv(size - len(data))
+            if not part:
+                raise ConnectionError("the server closed the connection")
+            data += part
+        return data
 
-    sock = socket.create_connection(("127.0.0.1", 9940))
-    sock.sendall(struct.pack("!I", len(payload)) + payload)
-    while True:
-        header = sock.recv(4)
-        if not header:
-            break
-        (length,) = struct.unpack("!I", header)
-        chunk = sock.recv(length)
-        if chunk == b"Return_Data_Over_JE\n":
-            break
-        print(chunk.decode("utf-8"))
-    sock.close()
+    message = json.dumps({
+        "token": os.environ["LOAD_DENSITY_SOCKET_TOKEN"],
+        "command": {"load_density": [["LD_summary"]]},
+    }).encode()
 
-關閉
-----
+    context = ssl.create_default_context(cafile="server.crt")
+    with socket.create_connection(("load.example.com", 9940)) as plain:
+        with context.wrap_socket(plain, server_hostname="load.example.com") as connection:
+            connection.sendall(struct.pack("!I", len(message)) + message)
+            while True:
+                (size,) = struct.unpack("!I", receive(connection, 4))
+                answer = receive(connection, size).decode()
+                if answer.startswith("Return_Data_Over_JE"):
+                    break
+                print(answer)
 
-* Legacy 模式：傳送字面字串 ``quit_server``。
-* Framed 模式（含 token）：傳送 ``{"token": "...", "op": "quit"}``。
+``{"token": "...", "op": "quit"}`` 會結束伺服器。
 
-Server 列印 ``Server shutdown complete`` 後結束。
+沒有 ``--framed`` 時，訊息是最多 8 KiB 的純 JSON，文字 ``quit_server`` 會結束伺服器。
 
-注意事項
---------
-
-* 啟動時會呼叫 ``gevent.monkey.patch_all()``，整合時請留意。
-* token 可由環境變數 ``LOAD_DENSITY_SOCKET_TOKEN`` 讀取，避免將密鑰寫進指令參數。
+在 Python 中以 ``start_load_density_socket_server(host, port, framed=True, token=...)`` 啟動。

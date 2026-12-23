@@ -1,4 +1,9 @@
 apiVersion: v1
+kind: Namespace
+metadata:
+  name: loaddensity-system
+---
+apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: loaddensity-operator
@@ -13,11 +18,18 @@ rules:
     resources: ["loadtests", "loadtests/status"]
     verbs: ["get", "list", "watch", "patch", "update"]
   - apiGroups: [""]
-    resources: ["pods", "services", "configmaps", "events"]
-    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+    resources: ["services", "configmaps", "events"]
+    verbs: ["create"]
   - apiGroups: ["batch"]
     resources: ["jobs"]
-    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+    verbs: ["get", "list", "watch", "create"]
+  # kopf watches these to learn where it may work.
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -50,7 +62,8 @@ spec:
       serviceAccountName: loaddensity-operator
       containers:
         - name: operator
-          image: ghcr.io/integration-automation/loaddensity-operator:latest
+          # Not published: build it from this directory and put the name of your image here.
+          image: registry.example.com/loaddensity-operator:1
           command: ["kopf", "run", "-A", "/opt/operator.py"]
           # The image runs as uid 10001 and the operator only calls the Kubernetes API.
           securityContext:

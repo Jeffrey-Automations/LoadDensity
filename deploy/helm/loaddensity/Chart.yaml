@@ -1,14 +1,13 @@
 apiVersion: v2
 name: loaddensity
-description: Run LoadDensity master + worker pods on Kubernetes.
+description: Run a LoadDensity test with a master and several workers on Kubernetes.
 type: application
-version: 0.1.0
-appVersion: 0.0.67
+version: 0.2.0
 maintainers:
   - name: JE-Chen
     email: jechenmailman@gmail.com
 sources:
-  - https://github.com/Integration-Automation/LoadDensity
+  - https://github.com/Jeffrey-Automations/LoadDensity
 home: https://loaddensity.readthedocs.io
 keywords:
   - load-testing

@@ -1,73 +1,59 @@
-Live Dashboard
-==============
+Live page
+=========
 
-Overview
---------
+LoadDensity can show a running test in the browser. It needs no extra package.
 
-A stdlib-only HTTP server with a Server-Sent Events stream that pushes
-running stats from ``test_record_instance`` to any browser. Use it for
-demos, war rooms, and on-call.
+.. code-block:: json
 
-The responsive page shows metric cards, SSE connection status, separate latency
-and RPS charts, p50–p95 / p95–p99 bands and text-only request-group names.
-``latency_windows`` extends the existing snapshot keys with the newest 120
-one-second buckets, including failed requests. Empty latency windows stay
-disconnected; partial buckets use actual duration for RPS. Window percentiles
-use rounded order statistics; overall cards preserve summary interpolation.
-The request-group table retains the legacy successful-request statistics and
-shows up to 100 groups. Streaming clients do not block snapshots; stop closes
-streams and the server thread.
+    {"load_density": [
+      ["LD_start_dashboard", {"port": 8765}],
+      ["LD_start_test", {
+        "user_detail_dict": {"user": "fast_http_user", "host": "https://api.example.com"},
+        "test_time": 300,
+        "tasks": [{"method": "get", "request_url": "/products"}]
+      }],
+      ["LD_stop_dashboard"]
+    ]}
 
-Endpoints
----------
+Open http://127.0.0.1:8765 while the test runs. The page shows the state of the test, totals, response times and
+requests per second of the last two minutes, and the figures of every request name.
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 25 20 55
 
-   * - Endpoint
-     - Returns
-   * - ``GET /``
-     - Single-page HTML with live tiles + per-name table.
-   * - ``GET /events``
-     - ``text/event-stream``: one JSON snapshot per refresh interval.
-   * - ``GET /snapshot``
-     - One-shot JSON, suitable for polling clients.
+   * - Setting
+     - Default
+     - Meaning
+   * - ``host``, ``port``
+     - ``127.0.0.1``, 8765
+     - Where the page is served
+   * - ``refresh_seconds``
+     - 1
+     - How often the figures are sent
+   * - ``window_seconds``
+     - 10
+     - Time over which the current requests per second are averaged
 
-Start / stop
-------------
+The page has no login. Keep it on ``127.0.0.1`` and reach it from another machine through an SSH tunnel:
+``ssh -L 8765:127.0.0.1:8765 load-machine``.
 
-.. code-block:: python
+In a distributed test start it on the master. On Locust this needs ``distributed_records``.
 
-    from je_load_density import start_dashboard, stop_dashboard
+For your own programs
+---------------------
 
-    start_dashboard(
-        host="127.0.0.1",
-        port=8765,
-        refresh_seconds=1.0,
-        window_seconds=10.0,
-    )
-    # … run actions …
-    stop_dashboard()
-
-The snapshot payload looks like:
+``/snapshot`` returns the figures once as JSON, and ``/events`` sends them again and again as Server-Sent Events.
 
 .. code-block:: json
 
     {
-      "totals": {"requests": 1234, "failures": 7, "failure_rate": 0.0057, ...},
-      "latency_overall": {"p50_ms": 42, "p95_ms": 180, ...},
-      "per_name": {"/checkout": {"count": 200, "p95_ms": 220, ...}},
+      "totals": {"requests": 1234, "successes": 1227, "failures": 7, "failure_rate": 0.0057},
+      "latency_overall": {"p50_ms": 42.0, "p95_ms": 180.0},
       "rps": 41.3,
-      "avg_ms": 51.2,
-      "ts": 1748256000.0
+      "run": {"engine": "asyncio", "mode": "local", "state": "running", "target": "https://api.example.com",
+              "users": 80, "target_users": 100, "elapsed_seconds": 61.2, "planned_seconds": 300}
     }
 
-Action JSON
------------
-
-.. code-block:: json
-
-    [["LD_start_dashboard", {"host": "127.0.0.1", "port": 8765}],
-     ["LD_start_test", {...}],
-     ["LD_stop_dashboard"]]
+There is more in it: the figures per name, and one-second steps for charts. ``run.state`` is ``starting``, ``running``,
+``completed``, ``cancelled``, ``aborted`` (by a guard) or ``failed``. ``run`` is ``null`` before the first test.

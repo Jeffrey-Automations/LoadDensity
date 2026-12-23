@@ -17,6 +17,21 @@ function nowIso() {
   return new Date().toISOString();
 }
 
+/** Turn the body as Chrome reports it into the postData of a HAR entry. */
+function postDataOf(body) {
+  if (!body) return undefined;
+  if (body.formData) {
+    const params = [];
+    Object.entries(body.formData).forEach(([name, values]) => {
+      values.forEach((value) => params.push({ name, value }));
+    });
+    return { mimeType: "application/x-www-form-urlencoded", params };
+  }
+  const decoder = new TextDecoder();
+  const parts = (body.raw || []).filter((part) => part.bytes);
+  return { mimeType: "", text: parts.map((part) => decoder.decode(part.bytes, { stream: true })).join("") };
+}
+
 function onBeforeRequest(details) {
   if (!state.recording) return;
   state.entries.set(details.requestId, {
@@ -25,9 +40,7 @@ function onBeforeRequest(details) {
       method: details.method,
       url: details.url,
       headers: [],
-      postData: details.requestBody
-        ? { text: JSON.stringify(details.requestBody) }
-        : undefined,
+      postData: postDataOf(details.requestBody),
     },
   });
 }
@@ -38,6 +51,8 @@ function onSendHeaders(details) {
   entry.request.headers = (details.requestHeaders || []).map(({ name, value }) => ({
     name, value,
   }));
+  const contentType = entry.request.headers.find(({ name }) => name.toLowerCase() === "content-type");
+  if (entry.request.postData && contentType) entry.request.postData.mimeType = contentType.value;
 }
 
 function onCompleted(details) {

@@ -69,19 +69,16 @@ def _delta(baseline: Optional[float], current: Optional[float]) -> Dict[str, flo
     base = float(baseline or 0.0)
     cur = float(current or 0.0)
     abs_delta = cur - base
-    pct = (abs_delta / base) if base > 0 else None
-    return {"baseline": base, "current": cur, "abs": abs_delta,
-            "pct": pct if pct is not None else 0.0}
+    return {"baseline": base, "current": cur, "abs": abs_delta, "pct": abs_delta / base if base > 0 else 0.0}
 
 
 def _classify(deltas: Dict[str, Dict[str, float]],
               tolerance: float) -> List[str]:
-    regressed: List[str] = []
-    for metric, change in deltas.items():
-        if change["pct"] is None:
-            continue
-        if change["pct"] > tolerance:
-            regressed.append(metric)
+    regressed = [metric for metric, change in deltas.items() if change["pct"] > tolerance]
+    failures = deltas["failure_rate"]
+    # Failures that are new have no percentage of a baseline to compare with; any of them is worse than none.
+    if failures["baseline"] <= 0 < failures["current"]:
+        regressed.append("failure_rate")
     return regressed
 
 
@@ -94,7 +91,8 @@ def diff_runs(
     """
     Compare two runs in ``database_path``. ``tolerance`` is the
     fractional increase allowed (e.g. ``0.10`` = 10 %). Metrics that
-    breach the tolerance are listed under ``regressions``.
+    breach the tolerance are listed under ``regressions``, and so are
+    failures of a name that had none in the baseline.
     """
     baseline = summarise_records(fetch_run_records(database_path, baseline_run_id))
     current = summarise_records(fetch_run_records(database_path, current_run_id))

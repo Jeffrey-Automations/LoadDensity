@@ -1,91 +1,82 @@
 安裝
 ====
 
-需求
-----
-
-* Python **3.11** 以上
-* pip 19.3 以上
-
-支援平台
-~~~~~~~~
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 70
-
-   * - 平台
-     - 註記
-   * - Windows 10 / 11
-     - 完整支援
-   * - macOS
-     - 完整支援
-   * - Ubuntu / Linux
-     - 完整支援
-   * - Raspberry Pi
-     - 已測 3B+ 以上
-
-基本安裝（CLI 與函式庫）
-------------------------
+LoadDensity 需要 Python 3.11 以上，可在 Windows、macOS 與 Linux 上執行。
 
 .. code-block:: bash
 
     pip install je_load_density
 
-僅引入 `Locust <https://locust.io/>`_、``defusedxml`` 與 ``je_action_core`` (共用的 action 執行器，本身沒有
-相依套件) — 其餘皆為選用。
+這會安裝 `Locust <https://locust.io/>`_、``httpx``、``defusedxml`` 與 ``je_action_core``，足以測試 HTTP、
+Server-Sent Events、SOAP、原始 socket、Consul、Vault 與 FCM，並產生所有純文字報告。
 
-選用 extras
------------
+額外套件
+--------
 
-LoadDensity 將每個協定驅動、exporter、錄製器與控制介面都拆成可選 extras。基礎套件不會 eager import 這些模組，僅做 HTTP 壓測者執行期不受影響。
+其他協定、指標匯出與視窗需要各自的用戶端函式庫，只安裝會用到的即可：
+
+.. code-block:: bash
+
+    pip install "je_load_density[redis,mqtt]"
+    pip install "je_load_density[all]"
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 40 60
 
-   * - Extra
-     - 加入
+   * - 額外套件
+     - 用途
    * - ``gui``
-     - PySide6 + qt-material（圖形介面）。
-   * - ``websocket``
-     - ``websocket-client``（WebSocket user 模板）。
-   * - ``grpc``
-     - ``grpcio`` + ``protobuf``（gRPC user 模板）。
-   * - ``mqtt``
-     - ``paho-mqtt``（MQTT user 模板）。
-   * - ``prometheus``
-     - ``prometheus-client``（Prometheus exporter）。
-   * - ``opentelemetry``
-     - OpenTelemetry SDK + OTLP gRPC exporter。
-   * - ``metrics``
-     - 結合 ``prometheus`` 與 ``opentelemetry``。
+     - 桌面視窗
+   * - ``http2``
+     - HTTP/2，以及 Apple 推播通知
+   * - ``http3``、``websocket``、``grpc``、``thrift``
+     - 網頁協定與 RPC
+   * - ``amqp``、``kafka``、``mqtt``、``nats``、``pulsar``、``zmq``
+     - 訊息代理
+   * - ``sql``、``redis``、``memcached``、``mongo``、``cassandra``、``couchbase``、``elasticsearch``、``neo4j``、``etcd``
+     - 資料庫。``${db...}`` 值與 fixture 也需要 ``sql``
+   * - ``ldap``、``webpush``、``ftp``、``sftp``、``smtp``、``imap``
+     - 目錄服務、網頁推播、檔案與郵件
+   * - ``modbus``、``opcua``、``coap``、``snmp``
+     - 裝置
+   * - ``prometheus``、``opentelemetry``、``metrics``
+     - 指標匯出；``metrics`` 包含前兩者
+   * - ``datadog``
+     - Datadog 追蹤。StatsD 指標不需要額外套件
+   * - ``charts``、``pdf``
+     - PNG 與 PDF 報告
+   * - ``yaml``
+     - YAML 格式的動作檔與 OpenAPI 描述
    * - ``faker``
-     - ``Faker``（驅動 ``${faker.method}`` 占位符）。
+     - 虛構資料 ``${faker...}``
+   * - ``auth``
+     - 以 RSA 金鑰簽署的 JWT
+   * - ``reliability``
+     - 結束殘留的測試程序
+   * - ``aws``、``gcp``、``azure``、``cloud``
+     - 在雲端啟動 worker；``cloud`` 包含前三者
+   * - ``k8s``
+     - ``deploy/k8s-operator`` 中的 Kubernetes operator
+   * - ``mcp``
+     - 沒有內容。MCP 伺服器不需要函式庫，保留名稱是為了相容舊指令
    * - ``all``
-     - 上述全部。
+     - 以上全部
 
-範例::
+各使用者類型需要的額外套件見 :doc:`../user_types/user_type_reference`；有些只有其中一種引擎需要。
 
-    pip install "je_load_density[gui]"
-    pip install "je_load_density[mqtt,grpc,websocket]"
-    pip install "je_load_density[metrics]"
-    pip install "je_load_density[all]"
-
-開發安裝
---------
+從原始碼安裝
+------------
 
 .. code-block:: bash
 
-    git clone https://github.com/Integration-Automation/LoadDensity.git
+    git clone https://github.com/Jeffrey-Automations/LoadDensity.git
     cd LoadDensity
     pip install -e ".[all]"
-    pip install -r requirements.txt
 
-驗證
-----
+確認安裝結果
+------------
 
 .. code-block:: bash
 
-    python -c "from je_load_density import start_test; print('LoadDensity installed')"
-    pip show je_load_density
+    python -m je_load_density --help

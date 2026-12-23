@@ -58,6 +58,30 @@ jobs:
       - name: Run capability and installed-wheel smoke checks
         run: timeout 360s docker run --rm loaddensity-extras:cell
 
+  # The records of a published APITestka and of this checkout must describe the same request alike.
+  shared-records:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build checkout wheel with locked tooling
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/requirements/publish.txt
+          python -m build --wheel --no-isolation
+      - name: Install both projects as wheels
+        run: |
+          python -m venv "$RUNNER_TEMP/both"
+          "$RUNNER_TEMP/both/bin/python" -m pip install --require-hashes --only-binary :all: -r .github/requirements/cross-project.txt
+          "$RUNNER_TEMP/both/bin/python" -m pip install --only-binary :all: dist/*.whl
+          "$RUNNER_TEMP/both/bin/python" -m pip check
+      - name: Compare their records
+        run: timeout 300s "$RUNNER_TEMP/both/bin/python" test/smoke/shared_record_probe.py
+
   services:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -76,9 +100,15 @@ jobs:
           python -m build --wheel --no-isolation
           docker compose -f docker/ci-services.yml build probe
       - name: Wait for healthy protocol services
-        run: docker compose -f docker/ci-services.yml up -d --wait --wait-timeout 60 redis mosquitto
+        run: >-
+          docker compose -f docker/ci-services.yml up -d --wait --wait-timeout 300
+          redis mosquitto memcached nats rabbitmq kafka scylla pulsar
       - name: Verify adapter requests and measurements
         run: timeout 60s docker compose -f docker/ci-services.yml run --rm probe
+      - name: Verify the asyncio engine's sessions
+        run: >-
+          timeout 180s docker compose -f docker/ci-services.yml run --rm probe
+          python /checks/smoke/async_service_probe.py
       - name: Show service logs after failures
         if: failure()
         run: docker compose -f docker/ci-services.yml logs --no-color
