@@ -11,6 +11,7 @@ import requests
 
 from je_load_density.engine.async_http import measure, record_attempt
 from je_load_density.engine.asyncio_engine import run_async_load
+from je_load_density.engine.event_pump import EventPump
 from je_load_density.utils.test_record.run_context import RunContext, use_run_context
 from je_load_density.utils.test_record.test_record_class import test_record_instance
 from je_load_density.wrapper.event.request_hook import request_hook
@@ -22,7 +23,7 @@ async def send_measured(client, task):
 
     pool = SimpleNamespace(send=send, httpx=httpx)
     attempt = await measure(pool, task, "")
-    record_attempt(attempt, SimpleNamespace(successes=[], failures=[]))
+    record_attempt(attempt, SimpleNamespace(successes=[], failures=[], events=EventPump()))
 
 
 @pytest.fixture(autouse=True)

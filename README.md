@@ -84,7 +84,7 @@ LoadDensity (`je_load_density`) started as a Locust wrapper and grew into a full
 - **Parameter resolver everywhere.** `${var.NAME}`, `${env.NAME}`, `${csv.SOURCE.COL}`, `${db.SOURCE.COL}`, `${faker.method}`, plus built-in `${uuid()}`, `${now()}`, `${randint(min,max)}` helpers; values extracted from one response can feed the next task's URL, headers, body, or assertions.
 - **Scenario flow without Python.** Declare tasks as `sequence` (default), `weighted`, or `conditional` with `run_if` / `skip_if` predicates; per-task `think_time`, `throttle.rps`, and `retry` (`{transient, flaky, permanent}` budgets) control pacing & resilience without writing wait loops.
 - **Built-in load shapes.** `load_shape="stages"|"spike"|"soak"` with a JSON `shape_config` — no Locust subclass required.
-- **Production-grade reliability.** Adaptive retry with exponential backoff + jitter + per-error-class budgets, sliding-window failure budget / circuit breaker, process supervisor with hard-timeout watchdog, in-process network conditioner (latency / jitter / loss).
+- **Production-grade reliability.** Adaptive retry with exponential backoff + jitter + per-error-class budgets, sliding-window failure budget / circuit breaker and in-run SLA guard that stop a failing test, process supervisor with hard-timeout watchdog, in-process network conditioner (latency / jitter / loss).
 - **SLA gates + regression diff.** `LD_assert_sla` fails CI when latency / failure-rate / request-count rules breach; `LD_diff_runs` compares two SQLite-persisted runs and flags per-name regressions over a tolerance.
 - **Seven report formats.** HTML, JSON, XML, CSV, JUnit XML, percentile-summary JSON, plus optional matplotlib **chart reports** (`latency-over-time` + `RPS-over-time` PNGs via `[charts]` extra).
 - **Four live exporters.** Prometheus HTTP endpoint, InfluxDB line-protocol UDP/HTTP sink, OpenTelemetry OTLP gRPC exporter, **Datadog DogStatsD UDP** sink — all lazily imported and gated by the matching install extra.
@@ -424,7 +424,7 @@ The action executor maps a string command name to a Python callable. Every backe
 | Metrics | `LD_start/stop_prometheus_exporter`, `LD_start/stop_influxdb_sink`, `LD_start/stop_opentelemetry_exporter`, `LD_start/stop_statsd_sink` |
 | Quality / DX | `LD_lint_action`, `LD_lint_action_file`, `LD_export_schema`, `LD_emit_github_annotations` |
 | SLA / regression | `LD_evaluate_sla`, `LD_assert_sla`, `LD_diff_runs` |
-| Reliability | `LD_install_failure_budget`, `LD_uninstall_failure_budget`, `LD_install_network_conditioner`, `LD_uninstall_network_conditioner` |
+| Reliability | `LD_install_failure_budget`, `LD_uninstall_failure_budget`, `LD_install_sla_guard`, `LD_uninstall_sla_guard`, `LD_install_network_conditioner`, `LD_uninstall_network_conditioner` |
 | Dashboard / notify | `LD_start_dashboard`, `LD_stop_dashboard`, `LD_post_slack_summary`, `LD_post_teams_summary` |
 
 Only an allowlist of side-effect-free Python built-ins is a command as well (`SAFE_BUILTINS`, 22 names such as `print`, `len`, `sorted`); anything that runs code, reaches attributes or touches files (`eval`, `exec`, `compile`, `__import__`, `open`, `input`, `getattr`, …) is not.
@@ -657,7 +657,7 @@ Throttle buckets are shared across users by `key`.
 from je_load_density import (
     AdaptiveRetryPolicy, run_with_retry,
     install_failure_budget, install_network_conditioner,
-    with_watchdog,
+    install_sla_guard, with_watchdog,
 )
 
 # Adaptive retry — exponential backoff + jitter + per-error-class budget
@@ -668,9 +668,12 @@ run_with_retry(lambda: do_request(), policy=policy)
 # Per-task retry (declarative)
 # task["retry"] = {"transient": 3, "flaky": 1, "base_delay": 0.2}
 
-# Failure budget — abort the run when 5% of the last 30s fail
-install_failure_budget(threshold=0.05, window_seconds=30,
-                       runner_quit_callback=lambda: env.runner.quit())
+# Failure budget — stop the run when 5% of the last 30s fail
+install_failure_budget(threshold=0.05, window_seconds=30)
+
+# SLA guard — stop the run when p95 stays over 800 ms for 3 checks in a row
+install_sla_guard([{"type": "latency_p95", "value": 800}],
+                  grace_seconds=30, breaches=3)
 
 # Network conditioner — inject latency / jitter / loss
 install_network_conditioner(latency_ms=50, jitter_ms=20, loss_rate=0.01,
@@ -679,6 +682,11 @@ install_network_conditioner(latency_ms=50, jitter_ms=20, loss_rate=0.01,
 # Watchdog — hard-kill a hung CI run
 with_watchdog(lambda: execute_action(action_json), timeout_seconds=600)
 ```
+
+The failure budget and the SLA guard work with both engines and every runner mode. `start_test`
+raises `CircuitOpenError` or `SlaBreachError` after cleaning up, so an action file reports the
+failure, still runs its report actions, and the CLI exits nonzero. On a Locust master they judge
+the statistics its workers send, every three seconds.
 
 ## SLA Gates & Regression Diff
 

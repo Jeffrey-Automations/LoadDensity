@@ -242,6 +242,8 @@ toxiproxy_remove_toxic = _lazy_command(_MODULE_UTILS_CHAOS_TOXIPROXY, "remove_to
 toxiproxy_reset_all = _lazy_command(_MODULE_UTILS_CHAOS_TOXIPROXY, "reset_all")
 trend_runs = _lazy_command("je_load_density.utils.regression.multi_run_trend", "trend_runs")
 uninstall_failure_budget = _lazy_command("je_load_density.utils.reliability.failure_budget", "uninstall_failure_budget")
+install_sla_guard = _lazy_command("je_load_density.utils.sla.sla_guard", "install_sla_guard")
+uninstall_sla_guard = _lazy_command("je_load_density.utils.sla.sla_guard", "uninstall_sla_guard")
 uninstall_network_conditioner = _lazy_command(
     "je_load_density.utils.reliability.network_conditioner", "uninstall_network_conditioner"
 )
@@ -351,6 +353,8 @@ class Executor(ActionExecutor):
             # Reliability
             "LD_install_failure_budget": install_failure_budget,
             "LD_uninstall_failure_budget": uninstall_failure_budget,
+            "LD_install_sla_guard": install_sla_guard,
+            "LD_uninstall_sla_guard": uninstall_sla_guard,
             "LD_install_network_conditioner": install_network_conditioner,
             "LD_uninstall_network_conditioner": uninstall_network_conditioner,
             # Glue

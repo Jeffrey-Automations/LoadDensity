@@ -101,6 +101,7 @@ action JSON → __main__ (run / -e) → read_action_json → Executor.execute_ac
   → _USER_REGISTRY[user] → set_wrapper_<type>_user → locust_wrapper_proxy.user_dict[<type>].configure(...)
   → prepare_env → Locust Environment + runner → <Type>UserWrapper @task → run_scenario / execute_tasks
   → Locust request event → request_hook → test_record_instance
+                         → publish_hook → request_events (exporters, run guards)
   → LD_generate_*_report | LD_evaluate_sla | LD_persist_records
 ```
 
@@ -130,6 +131,8 @@ MCP `load_density.list_executor_commands` tool all read the `LD_*` names from `e
   4. Add `"<proto>_user"` to `_USER_REGISTRY` in `wrapper/start_wrapper/start_test.py`.
   5. Add an extra in `pyproject.toml` (and to `all`), then tests (`test/test_new_user_templates.py`,
      `test/test_proxy_user.py`).
+- **New exporter or guard**: subscribe to `request_events` for an exporter; implement `Guard` and call
+  `install_guard` (`utils/reliability/run_control.py`) for something that may stop the run.
 - **New report**: `utils/generate_report/generate_<fmt>_report.py` reading `test_record_instance` →
   `LD_generate_<fmt>_report` command → facade export → tests.
 - **MCP tool / CLI subcommand**: a `_tool_<name>` handler plus a `_TOOLS` entry (`mcp_server/server.py`);
@@ -159,6 +162,13 @@ CLI execution retains legacy flags and Python executor return shapes, but now re
 CI derives its Docker installation matrix from declared extras, runs isolated installed-wheel capabilities and smoke checks, and gates publishing on the reusable extras workflow. Compose probes measure Redis/MQTT adapter calls after health checks. The etcd adapter prefers etcd3gw (v3 HTTP gateway) while retaining legacy etcd3 support; this avoids incompatible generated protobuf code in the old extra.
 
 Canonical persistence exports `persist_canonical_records(database_path, context)` and `fetch_canonical_records(database_path, run_id)` from `utils.test_record.sqlite_persistence`. Versioned tables are separate from legacy runs; transaction rollback, run-scoped JSON-aware retry conflicts and read-time schema/identity validation preserve the shared contract.
+
+Exporters and run guards subscribe to `utils/metrics/request_events.py`, not to `locust.events`.
+`publish_hook.py` forwards every Locust environment's requests to it and the asyncio engine publishes through
+`engine/event_pump.py`, a bounded queue with its own thread. `create_env` always gives a run its own `Events`
+and copies the listeners callers registered on the global ones. `utils/reliability/run_control.py` is how a
+guard (failure budget, SLA guard) stops a run: engines poll their `RunControl` and raise its error after
+cleanup. A Locust master feeds guards from `worker_report`.
 
 Canonical request records are an opt-in contract supplied by ActionCore's ``request_record``/
 ``request_context`` APIs. ``utils/test_record/contract.py`` adapts legacy results and

@@ -1,21 +1,27 @@
 """
 Sliding-window failure budget / circuit breaker.
 
-Subscribes to Locust's ``events.request`` and tracks the proportion of
-failed requests in a rolling window. Once the failure rate exceeds the
-threshold *and* the window has enough samples, the next request fires
-``runner.quit()`` and raises :class:`CircuitOpenError` on the main
-greenlet.
+Watches the requests of either engine and tracks the share of failed ones in a rolling window.
+Once the rate exceeds the threshold and the window holds enough samples, the running test is
+stopped and ``start_test`` raises :class:`CircuitOpenError`.
 """
 
 import collections
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Deque, Optional
+from typing import Callable, Deque, Iterable, Optional
+
+from je_load_density.utils.reliability.run_control import (
+    RequestSample,
+    RunAbortedError,
+    abort_active_runs,
+    install_guard,
+    remove_guard,
+)
 
 
-class CircuitOpenError(RuntimeError):
+class CircuitOpenError(RunAbortedError, RuntimeError):
     """Raised when the failure budget trips."""
 
 
@@ -25,28 +31,28 @@ class FailureBudget:
     window_seconds: float = 30.0
     min_samples: int = 50
     _events: Deque[tuple] = field(default_factory=collections.deque)
+    _failures: int = 0
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _tripped: bool = False
+    _on_trip: Optional[Callable[[], None]] = None
 
     def record(self, failed: bool, now: Optional[float] = None) -> None:
         timestamp = now if now is not None else time.monotonic()
         with self._lock:
             self._events.append((timestamp, bool(failed)))
+            self._failures += bool(failed)
             self._evict(timestamp)
 
     def _evict(self, now: float) -> None:
         cutoff = now - self.window_seconds
         while self._events and self._events[0][0] < cutoff:
-            self._events.popleft()
+            self._failures -= self._events.popleft()[1]
 
     def failure_rate(self, now: Optional[float] = None) -> float:
         timestamp = now if now is not None else time.monotonic()
         with self._lock:
             self._evict(timestamp)
-            if not self._events:
-                return 0.0
-            failures = sum(1 for _, failed in self._events if failed)
-            return failures / len(self._events)
+            return self._failures / len(self._events) if self._events else 0.0
 
     def sample_count(self) -> int:
         with self._lock:
@@ -64,9 +70,34 @@ class FailureBudget:
     def tripped(self) -> bool:
         return self._tripped
 
+    def reset(self) -> None:
+        """Start a run with an empty window and a closed circuit."""
+        with self._lock:
+            self._events.clear()
+            self._failures = 0
+        self._tripped = False
+
+    def observe(self, samples: Iterable[RequestSample]) -> None:
+        """Record finished requests; stop the run the first time the budget is exceeded."""
+        if self._tripped:
+            return
+        for sample in samples:
+            self.record(sample.failed)
+        if self.is_breached():
+            self.trip()
+            self._stop_run()
+
+    def _stop_run(self) -> None:
+        if self._on_trip is not None:
+            self._on_trip()
+            return
+        abort_active_runs(CircuitOpenError(
+            f"failure rate {self.failure_rate():.1%} over the last {self.window_seconds:g} s "
+            f"exceeded the budget of {self.threshold:.1%}"
+        ))
+
 
 _INSTALLED: Optional[FailureBudget] = None
-_LISTENER: Optional[Callable] = None
 
 
 def install_failure_budget(
@@ -76,49 +107,28 @@ def install_failure_budget(
     runner_quit_callback: Optional[Callable[[], None]] = None,
 ) -> FailureBudget:
     """
-    Subscribe to Locust request events; trip the breaker when the
-    sliding-window failure rate exceeds ``threshold``. The supplied
-    ``runner_quit_callback`` is invoked once on breach.
+    Stop a run whose sliding-window failure rate exceeds ``threshold``.
+
+    The budget starts afresh with each run and stays installed until it is removed. With
+    ``runner_quit_callback`` the callback is called once per run instead, and stopping the
+    run is up to it.
     """
-    global _INSTALLED, _LISTENER
+    global _INSTALLED
     uninstall_failure_budget()
     budget = FailureBudget(threshold=threshold,
                             window_seconds=window_seconds,
-                            min_samples=min_samples)
-
-    def _listener(**kwargs):
-        if budget.tripped:
-            return
-        budget.record(failed=kwargs.get("exception") is not None)
-        if budget.is_breached():
-            budget.trip()
-            if runner_quit_callback is not None:
-                runner_quit_callback()
-
-    try:
-        from locust import events
-        events.request.add_listener(_listener)
-    except ImportError:  # pragma: no cover (locust always installed)
-        pass
-
+                            min_samples=min_samples,
+                            _on_trip=runner_quit_callback)
+    install_guard(budget)
     _INSTALLED = budget
-    _LISTENER = _listener
     return budget
 
 
 def uninstall_failure_budget() -> None:
-    global _INSTALLED, _LISTENER
-    if _LISTENER is not None:
-        try:
-            from locust import events
-            handlers = list(getattr(events.request, "_handlers", []))
-            if _LISTENER in handlers:
-                handlers.remove(_LISTENER)
-                events.request._handlers = handlers
-        except (ImportError, AttributeError):  # pragma: no cover
-            pass
+    global _INSTALLED
+    if _INSTALLED is not None:
+        remove_guard(_INSTALLED)
     _INSTALLED = None
-    _LISTENER = None
 
 
 def current_budget() -> Optional[FailureBudget]:

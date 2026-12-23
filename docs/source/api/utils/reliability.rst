@@ -1,8 +1,8 @@
 Reliability API
 ===============
 
-Four controls let LoadDensity survive unattended CI runs. All live
-under ``je_load_density.utils.reliability`` and are re-exported from
+Five controls let LoadDensity survive unattended CI runs. All but the
+SLA guard (``je_load_density.utils.sla.sla_guard``) live under ``je_load_density.utils.reliability`` and are re-exported from
 the top-level package.
 
 Adaptive retry
@@ -53,15 +53,31 @@ Failure budget
         threshold=0.05,
         window_seconds=30,
         min_samples=50,
-        runner_quit_callback=lambda: env.runner.quit(),
     )
 
 * ``FailureBudget.record(failed)`` records one outcome.
 * ``FailureBudget.failure_rate()`` computes the current rolling rate.
 * ``FailureBudget.is_breached()`` returns ``True`` once
   ``min_samples`` is reached *and* rate > ``threshold``.
-* ``CircuitOpenError`` is the exception type users can raise from
-  their own ``runner_quit_callback``.
+* ``CircuitOpenError`` is what ``start_test`` raises after a breach
+  stopped the run. With ``runner_quit_callback`` the callback is called
+  instead.
+
+SLA guard
+---------
+
+.. code-block:: python
+
+    from je_load_density import SlaBreachError, install_sla_guard, uninstall_sla_guard
+
+    install_sla_guard(
+        [{"type": "latency_p95", "value": 800}],
+        window_seconds=30, min_samples=50, grace_seconds=0, breaches=3,
+    )
+
+``start_test`` raises ``SlaBreachError`` when the rules fail in
+``breaches`` checks in a row. Both errors derive from
+``RunAbortedError``.
 
 Network conditioner
 -------------------
@@ -109,6 +125,8 @@ Action-JSON commands
    * - Command
      - Summary
    * - ``LD_install_failure_budget`` / ``LD_uninstall_failure_budget``
-     - Toggle the sliding-window failure budget listener.
+     - Stop a run whose sliding-window failure rate exceeds the budget.
+   * - ``LD_install_sla_guard`` / ``LD_uninstall_sla_guard``
+     - Stop a run that keeps breaking SLA rules.
    * - ``LD_install_network_conditioner`` / ``LD_uninstall_network_conditioner``
      - Toggle the latency / jitter / loss injector.

@@ -58,6 +58,9 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-03 | 2026-12-23 | A tripped failure budget stops the run; add the in-run SLA guard | #done #reliability #sla #34 | [2026-12](2026-12.md) |
+| U-20261223-02 | 2026-12-23 | One request event channel for both engines and every runner mode | #done #metrics #async #distributed #33 | [2026-12](2026-12.md) |
+| U-20261223-01 | 2026-12-23 | start_test no longer logs credentials | #done #security #32 | [2026-12](2026-12.md) |
 | U-20261212-02 | 2026-12-12 | PySide6 6.12.1 on main to stop the 3.11 GUI exit crash | #incident #ci #gui | [2026-12](2026-12.md) |
 | U-20261212-01 | 2026-12-12 | Dashboard DOM test waits up to 60 s for Node | #bugfix #test #ci | [2026-12](2026-12.md) |
 | U-20261102-01 | 2026-11-02 | Require Python 3.11; stop supporting 3.10 | #migration #deps #ci | [2026-11](2026-11.md) |
@@ -151,7 +154,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 1 |
+| [2026-12.md](2026-12.md) | 2026-12 | 5 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

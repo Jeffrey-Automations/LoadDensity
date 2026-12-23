@@ -82,7 +82,7 @@ LoadDensity(`je_load_density`)從 Locust 封裝起家,逐步成長為完整的�
 - **參數解析器處處可用。** `${var.NAME}`、`${env.NAME}`、`${csv.SOURCE.COL}`、`${db.SOURCE.COL}`、`${faker.method}`,以及內建的 `${uuid()}`、`${now()}`、`${randint(min,max)}` 輔助函式;從某個回應擷取的值,可以餵給下一個 task 的 URL、header、body 或斷言。
 - **無需 Python 的情境流程。** 把 task 宣告成 `sequence`(預設)、`weighted` 或帶 `run_if` / `skip_if` 判斷式的 `conditional`;per-task 的 `think_time`、`throttle.rps` 與 `retry`(`{transient, flaky, permanent}` 預算)不必寫等待迴圈就能控制節奏與韌性。
 - **內建 load shapes。** `load_shape="stages"|"spike"|"soak"` 搭配 JSON `shape_config` — 不需要 Locust subclass。
-- **生產等級的可靠度。** 自適應重試(指數退避 + 抖動 + 每種錯誤類別各自的預算)、滑動視窗失敗預算 / circuit breaker、帶硬性逾時 watchdog 的 process supervisor、in-process 網路條件模擬(latency / jitter / loss)。
+- **生產等級的可靠度。** 自適應重試(指數退避 + 抖動 + 每種錯誤類別各自的預算)、會停止失敗測試的滑動視窗失敗預算 / circuit breaker 與執行中 SLA guard、帶硬性逾時 watchdog 的 process supervisor、in-process 網路條件模擬(latency / jitter / loss)。
 - **SLA gate + 回歸 diff。** 當 latency / failure-rate / request-count 規則破線時,`LD_assert_sla` 會讓 CI 失敗;`LD_diff_runs` 比對兩個持久化到 SQLite 的 run,並標出超過容忍範圍的 per-name 回歸。
 - **七種報告格式。** HTML、JSON、XML、CSV、JUnit XML、百分位摘要 JSON,再加上選用的 matplotlib **chart 報告**(透過 `[charts]` extra 產生 `latency-over-time` 與 `RPS-over-time` PNG)。
 - **四種即時 exporter。** Prometheus HTTP 端點、InfluxDB line-protocol UDP/HTTP sink、OpenTelemetry OTLP gRPC exporter、**Datadog DogStatsD UDP** sink — 全部延遲匯入,並由對應的安裝 extra 控制。
@@ -411,7 +411,7 @@ from je_load_density import (
 | 指標 | `LD_start/stop_prometheus_exporter`、`LD_start/stop_influxdb_sink`、`LD_start/stop_opentelemetry_exporter`、`LD_start/stop_statsd_sink` |
 | 品質 / DX | `LD_lint_action`、`LD_lint_action_file`、`LD_export_schema`、`LD_emit_github_annotations` |
 | SLA / 回歸 | `LD_evaluate_sla`、`LD_assert_sla`、`LD_diff_runs` |
-| 可靠度 | `LD_install_failure_budget`、`LD_uninstall_failure_budget`、`LD_install_network_conditioner`、`LD_uninstall_network_conditioner` |
+| 可靠度 | `LD_install_failure_budget`、`LD_uninstall_failure_budget`、`LD_install_sla_guard`、`LD_uninstall_sla_guard`、`LD_install_network_conditioner`、`LD_uninstall_network_conditioner` |
 | Dashboard / 通知 | `LD_start_dashboard`、`LD_stop_dashboard`、`LD_post_slack_summary`、`LD_post_teams_summary` |
 
 另外只有一份無副作用的 Python 內建函式允許清單也是命令(`SAFE_BUILTINS`,22 個,例如 `print`、`len`、`sorted`);會執行程式碼、存取屬性或碰檔案的(`eval`、`exec`、`compile`、`__import__`、`open`、`input`、`getattr` 等)都不是。
@@ -990,7 +990,7 @@ PR 的 *Files Changed* 檢視中直接看到它們。
 from je_load_density import (
     AdaptiveRetryPolicy, run_with_retry,
     install_failure_budget, install_network_conditioner,
-    with_watchdog,
+    install_sla_guard, with_watchdog,
 )
 
 # Adaptive retry — exponential backoff + jitter + per-error-class budget
@@ -1001,9 +1001,12 @@ run_with_retry(lambda: do_request(), policy=policy)
 # Per-task retry (declarative)
 # task["retry"] = {"transient": 3, "flaky": 1, "base_delay": 0.2}
 
-# Failure budget — abort the run when 5% of the last 30s fail
-install_failure_budget(threshold=0.05, window_seconds=30,
-                       runner_quit_callback=lambda: env.runner.quit())
+# Failure budget — stop the run when 5% of the last 30s fail
+install_failure_budget(threshold=0.05, window_seconds=30)
+
+# SLA guard — stop the run when p95 stays over 800 ms for 3 checks in a row
+install_sla_guard([{"type": "latency_p95", "value": 800}],
+                  grace_seconds=30, breaches=3)
 
 # Network conditioner — inject latency / jitter / loss
 install_network_conditioner(latency_ms=50, jitter_ms=20, loss_rate=0.01,
@@ -1012,6 +1015,10 @@ install_network_conditioner(latency_ms=50, jitter_ms=20, loss_rate=0.01,
 # Watchdog — hard-kill a hung CI run
 with_watchdog(lambda: execute_action(action_json), timeout_seconds=600)
 ```
+
+失敗預算與 SLA guard 適用於兩種引擎與所有 runner 模式。`start_test` 會在清理後拋出
+`CircuitOpenError` 或 `SlaBreachError`,因此動作檔會記錄這次失敗、照樣執行後面的報告動作,
+而 CLI 以非零狀態結束。在 Locust master 上,它們依據 worker 每三秒送回的統計判斷。
 
 ## 即時 Dashboard
 

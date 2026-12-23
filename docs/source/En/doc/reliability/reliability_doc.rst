@@ -4,7 +4,7 @@ Reliability
 Overview
 --------
 
-Four reliability controls let LoadDensity run unattended in CI without
+Five reliability controls let LoadDensity run unattended in CI without
 turning into a flake factory:
 
 * **Adaptive retry** — exponential backoff + jitter + per-error-class
@@ -12,6 +12,8 @@ turning into a flake factory:
   immediately.
 * **Failure budget / circuit breaker** — sliding-window error rate;
   the run aborts itself if a regression starts cascading.
+* **SLA guard** — checks SLA rules every second while the test runs and
+  stops it once they stay broken.
 * **Network conditioner** — inject latency / jitter / loss per task
   without kernel ``tc`` or external proxies.
 * **Process supervisor** — kill orphan Locust / gevent workers and
@@ -60,12 +62,43 @@ Failure budget
         threshold=0.05,        # >5% errors
         window_seconds=30,     # …in the last 30s
         min_samples=50,        # …once at least 50 requests have run
-        runner_quit_callback=lambda: env.runner.quit(),
     )
 
-Tripping fires the ``runner_quit_callback`` once; subsequent failures
-are ignored. ``current_budget()`` returns the active sub-system for
-inspection.
+A tripped budget stops the running test. ``start_test`` cleans up and
+raises ``CircuitOpenError``; the records made until then are kept, so an
+action file still runs its report actions and the CLI exits nonzero. The
+budget starts afresh with each run and stays installed until
+``uninstall_failure_budget()``. It works with both engines and every
+runner mode; on a Locust master it judges the statistics its workers
+send, every three seconds.
+
+Pass ``runner_quit_callback`` to take over: the callback is called once
+per run, and stopping the run is then up to it. ``current_budget()``
+returns the installed budget for inspection.
+
+SLA guard
+---------
+
+.. code-block:: python
+
+    from je_load_density import install_sla_guard
+
+    install_sla_guard(
+        [{"type": "latency_p95", "value": 800},
+         {"type": "failure_rate", "value": 0.02}],
+        window_seconds=30,     # judge the last 30s
+        min_samples=50,        # …once they hold 50 requests
+        grace_seconds=30,      # ignore the ramp-up
+        breaches=3,            # stop after 3 failed checks in a row
+    )
+
+The rules take the same form as ``evaluate_sla``'s. ``requests`` rules
+are refused, because a count cannot be judged before the end;
+``latency_mean`` needs a ``name`` and ``failure_rate`` takes none. When
+the rules stay broken, ``start_test`` raises ``SlaBreachError``. Remove
+the guard with ``uninstall_sla_guard()``. On a master, the workers'
+reports do not tell which latency belonged to a failed request, so
+per-name percentiles are approximate there.
 
 Network conditioner
 -------------------
@@ -116,7 +149,9 @@ Action JSON commands
    * - Command
      - Summary
    * - ``LD_install_failure_budget``
-     - Subscribe to Locust request events with a sliding-window budget.
+     - Stop a run whose sliding-window failure rate exceeds the budget.
+   * - ``LD_install_sla_guard`` / ``LD_uninstall_sla_guard``
+     - Stop a run that keeps breaking SLA rules.
    * - ``LD_uninstall_failure_budget``
      - Detach the budget listener.
    * - ``LD_install_network_conditioner``

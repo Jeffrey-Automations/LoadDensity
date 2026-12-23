@@ -150,6 +150,7 @@ def record_attempt(attempt: Attempt, run) -> None:
     legacy.append(attempt.entry)
     record_request(attempt.entry, "failed" if failed else "passed")
     (run.failures if failed else run.successes).append(attempt.entry)
+    run.events.publish(attempt.entry, attempt.error)
 
 
 def retry_policy(config: dict) -> AdaptiveRetryPolicy:

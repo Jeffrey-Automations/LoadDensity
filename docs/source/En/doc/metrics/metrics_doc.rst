@@ -4,9 +4,29 @@ Metrics Exporters
 Overview
 --------
 
-LoadDensity ships three observability sinks that hook into Locust's
-``request`` event and emit per-request metrics. All three are loaded
-lazily and ship as optional extras.
+LoadDensity ships three observability sinks that emit per-request
+metrics. All three are loaded lazily and ship as optional extras.
+
+Every exporter reads one channel,
+``je_load_density.utils.metrics.request_events.request_events``, which
+both engines publish to: Locust in every runner mode, with or without a
+``run_context``, and asyncio. In distributed runs the requests happen on
+the workers, so start the exporter in each worker process; the master
+sends no requests of its own. The asyncio engine hands events to a
+separate thread: an exporter that cannot keep up loses events, with a
+warning in the log, instead of slowing the requests down.
+
+Subscribe your own listener the same way. It receives the keywords of
+Locust's ``request`` event:
+
+.. code-block:: python
+
+    from je_load_density.utils.metrics.request_events import request_events
+
+    def on_request(name, response_time, exception, **_event):
+        ...
+
+    request_events.subscribe(on_request)
 
 Prometheus
 ----------

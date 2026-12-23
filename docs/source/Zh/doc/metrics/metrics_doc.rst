@@ -4,7 +4,20 @@
 概觀
 ----
 
-LoadDensity 內含三個可觀測性 sink，掛上 Locust 的 ``request`` 事件，逐請求送出指標。三者皆 lazy load，並以選用 extras 提供。
+LoadDensity 內含三個可觀測性 sink，逐請求送出指標。三者皆 lazy load，並以選用 extras 提供。
+
+所有 exporter 都讀取同一個通道 ``je_load_density.utils.metrics.request_events.request_events``，兩種引擎都會發佈到這裡：Locust 的每種 runner 模式（不論有無 ``run_context``）與 asyncio。分散式測試的請求發生在 worker，因此要在每個 worker 行程啟動 exporter；master 本身不送請求。asyncio 引擎會把事件交給另一個執行緒：跟不上的 exporter 會漏掉事件並在 log 留下警告，而不會拖慢請求。
+
+自訂監聽器也用同樣方式訂閱，會收到 Locust ``request`` 事件的關鍵字參數：
+
+.. code-block:: python
+
+    from je_load_density.utils.metrics.request_events import request_events
+
+    def on_request(name, response_time, exception, **_event):
+        ...
+
+    request_events.subscribe(on_request)
 
 Prometheus
 ----------

@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 
 from je_load_density.engine.async_config import number, shape_target, validate_shape, validate_tasks
 from je_load_density.engine.async_http import AsyncThrottle, UserClientPool, execute_step
+from je_load_density.engine.event_pump import EventPump
 from je_load_density.utils.generate_report.generate_summary_report import build_summary
 from je_load_density.utils.parameterization import (
     get_resolver,
@@ -16,6 +17,7 @@ from je_load_density.utils.parameterization import (
     register_variables,
     use_resolver,
 )
+from je_load_density.utils.reliability.run_control import controlled_run
 from je_load_density.wrapper.user_template.scenario_runner import _condition_passes, _pick_weighted
 
 _OPTIONS = frozenset(
@@ -70,6 +72,7 @@ class AsyncRunHandle:
         self._throttles = {}
         self.resolver = get_resolver().fork()
         self._warm_pool = None
+        self.events = EventPump()
 
     def _configure(self, options: dict) -> None:
         unknown = set(options) - _OPTIONS
@@ -169,6 +172,17 @@ class AsyncRunHandle:
             await self._warm_pool.client(transport)
 
     async def _execute(self) -> dict:
+        with controlled_run() as self._control:
+            try:
+                await self._run()
+            finally:
+                await self.events.close()
+        if self._control.aborted:
+            self.state = "aborted"
+        self._control.raise_if_aborted()
+        return self.snapshot()
+
+    async def _run(self) -> None:
         primary_failure = False
         resources = AsyncExitStack()
         scope = nullcontext()
@@ -210,7 +224,6 @@ class AsyncRunHandle:
             finally:
                 await resources.aclose()
                 self.finished = time.monotonic()
-        return self.snapshot()
 
     def _stop_workers(self, workers: list) -> None:
         self._retiring.update(workers)
@@ -248,7 +261,7 @@ class AsyncRunHandle:
             self._check_workers()
             now = time.monotonic()
             elapsed = now - self.started
-            if elapsed >= self.duration:
+            if elapsed >= self.duration or self._control.aborted:
                 return
             callback = self.options.get("stop_requested")
             if callback is not None and callback():

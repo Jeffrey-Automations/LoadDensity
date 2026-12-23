@@ -1,6 +1,7 @@
 from typing import Any, Dict, Optional
 
 from je_load_density.utils.logging.loggin_instance import load_density_logger
+from je_load_density.utils.logging.run_description import describe_run
 from je_load_density.wrapper.create_locust_env.create_locust_env import prepare_env
 from je_load_density.wrapper.user_template.amqp_user_template import (
     AmqpUserWrapper,
@@ -280,9 +281,8 @@ def start_test(
     """
     distributed = _pop_distributed_config(kwargs)
     load_density_logger.info(
-        f"start_test, user_detail_dict={user_detail_dict}, user_count={user_count}, "
-        f"spawn_rate={spawn_rate}, test_time={test_time}, web_ui_dict={web_ui_dict}, "
-        f"runner_mode={runner_mode}, distributed={distributed}, params={kwargs}"
+        f"start_test, {describe_run(user_detail_dict, kwargs)}, user_count={user_count}, "
+        f"spawn_rate={spawn_rate}, test_time={test_time}, runner_mode={runner_mode}, distributed={distributed}"
     )
 
     user_type = user_detail_dict.get("user", "fast_http_user")

@@ -251,6 +251,10 @@ if TYPE_CHECKING:
     from je_load_density.utils.security.ssrf_checks import render_ssrf_tasks as render_ssrf_tasks
     from je_load_density.utils.sla.sla_gates import assert_sla as assert_sla
     from je_load_density.utils.sla.sla_gates import evaluate_sla as evaluate_sla
+    from je_load_density.utils.reliability.run_control import RunAbortedError as RunAbortedError
+    from je_load_density.utils.sla.sla_guard import SlaBreachError as SlaBreachError
+    from je_load_density.utils.sla.sla_guard import install_sla_guard as install_sla_guard
+    from je_load_density.utils.sla.sla_guard import uninstall_sla_guard as uninstall_sla_guard
     from je_load_density.utils.socket_server.load_density_socket_server import (
         start_load_density_socket_server as start_load_density_socket_server,
     )
@@ -270,6 +274,7 @@ if TYPE_CHECKING:
 _MODULE_UTILS_RELIABILITY_ADAPTIVE_RETRY = "je_load_density.utils.reliability.adaptive_retry"
 _MODULE_UTILS_RELIABILITY_FAILURE_BUDGET = "je_load_density.utils.reliability.failure_budget"
 _MODULE_UTILS_RELIABILITY_NETWORK_CONDITIONER = "je_load_density.utils.reliability.network_conditioner"
+_MODULE_UTILS_SLA_SLA_GUARD = "je_load_density.utils.sla.sla_guard"
 _MODULE_UTILS_AUTH_OAUTH2 = "je_load_density.utils.auth.oauth2"
 _MODULE_UTILS_THROTTLE_RPS_THROTTLE = "je_load_density.utils.throttle.rps_throttle"
 _MODULE_UTILS_LOAD_SHAPES_SHAPES = "je_load_density.utils.load_shapes.shapes"
@@ -548,6 +553,10 @@ _EXPORTS = {
     "translate": (_MODULE_UTILS_DX_I18N, "t"),
     "trend_runs": ("je_load_density.utils.regression.multi_run_trend", "trend_runs"),
     "uninstall_failure_budget": (_MODULE_UTILS_RELIABILITY_FAILURE_BUDGET, "uninstall_failure_budget"),
+    "RunAbortedError": ("je_load_density.utils.reliability.run_control", "RunAbortedError"),
+    "SlaBreachError": (_MODULE_UTILS_SLA_SLA_GUARD, "SlaBreachError"),
+    "install_sla_guard": (_MODULE_UTILS_SLA_SLA_GUARD, "install_sla_guard"),
+    "uninstall_sla_guard": (_MODULE_UTILS_SLA_SLA_GUARD, "uninstall_sla_guard"),
     "uninstall_network_conditioner": (
         _MODULE_UTILS_RELIABILITY_NETWORK_CONDITIONER,
         "uninstall_network_conditioner",
@@ -644,6 +653,10 @@ __all__ = [
     "CircuitOpenError",
     "install_failure_budget",
     "uninstall_failure_budget",
+    "RunAbortedError",
+    "SlaBreachError",
+    "install_sla_guard",
+    "uninstall_sla_guard",
     "NetworkConditioner",
     "install_network_conditioner",
     "uninstall_network_conditioner",

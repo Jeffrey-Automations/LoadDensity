@@ -80,6 +80,7 @@
               "LD_index_catalog",
               "LD_install_failure_budget",
               "LD_install_network_conditioner",
+              "LD_install_sla_guard",
               "LD_issue_share_link",
               "LD_jmeter_to_action_json",
               "LD_jmeter_to_tasks",
@@ -160,6 +161,7 @@
               "LD_trend_runs",
               "LD_uninstall_failure_budget",
               "LD_uninstall_network_conditioner",
+              "LD_uninstall_sla_guard",
               "LD_verify_share_link",
               "LD_write_action_toml",
               "LD_write_action_yaml"
@@ -261,6 +263,7 @@
                   "LD_index_catalog",
                   "LD_install_failure_budget",
                   "LD_install_network_conditioner",
+                  "LD_install_sla_guard",
                   "LD_issue_share_link",
                   "LD_jmeter_to_action_json",
                   "LD_jmeter_to_tasks",
@@ -341,6 +344,7 @@
                   "LD_trend_runs",
                   "LD_uninstall_failure_budget",
                   "LD_uninstall_network_conditioner",
+                  "LD_uninstall_sla_guard",
                   "LD_verify_share_link",
                   "LD_write_action_toml",
                   "LD_write_action_yaml"

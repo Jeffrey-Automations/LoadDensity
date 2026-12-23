@@ -13,9 +13,11 @@ from locust.log import setup_logging
 from locust.stats import stats_history, stats_printer
 
 from je_load_density.utils.logging.loggin_instance import load_density_logger
+from je_load_density.utils.reliability.run_control import RunControl, controlled_run, observe_worker_report
 from je_load_density.wrapper.distributed_config import DistributedConfig, NativeHeartbeatScope
 from je_load_density.wrapper.distributed_health import DistributedHealth
-from je_load_density.wrapper.event.request_hook import request_hook  # noqa: F401 — register the selected Locust path
+from je_load_density.wrapper.event import publish_hook  # noqa: F401 - publish this engine's requests
+from je_load_density.wrapper.event.request_hook import request_hook
 
 setup_logging("INFO", None)
 
@@ -43,6 +45,7 @@ def prepare_env(
     ``on_environment(env)`` runs before the ready gate in the execution thread.
     ``stop_requested()`` cooperatively cancels startup or running work.
     This function owns and closes the environment's resources before returning.
+    A failure budget or SLA guard that stops the run raises its error after that cleanup.
     Callback errors propagate to the caller after cleanup, including during ramp-up.
     """
     master_bind_host = kwargs.pop("master_bind_host", "*")
@@ -59,26 +62,33 @@ def prepare_env(
 
     load_density_logger.info(
         f"prepare_env mode={runner_mode}, user_class={user_class}, user_count={user_count}, "
-        f"spawn_rate={spawn_rate}, test_time={test_time}, web_ui_dict={web_ui_dict}, "
+        f"spawn_rate={spawn_rate}, test_time={test_time}, web_ui={web_ui_dict is not None}, "
         f"load_shape={load_shape}"
     )
 
-    env = create_env(user_class, runner_mode=runner_mode,
-                     master_bind_host=master_bind_host, master_bind_port=master_bind_port,
-                     master_host=master_host, master_port=master_port,
-                     load_shape=load_shape, shape_config=shape_config, run_context=run_context,
-                     **kwargs)
-    try:
-        if not _prepare_start(env, runner_mode, config, stop_requested, on_environment):
-            return env
-        if runner_mode != "worker":
-            if not _start_controller_load(env, user_count, spawn_rate, web_ui_dict, test_time):
-                return env
-        env.runner.greenlet.join()
-        _raise_cancellation_error(env)
-    finally:
-        cleanup_env(env)
+    with controlled_run() as control:
+        env = create_env(user_class, runner_mode=runner_mode,
+                         master_bind_host=master_bind_host, master_bind_port=master_bind_port,
+                         master_host=master_host, master_port=master_port,
+                         load_shape=load_shape, shape_config=shape_config, run_context=run_context,
+                         **kwargs)
+        try:
+            if _prepare_start(env, runner_mode, config, _stop_condition(control, stop_requested), on_environment) and (
+                    runner_mode == "worker"
+                    or _start_controller_load(env, user_count, spawn_rate, web_ui_dict, test_time)):
+                env.runner.greenlet.join()
+                _raise_cancellation_error(env)
+        finally:
+            cleanup_env(env)
+    control.raise_if_aborted()
     return env
+
+
+def _stop_condition(control: RunControl, stop_requested):
+    """Combine the caller's stop callback with the guards that may abort this run."""
+    if stop_requested is None:
+        return lambda: control.aborted
+    return lambda: control.aborted or stop_requested()
 
 
 def _prepare_start(env: Environment, runner_mode: str, config: DistributedConfig,
@@ -86,15 +96,14 @@ def _prepare_start(env: Environment, runner_mode: str, config: DistributedConfig
     """Notify the caller, satisfy master readiness, then start cancellation observation."""
     if on_environment is not None:
         on_environment(env)
-    if stop_requested is not None and stop_requested():
+    if stop_requested():
         return False
     if runner_mode == "master":
         _wait_for_workers(env, max(1, config.expected_workers), timeout=config.startup_timeout,
                           policy=config.startup_policy, stop_requested=stop_requested)
-        if stop_requested is not None and stop_requested():
+        if stop_requested():
             return False
-    if stop_requested is not None:
-        env.load_density_tasks.spawn(_watch_cancel, env, stop_requested)
+    env.load_density_tasks.spawn(_watch_cancel, env, stop_requested)
     return True
 
 
@@ -152,7 +161,7 @@ def create_env(
     run_context = kwargs.pop("run_context", None)
     distributed_records = kwargs.pop("distributed_records", False)
     delivery = _delivery_options(runner_mode, run_context, distributed_records, kwargs)
-    another_event = _request_events(another_event, runner_mode, run_context, distributed_records)
+    another_event = _request_events(another_event, run_context, distributed_records)
     options = None
     scope = None
     if runner_mode != "local" or shape_class is not None:
@@ -175,6 +184,7 @@ def create_env(
         if runner_mode == "master":
             env.distributed_health = DistributedHealth(env, config)
             env.load_density_tasks.spawn(env.distributed_health.monitor)
+            env.events.worker_report.add_listener(observe_worker_report)
         if delivery is not None:
             from je_load_density.wrapper.distributed_records import attach_delivery
             attach_delivery(env, delivery)
@@ -197,16 +207,27 @@ def _delivery_options(mode, context, enabled, options):
     return delivery_options(mode, context, enabled, options)
 
 
-def _request_events(selected, mode, context, delivery):
+def _request_events(selected, context, delivery):
     if delivery and context is not None:
         raise ValueError("workers receive canonical run identity from their master")
     if context is not None and selected is not events:
         raise ValueError("a canonical run context requires an isolated default event environment")
     if selected is not events:
         return selected
-    if mode == "local" and context is None:
-        return selected
+    return _isolated_events(context, delivery)
+
+
+def _isolated_events(context, delivery) -> Events:
+    """Give one run its own hooks, carrying over the listeners registered on Locust's global events.
+
+    Locust adds its own bookkeeping listeners to whatever events an environment uses. On the global
+    events those would pile up and keep updating the statistics of runs that are over.
+    """
     isolated = Events()
+    for name, hook in vars(events).items():
+        for listener in hook._handlers:
+            if listener is not request_hook and not str(getattr(listener, "__module__", "")).startswith("locust."):
+                getattr(isolated, name).add_listener(listener)
     if not delivery:
         isolated.request.add_listener(partial(request_hook, record_run=context))
     return isolated

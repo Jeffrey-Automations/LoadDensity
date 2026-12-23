@@ -4,18 +4,19 @@
 概觀
 ----
 
-四項可靠度控制讓 LoadDensity 能在 CI 無人值守跑而不變成「flake 工廠」:
+五項可靠度控制讓 LoadDensity 能在 CI 無人值守跑而不變成「flake 工廠」:
 
 * **自適應重試** — 指數退避 + 抖動 + per-error-class 預算;短暫抖動會
   自動回復,真正的 bug 立刻暴露。
 * **失敗預算 / Circuit breaker** — 滑動視窗錯誤率;一旦回歸開始連鎖,
   整次測試會自我中止。
+* **SLA guard** — 測試執行時每秒檢查 SLA 規則,持續破線就停止測試。
 * **網路條件器** — per task 注入延遲 / 抖動 / 丟包,無需 kernel ``tc``
   或外部 proxy。
 * **Process supervisor** — 殺死殭屍的 Locust / gevent worker,並對任意
   callable 套上硬牆鐘超時。
 
-四者彼此獨立,任意搭配即可;皆位於
+五者彼此獨立,任意搭配即可;皆位於
 ``je_load_density.utils.reliability``。
 
 自適應重試
@@ -56,10 +57,38 @@ action JSON 內 per-task 宣告:
         threshold=0.05,        # 錯誤率 > 5%
         window_seconds=30,     # ...近 30 秒內
         min_samples=50,        # ...且至少 50 筆請求
-        runner_quit_callback=lambda: env.runner.quit(),
     )
 
-被觸發後僅呼叫一次 ``runner_quit_callback``,之後的失敗會被忽略。
+預算被觸發時會停止執行中的測試。``start_test`` 清理後拋出
+``CircuitOpenError``;之前的紀錄都會保留,所以動作檔照樣執行後面的報告
+動作,CLI 則以非零狀態結束。預算在每次測試開始時重新計算,並持續安裝到
+呼叫 ``uninstall_failure_budget()`` 為止。兩種引擎與所有 runner 模式都
+適用;在 Locust master 上依據 worker 每三秒送回的統計判斷。
+
+若傳入 ``runner_quit_callback``,每次測試只呼叫它一次,是否停止測試就由
+它決定。``current_budget()`` 傳回目前安裝的預算供檢視。
+
+SLA guard
+---------
+
+.. code-block:: python
+
+    from je_load_density import install_sla_guard
+
+    install_sla_guard(
+        [{"type": "latency_p95", "value": 800},
+         {"type": "failure_rate", "value": 0.02}],
+        window_seconds=30,     # 判斷近 30 秒
+        min_samples=50,        # ...且至少 50 筆請求
+        grace_seconds=30,      # 忽略 ramp-up
+        breaches=3,            # 連續 3 次檢查失敗才停止
+    )
+
+規則格式與 ``evaluate_sla`` 相同。``requests`` 規則會被拒絕,因為總數在
+測試結束前無法判斷;``latency_mean`` 必須指定 ``name``,``failure_rate``
+則不可指定。規則持續破線時,``start_test`` 拋出 ``SlaBreachError``。以
+``uninstall_sla_guard()`` 移除。在 master 上,worker 的回報不會說明哪個
+延遲屬於失敗的請求,因此 per-name 百分位數是近似值。
 
 網路條件器
 ----------
