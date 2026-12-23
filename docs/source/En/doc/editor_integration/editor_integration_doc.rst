@@ -12,7 +12,7 @@ get the same feedback loop as application developers:
 * **JSON Schema export** — Draft 2020-12 schema enumerating every
   registered ``LD_*`` command.
 * **LSP server** — completion + diagnostics over stdio.
-* **VS Code extension skeleton** — wraps the LSP for VS Code 1.85+.
+* **VS Code extension skeleton** — wraps the LSP for VS Code 1.91+.
 * **Composite GitHub Action** — install, lint, run, annotate.
 * **pre-commit hook** — lint every action JSON before commit.
 

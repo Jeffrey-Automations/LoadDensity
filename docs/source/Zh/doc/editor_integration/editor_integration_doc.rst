@@ -11,7 +11,7 @@ LoadDensity 附帶一組整合工具,讓寫 action JSON 的人享有與 app 開�
   missing tasks、oversize body、invalid shape)
 * **JSON Schema 匯出** — Draft 2020-12,列舉所有 ``LD_*`` 指令
 * **LSP server** — stdio 上的 completion + diagnostics
-* **VS Code 擴充套件骨架** — 包裝 LSP,VS Code 1.85+
+* **VS Code 擴充套件骨架** — 包裝 LSP,VS Code 1.91+
 * **Composite GitHub Action** — install、lint、run、annotate
 * **pre-commit hook** — commit 前 lint 每個 action JSON
 

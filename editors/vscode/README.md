@@ -40,4 +40,4 @@ to whatever `python` is on `PATH`.
 
 * The `je_load_density` Python package importable from the configured
   interpreter.
-* VS Code 1.85+.
+* VS Code 1.91+.
