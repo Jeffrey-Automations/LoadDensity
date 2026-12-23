@@ -1,8 +1,9 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.utils.logging.run_description import describe_run
 from je_load_density.wrapper.create_locust_env.create_locust_env import prepare_env
+from je_load_density.wrapper.user_mix import build_user_mix
 from je_load_density.wrapper.user_template.amqp_user_template import (
     AmqpUserWrapper,
     set_wrapper_amqp_user,
@@ -252,6 +253,21 @@ def _pop_distributed_config(kwargs: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _user_classes(user_detail: Dict[str, Any], options: Dict[str, Any]) -> List[type]:
+    """Configure the user type, or every entry of ``users``, and return the classes Locust runs."""
+    if "users" in user_detail:
+        if "user" in user_detail:
+            raise ValueError("Give either user or users, not both")
+        return build_user_mix(user_detail["users"], _USER_REGISTRY, options)
+    user_type = user_detail.get("user", "fast_http_user")
+    user = _USER_REGISTRY.get(user_type)
+    if user is None:
+        raise ValueError(f"Unsupported user type: {user_type}")
+    host = user_detail.get("host") or user_detail.get("base_url")
+    user["init"](user_detail, **({"host": host, **options} if host else options))
+    return [user["actually_user"]]
+
+
 def start_test(
     user_detail_dict: Dict[str, Any],
     user_count: int = 50,
@@ -265,6 +281,9 @@ def start_test(
 ) -> Dict[str, Any]:
     """
     啟動壓力測試。Start load test.
+
+    ``user_detail_dict`` names one type, ``{"user": "http_user"}``, or a mix:
+    ``{"users": [{"user": "http_user", "weight": 8, "tasks": [...]}, ...]}``.
 
     ``runner_mode`` is ``"local"`` | ``"master"`` | ``"worker"``.
     Distributed-mode fields (``master_bind_host`` / ``master_bind_port`` /
@@ -285,18 +304,8 @@ def start_test(
         f"spawn_rate={spawn_rate}, test_time={test_time}, runner_mode={runner_mode}, distributed={distributed}"
     )
 
-    user_type = user_detail_dict.get("user", "fast_http_user")
-    user = _USER_REGISTRY.get(user_type)
-    if user is None:
-        raise ValueError(f"Unsupported user type: {user_type}")
-
-    actually_user = user["actually_user"]
-    init_function = user["init"]
-
-    init_function(user_detail_dict, **kwargs)
-
     env = prepare_env(
-        user_class=actually_user,
+        user_class=_user_classes(user_detail_dict, kwargs),
         user_count=user_count,
         spawn_rate=spawn_rate,
         test_time=test_time,

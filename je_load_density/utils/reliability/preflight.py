@@ -64,9 +64,29 @@ def check_targets(targets: Iterable[Target], timeout: float = DEFAULT_TIMEOUT_SE
         raise PreflightError("Preflight failed, the test was not started. " + "; ".join(problems))
 
 
-def preflight(option: Any, user_detail: Mapping[str, Any], tasks: Any, *, engine: str = "locust",
+@dataclass(frozen=True)
+class Workload:
+    """The tasks of one user type, and the host its relative URLs belong to."""
+
+    user: str
+    tasks: Any
+    host: str = ""
+
+
+def describe_workloads(user_detail: Mapping[str, Any], options: Mapping[str, Any]) -> list[Workload]:
+    """List what the arguments of ``start_test`` make users do."""
+    entries = user_detail.get("users", [user_detail])
+    return [
+        Workload(str(entry.get("user", "fast_http_user")), entry.get("tasks", options.get("tasks")),
+                 str(entry.get("host") or entry.get("base_url") or options.get("host")
+                     or options.get("base_url") or ""))
+        for entry in (entries if isinstance(entries, list) else []) if isinstance(entry, Mapping)
+    ]
+
+
+def preflight(option: Any, workloads: Iterable[Workload], *, engine: str = "locust",
               variables: Mapping[str, Any] | None = None) -> None:
-    """Check the hosts of ``tasks`` as ``start_test(preflight=...)`` asks for.
+    """Check the hosts of ``workloads`` as ``start_test(preflight=...)`` asks for.
 
     ``option`` is ``True`` or a mapping with ``targets`` (URLs to check instead of the ones in the
     tasks) and ``timeout`` (seconds per target). A host that depends on CSV, database or other
@@ -79,8 +99,11 @@ def preflight(option: Any, user_detail: Mapping[str, Any], tasks: Any, *, engine
     with use_resolver(resolver):
         register_variables(dict(variables or {}))
     explicit = settings.get("targets")
-    steps = [{"url": url} for url in explicit] if explicit else _steps(tasks)
-    targets = _collect(steps, user_detail, engine, resolver)
+    if explicit:
+        first = next(iter(workloads), Workload("fast_http_user", None))
+        workloads = [Workload(first.user, [{"url": url} for url in explicit])]
+    targets = list(dict.fromkeys(target for workload in workloads
+                                 for target in _collect(workload, engine, resolver)))
     if not targets:
         raise PreflightError("Preflight found no host it can check; name them in preflight.targets, "
                              'for example {"targets": ["tcp://broker.example:1883"]}')
@@ -105,13 +128,11 @@ def _steps(tasks: Any) -> list[Mapping[str, Any]]:
     return [task for task in _coerce_tasks_payload(tasks)["tasks"] if isinstance(task, Mapping)]
 
 
-def _collect(steps: Iterable[Mapping[str, Any]], user_detail: Mapping[str, Any], engine: str,
-             resolver: ParameterResolver) -> list[Target]:
-    user = str(user_detail.get("user", "fast_http_user"))
-    base = str(user_detail.get("host") or user_detail.get("base_url") or "")
-    trust = _Trust(engine, user)
+def _collect(workload: Workload, engine: str, resolver: ParameterResolver) -> list[Target]:
+    trust = _Trust(engine, workload.user)
+    base = workload.host or trust.default_base
     targets: dict[tuple, Target] = {}
-    for step in steps:
+    for step in _steps(workload.tasks):
         written = step.get("request_url") or step.get("url")
         url = resolver.resolve_static(urljoin(base, written)) if isinstance(written, str) else None
         proxy = resolver.resolve_static(step["proxy"]) if isinstance(step.get("proxy"), str) else None
@@ -133,6 +154,7 @@ class _Trust:
         self.http = self.native or user in _HTTP_USERS
         # Locust's fast client reads no proxy settings and accepts every certificate.
         self.fast = not self.native and user == "fast_http_user"
+        self.default_base = "http://localhost" if self.http and not self.native else ""
 
     def target(self, url: str, step: Mapping[str, Any], proxy: str | None) -> Target | None:
         proxy = proxy if self.native else None

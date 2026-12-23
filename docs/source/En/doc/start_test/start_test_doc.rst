@@ -54,6 +54,35 @@ Supported user types
    * - ``socket_user``
      - Raw TCP / UDP send-recv.
 
+``host`` in ``user_detail_dict`` (or as an argument) is what relative URLs of
+``http_user`` and ``fast_http_user`` are added to; the default is
+``http://localhost``.
+
+Mixed workload
+--------------
+
+``users`` runs several kinds of users in one test, also several of the same
+type:
+
+.. code-block:: json
+
+    ["LD_start_test", {"user_count": 100, "test_time": 300, "user_detail_dict": {"users": [
+      {"user": "http_user", "weight": 7, "host": "https://shop.example",
+       "tasks": [{"method": "get", "request_url": "/search"}]},
+      {"user": "http_user", "weight": 2, "host": "https://shop.example",
+       "tasks": [{"method": "post", "request_url": "/checkout", "json": {"cart": 1}}]},
+      {"user": "websocket_user", "weight": 1, "tasks": ["..."]}]}}]
+
+``weight`` is a positive integer, 1 unless given: with 100 users the example
+runs 70, 20 and 10. An entry takes the settings that ``start_test`` takes for
+one user type, such as ``tasks``, ``host`` or ``connection``. Settings given
+to ``start_test`` itself apply to every entry that does not set its own.
+``variables``, ``csv_sources`` and ``db_sources`` are shared by all users, so
+an entry cannot set them.
+
+A mix needs ``engine="locust"``. In distributed runs give the master and the
+workers the same ``users`` list, because Locust matches the entries by name.
+
 prepare_env
 -----------
 

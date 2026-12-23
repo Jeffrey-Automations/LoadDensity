@@ -55,7 +55,7 @@ class ProtocolUserBase(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get(self._proxy_key)
+        proxy_user = locust_wrapper_proxy.get_user(self._proxy_key)
         if not proxy_user or not proxy_user.tasks:
             return
         tasks = proxy_user.tasks
@@ -80,7 +80,7 @@ def make_setter(proxy_key: str, user_cls: type) -> Callable[..., type]:
             register_variables(kwargs["variables"])
         if isinstance(kwargs.get("csv_sources"), list):
             register_csv_sources(kwargs["csv_sources"])
-        locust_wrapper_proxy.user_dict.get(proxy_key).configure(user_detail_dict, **kwargs)
+        locust_wrapper_proxy.get_user(proxy_key).configure(user_detail_dict, **kwargs)
         return user_cls
 
     return _setter

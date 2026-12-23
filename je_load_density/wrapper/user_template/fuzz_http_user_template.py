@@ -35,7 +35,7 @@ def set_wrapper_fuzz_http_user(user_detail_dict: Dict[str, Any], **kwargs) -> ty
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("fuzz_http_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("fuzz_http_user").configure(user_detail_dict, **kwargs)
     return FuzzHttpUserWrapper
 
 
@@ -78,7 +78,7 @@ class FuzzHttpUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("fuzz_http_user")
+        proxy_user = locust_wrapper_proxy.get_user("fuzz_http_user")
         if not proxy_user or not proxy_user.tasks:
             return
         tasks = proxy_user.tasks

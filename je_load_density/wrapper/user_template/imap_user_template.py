@@ -38,7 +38,7 @@ def set_wrapper_imap_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("imap_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("imap_user").configure(user_detail_dict, **kwargs)
     return ImapUserWrapper
 
 
@@ -140,7 +140,7 @@ class ImapUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("imap_user")
+        proxy_user = locust_wrapper_proxy.get_user("imap_user")
         if not proxy_user or not proxy_user.tasks:
             return
         tasks = proxy_user.tasks

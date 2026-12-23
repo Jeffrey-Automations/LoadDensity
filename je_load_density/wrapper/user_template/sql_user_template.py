@@ -30,7 +30,7 @@ def set_wrapper_sql_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("sql_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("sql_user").configure(user_detail_dict, **kwargs)
     return SqlUserWrapper
 
 
@@ -52,7 +52,7 @@ class SqlUserWrapper(User):
                 raise RuntimeError(
                     "SQLAlchemy is required for SqlUser; install with: pip install sqlalchemy"
                 ) from error
-            proxy_user = locust_wrapper_proxy.user_dict.get("sql_user")
+            proxy_user = locust_wrapper_proxy.get_user("sql_user")
             connection_string = (
                 getattr(proxy_user, "connection_string", None)
                 or self.host
@@ -102,7 +102,7 @@ class SqlUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("sql_user")
+        proxy_user = locust_wrapper_proxy.get_user("sql_user")
         if not proxy_user or not proxy_user.tasks:
             return
         tasks = proxy_user.tasks

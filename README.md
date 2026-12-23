@@ -466,6 +466,23 @@ start_test(
 
 `fast_http_user` is the default; `http_user` swaps the client for `requests`-style synchronous calls when third-party adapters require it.
 
+### Mixed workload
+
+`users` runs several kinds of users in one test. Each entry has its own tasks and settings, and `weight` sets its share:
+
+```json
+["LD_start_test", {"user_count": 100, "test_time": 300, "user_detail_dict": {"users": [
+  {"user": "http_user", "weight": 7, "host": "https://shop.example",
+   "tasks": [{"method": "get", "request_url": "/search"}]},
+  {"user": "http_user", "weight": 2, "host": "https://shop.example",
+   "tasks": [{"method": "post", "request_url": "/checkout", "json": {"cart": 1}}]},
+  {"user": "websocket_user", "weight": 1, "tasks": ["..."]}]}}]
+```
+
+An entry takes what `start_test` takes for one user type; settings given to `start_test` itself apply to every entry
+that does not set its own. `variables`, `csv_sources` and `db_sources` are shared by all users. Mixes need the Locust
+engine and work in every runner mode.
+
 ### WebSocket
 
 `pip install "je_load_density[websocket]"`

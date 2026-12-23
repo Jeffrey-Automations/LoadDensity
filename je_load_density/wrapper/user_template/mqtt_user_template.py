@@ -27,7 +27,7 @@ def set_wrapper_mqtt_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
 
-    locust_wrapper_proxy.user_dict.get("mqtt_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("mqtt_user").configure(user_detail_dict, **kwargs)
     return MqttUserWrapper
 
 
@@ -165,7 +165,7 @@ class MqttUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("mqtt_user")
+        proxy_user = locust_wrapper_proxy.get_user("mqtt_user")
         if not proxy_user or not proxy_user.tasks:
             return
         tasks = proxy_user.tasks

@@ -11,7 +11,11 @@ from je_load_density.__main__ import main
 from je_load_density.engine import entrypoints
 from je_load_density.utils.parameterization import ParameterResolver, use_resolver
 from je_load_density.utils.reliability import preflight as module
-from je_load_density.utils.reliability.preflight import PreflightError, Target, check_targets, preflight
+from je_load_density.utils.reliability.preflight import PreflightError, Target, check_targets, describe_workloads
+
+
+def preflight(option, detail, tasks, **options):
+    module.preflight(option, describe_workloads(detail, {"tasks": tasks}), **options)
 
 
 @pytest.fixture(autouse=True)

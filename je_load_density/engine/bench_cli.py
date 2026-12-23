@@ -56,11 +56,11 @@ def _load(args: argparse.Namespace) -> dict:
 def run(args: argparse.Namespace) -> int:
     """Print the summary; return 1 when the target is unreachable or no request succeeded."""
     from je_load_density.engine.asyncio_engine import run_async_load
-    from je_load_density.utils.reliability.preflight import PreflightError, preflight
+    from je_load_density.utils.reliability.preflight import PreflightError, Workload, preflight
 
     tasks = _build_tasks(args.url, args.method, args.body)
     try:
-        preflight(args.preflight, {}, tasks, engine="asyncio")
+        preflight(args.preflight, [Workload("async_http_user", tasks)], engine="asyncio")
     except PreflightError as error:
         print(error, file=sys.stderr)
         return 1

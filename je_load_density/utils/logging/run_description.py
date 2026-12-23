@@ -16,6 +16,9 @@ def describe_run(user_detail: Mapping[str, Any], options: Mapping[str, Any]) -> 
     Tasks, connection settings and variables carry tokens, passwords and request bodies, so
     only option names are returned, never what they were set to.
     """
-    names = sorted({*user_detail, *options} - {"user", "tasks"})
-    return (f"user={user_detail.get('user', 'fast_http_user')}, tasks={_task_count(options.get('tasks'))}, "
-            f"options=[{', '.join(names)}]")
+    entries = user_detail.get("users")
+    entries = [entry for entry in entries if isinstance(entry, Mapping)] if isinstance(entries, list) else [user_detail]
+    users = "+".join(str(entry.get("user", "fast_http_user")) for entry in entries)
+    tasks = _task_count(options.get("tasks")) + sum(_task_count(entry.get("tasks")) for entry in entries)
+    names = sorted({*user_detail, *options} - {"user", "users", "tasks"})
+    return f"user={users}, tasks={tasks}, options=[{', '.join(names)}]"

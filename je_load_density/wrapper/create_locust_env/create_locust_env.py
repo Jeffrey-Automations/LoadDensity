@@ -23,7 +23,7 @@ setup_logging("INFO", None)
 
 
 def prepare_env(
-    user_class: type[User],
+    user_class: type[User] | list[type[User]],
     user_count: int = 50,
     spawn_rate: int = 10,
     test_time: Optional[int] = 60,
@@ -131,7 +131,7 @@ def _raise_cancellation_error(env: Environment) -> None:
 
 
 def create_env(
-    user_class: type[User],
+    user_class: type[User] | list[type[User]],
     another_event: Events = events,
     runner_mode: str = "local",
     master_bind_host: str = "*",
@@ -168,7 +168,7 @@ def create_env(
         options = get_parser(default_config_files=[]).parse_args(args=[])
         options.enable_rebalancing = True
         options.headless = True
-    env = Environment(user_classes=[user_class], events=another_event,
+    env = Environment(user_classes=user_class if isinstance(user_class, list) else [user_class], events=another_event,
                       shape_class=shape_class, parsed_options=options)
     if runner_mode != "local":
         scope = NativeHeartbeatScope(config)

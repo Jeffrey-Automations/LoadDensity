@@ -35,7 +35,7 @@ def set_wrapper_async_http_user(user_detail_dict: Dict[str, Any], **kwargs) -> t
         register_csv_sources(kwargs["csv_sources"])
     if isinstance(kwargs.get("db_sources"), list):
         register_db_sources(kwargs["db_sources"])
-    locust_wrapper_proxy.user_dict.get("async_http_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("async_http_user").configure(user_detail_dict, **kwargs)
     return AsyncHttpUserWrapper
 
 
@@ -61,7 +61,7 @@ class AsyncHttpUserWrapper(User):
                 raise RuntimeError(
                     "httpx is required for AsyncHttpUser; install with: pip install httpx[http2]"
                 ) from error
-            proxy_user = locust_wrapper_proxy.user_dict.get("async_http_user")
+            proxy_user = locust_wrapper_proxy.get_user("async_http_user")
             http2 = bool(getattr(proxy_user, "http2", False))
             self._client = httpx.Client(http2=http2, timeout=30.0)
         return self._client
@@ -129,7 +129,7 @@ class AsyncHttpUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("async_http_user")
+        proxy_user = locust_wrapper_proxy.get_user("async_http_user")
         if not proxy_user or not proxy_user.tasks:
             return
         tasks = proxy_user.tasks

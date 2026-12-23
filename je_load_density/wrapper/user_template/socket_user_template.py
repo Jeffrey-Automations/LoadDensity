@@ -27,7 +27,7 @@ def set_wrapper_socket_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
 
-    locust_wrapper_proxy.user_dict.get("socket_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("socket_user").configure(user_detail_dict, **kwargs)
     return SocketUserWrapper
 
 
@@ -134,7 +134,7 @@ class SocketUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("socket_user")
+        proxy_user = locust_wrapper_proxy.get_user("socket_user")
         if not proxy_user or not proxy_user.tasks:
             return
         tasks = proxy_user.tasks

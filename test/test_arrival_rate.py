@@ -30,7 +30,8 @@ def target(monkeypatch):
         await state.answer()
         return httpx.Response(200, text="ok")
 
-    monkeypatch.setattr(httpx, "AsyncClient", lambda **options: client(transport=httpx.MockTransport(handle), **options))
+    transport = httpx.MockTransport(handle)
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **options: client(transport=transport, **options))
     return state
 
 

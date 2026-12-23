@@ -30,7 +30,7 @@ def set_wrapper_cassandra_user(user_detail_dict: Dict[str, Any], **kwargs) -> ty
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("cassandra_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("cassandra_user").configure(user_detail_dict, **kwargs)
     return CassandraUserWrapper
 
 
@@ -105,7 +105,7 @@ class CassandraUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("cassandra_user")
+        proxy_user = locust_wrapper_proxy.get_user("cassandra_user")
         if not proxy_user or not proxy_user.tasks:
             return
         tasks = proxy_user.tasks

@@ -52,6 +52,26 @@ start_test 與 prepare_env
    * - ``socket_user``
      - 原生 TCP / UDP 收送。
 
+``user_detail_dict`` 中的 ``host``（或同名參數）是 ``http_user`` 與 ``fast_http_user`` 相對 URL 的主機，預設為 ``http://localhost``。
+
+混合負載
+--------
+
+``users`` 可在一次測試中執行多種使用者，同一類型也可以有多組：
+
+.. code-block:: json
+
+    ["LD_start_test", {"user_count": 100, "test_time": 300, "user_detail_dict": {"users": [
+      {"user": "http_user", "weight": 7, "host": "https://shop.example",
+       "tasks": [{"method": "get", "request_url": "/search"}]},
+      {"user": "http_user", "weight": 2, "host": "https://shop.example",
+       "tasks": [{"method": "post", "request_url": "/checkout", "json": {"cart": 1}}]},
+      {"user": "websocket_user", "weight": 1, "tasks": ["..."]}]}}]
+
+``weight`` 為正整數，未指定時為 1；以 100 位使用者為例，上面會執行 70、20 與 10 位。項目可用的設定與單一使用者類型時的 ``start_test`` 相同，例如 ``tasks``、``host`` 或 ``connection``。直接給 ``start_test`` 的設定會套用到沒有自行指定的項目。``variables``、``csv_sources`` 與 ``db_sources`` 由所有使用者共用，因此不能寫在項目裡。
+
+混合負載需要 ``engine="locust"``。分散式測試時，master 與 worker 要給相同的 ``users`` 清單，因為 Locust 以名稱對應各項目。
+
 prepare_env
 -----------
 

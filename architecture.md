@@ -20,7 +20,8 @@ persistence all read from that record.
 | `je_load_density/__main__.py` | CLI: subcommands plus hidden legacy flags. `main()` is also the `loaddensity` script |
 | `je_load_density/wrapper/start_wrapper/start_test.py` | `start_test()` and `_USER_REGISTRY`, which maps a user type to its Locust user class and `set_wrapper_*` initialiser |
 | `je_load_density/wrapper/create_locust_env/` | `prepare_env` / `create_env`: Locust environment, runner mode (`local`/`master`/`worker`), load shape, web UI |
-| `je_load_density/wrapper/proxy/` | `locust_wrapper_proxy` (`LocustUserProxy.user_dict`) holds each user type's configuration, one `user/<type>_user_proxy.py` per type |
+| `je_load_density/wrapper/proxy/` | `locust_wrapper_proxy` (`LocustUserProxy.user_dict`) holds each user type's configuration, one `user/<type>_user_proxy.py` per type. Templates read it through `get_user(<type>)`, which returns the settings selected for the current greenlet when `users` mixes several |
+| `je_load_density/wrapper/user_mix.py` | `build_user_mix()` turns the entries of `users` into Locust classes, each with its own proxy instance |
 | `je_load_density/wrapper/user_template/` | Locust user classes (`HttpUserWrapper`, `FastHttpUserWrapper`, …) and the task engine `request_executor.py` / `scenario_runner.py`. `_protocol_base.py` and `_common.py` are the shared helpers of the protocol templates |
 | `je_load_density/wrapper/event/request_hook.py` | Locust request listener that writes into `test_record_instance` |
 | `je_load_density/utils/executor/` | `Executor` (je_action_core's `ActionExecutor` with LoadDensity's settings): `event_dict` (`LD_*` commands plus je_action_core's `SAFE_BUILTINS` allowlist), `execute_action`, `execute_files`, `add_command_to_executor` |
@@ -98,7 +99,8 @@ persistence all read from that record.
 ```
 action JSON → __main__ (run / -e) → read_action_json → Executor.execute_action
   → event_dict["LD_start_test"] = start_test(user_detail_dict, user_count, spawn_rate, test_time, tasks=…)
-  → _USER_REGISTRY[user] → set_wrapper_<type>_user → locust_wrapper_proxy.user_dict[<type>].configure(...)
+  → _USER_REGISTRY[user] → set_wrapper_<type>_user → locust_wrapper_proxy.get_user(<type>).configure(...)
+    (user_detail_dict["users"] → build_user_mix: the same for every entry)
   → prepare_env → Locust Environment + runner → <Type>UserWrapper @task → run_scenario / execute_tasks
   → Locust request event → request_hook → test_record_instance
                          → publish_hook → request_events (exporters, run guards)

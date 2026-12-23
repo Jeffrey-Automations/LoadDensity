@@ -45,13 +45,15 @@ def _check_reachable(option: Any, detail: dict, engine: str, runner_mode: str, o
     # A master sends no requests; its workers check the targets from where they run.
     if not option or runner_mode == "master":
         return
-    from je_load_density.utils.reliability.preflight import preflight
+    from je_load_density.utils.reliability.preflight import describe_workloads, preflight
 
-    preflight(option, detail, options.get("tasks"), engine=engine, variables=options.get("variables"))
+    preflight(option, describe_workloads(detail, options), engine=engine, variables=options.get("variables"))
 
 
 def _start_native(arguments: tuple, options: dict) -> dict:
     detail, users, rate, duration, web_ui, mode, shape, shape_config = arguments
+    if "users" in detail:
+        raise ValueError("A mix of users needs engine='locust'")
     if detail.get("user", "fast_http_user") not in {"http_user", "fast_http_user", "async_http_user"}:
         raise ValueError("Native asyncio currently supports HTTP users only")
     if set(detail) - {"user", "host", "base_url"}:

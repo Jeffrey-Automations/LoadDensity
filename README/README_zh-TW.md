@@ -453,6 +453,22 @@ start_test(
 
 `fast_http_user` 是預設值;當第三方轉接器需要時,`http_user` 會把 client 換成 `requests` 風格的同步呼叫。
 
+### 混合負載
+
+`users` 可在一次測試中執行多種使用者。每個項目有自己的 tasks 與設定,`weight` 決定所占比例:
+
+```json
+["LD_start_test", {"user_count": 100, "test_time": 300, "user_detail_dict": {"users": [
+  {"user": "http_user", "weight": 7, "host": "https://shop.example",
+   "tasks": [{"method": "get", "request_url": "/search"}]},
+  {"user": "http_user", "weight": 2, "host": "https://shop.example",
+   "tasks": [{"method": "post", "request_url": "/checkout", "json": {"cart": 1}}]},
+  {"user": "websocket_user", "weight": 1, "tasks": ["..."]}]}}]
+```
+
+項目可用的設定與單一使用者類型時的 `start_test` 相同;直接給 `start_test` 的設定會套用到沒有自行指定的項目。
+`variables`、`csv_sources` 與 `db_sources` 由所有使用者共用。混合負載需要 Locust 引擎,適用於所有 runner 模式。
+
 ### WebSocket
 
 `pip install "je_load_density[websocket]"`
