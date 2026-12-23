@@ -9,7 +9,8 @@ from uuid import uuid4
 
 from je_load_density.utils.reliability.worker_policy import DistributedConfig
 
-TOKEN_VARIABLE = "LOAD_DENSITY_CLUSTER_TOKEN"  # nosec B105 # noqa: S105 - the variable's name, not a token
+# The name of the variable, not a token.
+TOKEN_VARIABLE = "LOAD_DENSITY_CLUSTER_TOKEN"  # noqa: S105  # nosec B105
 _POLICY = ("expected_workers", "worker_startup_timeout", "worker_heartbeat_interval", "worker_lost_timeout",
            "worker_startup_policy")
 

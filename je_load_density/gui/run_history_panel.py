@@ -31,7 +31,9 @@ def _change(run: dict[str, Any], before: dict[str, Any] | None) -> str:
     if before is None or not before["p95_ms"]:
         return ""
     change = run["p95_ms"] / before["p95_ms"] - 1
-    return f"{'▲' if change > 0 else '▼'} {abs(change):.0%}" if abs(change) >= 0.005 else "0%"
+    if abs(change) < 0.005:
+        return "0%"
+    return f"{'▲' if change > 0 else '▼'} {abs(change):.0%}"
 
 
 def run_rows(runs: list[dict[str, Any]]) -> list[tuple[str, ...]]:

@@ -29,7 +29,8 @@ def _tls_context(verify: Any, cert: Any) -> ssl.SSLContext:
 
 def _with_cookies(session: FastHttpSession, url: str, headers: Optional[dict], cookies: Dict[str, Any]) -> dict:
     """Add the request's cookies to the ones the user already has for ``url``."""
-    known = Request(session._build_url(url))  # noqa: S310 - only carries the URL to the cookie jar, opens nothing
+    # The request only carries the URL to the cookie jar; nothing is opened.
+    known = Request(session._build_url(url))  # noqa: S310
     session.cookiejar.add_cookie_header(known)
     pairs = [known.get_header("Cookie"), *(f"{name}={value}" for name, value in cookies.items())]
     return {**(headers or {}), "Cookie": "; ".join(pair for pair in pairs if pair)}

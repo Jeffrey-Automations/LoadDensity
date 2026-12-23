@@ -4,7 +4,7 @@ import asyncio
 import time
 from collections import Counter
 from contextlib import AsyncExitStack, nullcontext
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 
 from je_load_density.engine import arrivals
 from je_load_density.engine.async_config import Ramp, number, validate_shape
@@ -59,7 +59,7 @@ def _workloads(tasks: Any, options: dict, http2: bool) -> List[Workload]:
     return [build_workload({"tasks": tasks, **shared, **entry}, http2) for entry in mix]
 
 
-def _cluster_role(run: "AsyncRunHandle", settings: Optional[ClusterSettings]) -> Union[Master, Worker, None]:
+def _cluster_role(run: "AsyncRunHandle", settings: Optional[ClusterSettings]) -> Master | Worker | None:
     if settings is None:
         return None
     return Master(run, settings) if settings.mode == "master" else Worker(run, settings)

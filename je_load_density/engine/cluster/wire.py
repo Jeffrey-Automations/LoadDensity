@@ -73,7 +73,7 @@ class Channel:
         self._writer.close()
         try:
             await asyncio.wait_for(self._writer.wait_closed(), 1.0)
-        except (OSError, TimeoutError):
+        except OSError:  # a timeout is one too
             self.abort()
 
 

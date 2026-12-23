@@ -81,7 +81,8 @@ def test_users_are_shared_and_every_record_reaches_the_master():
     shares, result, parts = asyncio.run(run())
     assert shares == [2, 3]
     assert _total(result) == sum(map(_total, parts)) > 0
-    assert result["state"] == "completed" and all(part["state"] == "completed" for part in parts)
+    assert result["state"] == "completed"
+    assert all(part["state"] == "completed" for part in parts)
     health = result["distributed_health"]
     assert (health["status"], health["reason"], health["affected_workers"]) == ("stopped", None, [])
     assert health["workers"] == {"one": "stopped", "two": "stopped"}
@@ -180,7 +181,8 @@ def test_startup_policy_decides_about_missing_workers(policy, joined, error):
         assert result["state"] == "completed"
         assert health["status"] == "degraded"
         return
-    assert isinstance(result, error) and f"only {joined}/2" in str(result)
+    assert isinstance(result, error)
+    assert f"only {joined}/2" in str(result)
     assert health["status"] == "failed"
     assert all("The master ended the run: only" in str(part) for part in parts)
 
@@ -411,5 +413,6 @@ def test_outbox_is_bounded_and_sends_unconfirmed_batches_again():
 ])
 def test_settings_that_cannot_work_are_refused(options, message, monkeypatch):
     monkeypatch.delenv("LOAD_DENSITY_CLUSTER_TOKEN", raising=False)
+    tasks = _tasks("http://a/")
     with pytest.raises(ValueError, match=message):
-        start_test({"user": "http_user"}, 1, 1, 1, engine="asyncio", tasks=_tasks("http://a/"), **options)
+        start_test({"user": "http_user"}, 1, 1, 1, engine="asyncio", tasks=tasks, **options)

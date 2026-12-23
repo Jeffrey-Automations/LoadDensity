@@ -64,7 +64,8 @@ class EtcdSession(HttpSession):
 
     def _address_of(self, step: Mapping[str, Any]) -> str:
         host = str(step.get("host") or self.host).rstrip("/")
-        return host if "://" in host else f"http://{host}:{step.get('port', 2379)}"
+        # etcd's own default; an https:// host is used as it is.
+        return host if "://" in host else f"http://{host}:{step.get('port', 2379)}"  # NOSONAR S5332
 
     async def do_connect(self, step: Mapping[str, Any]) -> int:
         """Use the step's ``host`` and ``port`` from now on; the first request opens a connection."""

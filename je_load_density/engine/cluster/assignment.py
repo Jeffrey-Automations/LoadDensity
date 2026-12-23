@@ -27,13 +27,15 @@ class Assignment:
         loads = {worker: sum(counts) for worker, counts in self.counts.items()}
         for _ in range(users - sum(kinds)):
             kind = min(range(len(kinds)), key=lambda index: (kinds[index] + 1) / self._weights[index])
-            worker = min(loads, key=lambda name: (loads[name], self.counts[name][kind]))
-            self._change(worker, kind, 1, kinds, loads)
+            self._change(self._least_loaded(loads, kind), kind, 1, kinds, loads)
         for _ in range(sum(kinds) - users):
             kind = max(range(len(kinds)), key=lambda index: kinds[index] / self._weights[index])
             worker = max((name for name in loads if self.counts[name][kind]), key=loads.__getitem__)
             self._change(worker, kind, -1, kinds, loads)
         self._balance(kinds, loads)
+
+    def _least_loaded(self, loads: dict[str, int], kind: int) -> str:
+        return min(loads, key=lambda name: (loads[name], self.counts[name][kind]))
 
     def _change(self, worker: str, kind: int, by: int, kinds: list[int], loads: dict[str, int]) -> None:
         self.counts[worker][kind] += by
@@ -45,6 +47,7 @@ class Assignment:
             busy, idle = max(loads, key=loads.__getitem__), min(loads, key=loads.__getitem__)
             if loads[busy] - loads[idle] <= 1:
                 return
-            kind = max(range(len(kinds)), key=lambda index: self.counts[busy][index] - self.counts[idle][index])
+            surplus = [more - less for more, less in zip(self.counts[busy], self.counts[idle], strict=True)]
+            kind = surplus.index(max(surplus))
             self._change(busy, kind, -1, kinds, loads)
             self._change(idle, kind, 1, kinds, loads)
