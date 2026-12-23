@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 
-from je_load_density.engine.protocols.base import ProtocolSession
+from je_load_density.engine.protocols.base import ClientSession
 from je_load_density.engine.protocols.http_services import HttpSession
 
 
@@ -61,7 +61,7 @@ class ApnsSession(HttpSession):
         return len(response.content)
 
 
-class WebPushSession(ProtocolSession):
+class WebPushSession(ClientSession):
     """Encrypted messages for browsers, through pywebpush."""
 
     request_type = "WEBPUSH"
@@ -71,30 +71,17 @@ class WebPushSession(ProtocolSession):
     required = {"send": ("subscription",)}
     library = "pywebpush"
     extra = "webpush"
+    symbol = "webpush_async"
 
-    def __init__(self, host: str = "", connection: Mapping[str, Any] | None = None) -> None:
-        super().__init__(host, connection)
-        self._client: Any = None
-
-    @classmethod
-    def check_installed(cls) -> None:
-        """pywebpush has an asyncio function since 2.1."""
-        if not hasattr(cls.load_library(), "webpush_async"):
-            raise RuntimeError("webpush_user needs pywebpush 2.1 or later on the asyncio engine")
-
-    async def close(self) -> None:
-        """Close the client's connections."""
-        client, self._client = self._client, None
-        if client is not None:
-            await client.close()
+    def build(self, _step: Mapping[str, Any]) -> Any:
+        """Create the HTTP client that pywebpush sends with."""
+        return self.load_library("aiohttp").ClientSession()
 
     async def do_send(self, step: Mapping[str, Any]) -> int:
         """Encrypt ``data`` for the subscription and send it."""
-        if self._client is None:
-            self._client = self.load_library("aiohttp").ClientSession()
         data = step.get("data", "")
         response = await self.load_library().webpush_async(
             subscription_info=step["subscription"], data=data if isinstance(data, (str, bytes)) else json.dumps(data),
             vapid_private_key=step.get("vapid_private_key"), vapid_claims=dict(step.get("vapid_claims") or {}),
-            ttl=int(step.get("ttl", 60)), aiohttp_session=self._client)
+            ttl=int(step.get("ttl", 60)), aiohttp_session=await self.client(step))
         return len(await response.read())

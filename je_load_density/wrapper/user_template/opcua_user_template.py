@@ -27,6 +27,7 @@ from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     fire_request_event,
     new_template_event_loop,
+    opcua_node,
     run_template_tasks,
     with_connection_defaults,
 )
@@ -74,21 +75,21 @@ class OpcuaUserWrapper(User):
     async def _async_read(self, step: Dict[str, Any]) -> int:
         if self._client is None:
             raise RuntimeError("opcua not connected")
-        node = self._client.get_node(step["node_id"])
+        node = opcua_node(self._client, step["node_id"])
         value = await node.read_value()
         return len(str(value))
 
     async def _async_write(self, step: Dict[str, Any]) -> int:
         if self._client is None:
             raise RuntimeError("opcua not connected")
-        node = self._client.get_node(step["node_id"])
+        node = opcua_node(self._client, step["node_id"])
         await node.write_value(step["value"])
         return len(str(step["value"]))
 
     async def _async_browse(self, step: Dict[str, Any]) -> int:
         if self._client is None:
             raise RuntimeError("opcua not connected")
-        node = self._client.get_node(step.get("node_id", "i=85"))
+        node = opcua_node(self._client, step.get("node_id", "i=85"))
         children = await node.get_children()
         return len(children)
 

@@ -13,7 +13,7 @@ from je_load_density.engine.cluster.master import Master
 from je_load_density.engine.cluster.settings import ClusterSettings, take_settings
 from je_load_density.engine.cluster.worker import Worker
 from je_load_density.engine.event_pump import EventPump
-from je_load_density.engine.name_lookup import usable_name_lookup
+from je_load_density.engine.thread_pool import usable_thread_pool
 from je_load_density.engine.user_types import ASYNC_USERS, Workload, build_workload
 from je_load_density.utils.generate_report.generate_summary_report import build_summary
 from je_load_density.utils.parameterization import (
@@ -222,7 +222,7 @@ class AsyncRunHandle:
     async def _execute(self) -> dict:
         # Only the master judges a distributed run, because a worker sees a part of the requests.
         control = nullcontext(RunControl()) if isinstance(self.cluster, Worker) else controlled_run()
-        with control as self._control, usable_name_lookup(self._loop), tracked_run(self.describe):
+        with control as self._control, usable_thread_pool(self._loop), tracked_run(self.describe):
             try:
                 await self._run()
             finally:

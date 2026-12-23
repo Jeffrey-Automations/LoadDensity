@@ -4,7 +4,7 @@ import asyncio
 import queue
 import threading
 
-from je_load_density.engine.name_lookup import threads_are_greenlets
+from je_load_density.engine.thread_pool import threads_are_greenlets
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.utils.metrics.request_events import request_events
 

@@ -5,6 +5,7 @@ import importlib
 # The module of a protocol is imported when a run uses it; its client library when the run starts.
 _SESSIONS = {
     "apns_user": ("push_services", "ApnsSession"),
+    "coap_user": ("device_sessions", "CoapSession"),
     "consul_user": ("http_services", "ConsulSession"),
     "elasticsearch_user": ("store_services", "ElasticsearchSession"),
     "etcd_user": ("store_services", "EtcdSession"),
@@ -12,9 +13,15 @@ _SESSIONS = {
     "fuzz_http_user": ("fuzz_session", "FuzzHttpSession"),
     "graphql_ws_user": ("websocket_sessions", "GraphQLSession"),
     "grpc_user": ("grpc_session", "GrpcSession"),
+    "modbus_user": ("device_sessions", "ModbusSession"),
+    "mongo_user": ("database_sessions", "MongoSession"),
+    "neo4j_user": ("database_sessions", "Neo4jSession"),
+    "opcua_user": ("device_sessions", "OpcuaSession"),
     "redis_user": ("redis_session", "RedisSession"),
+    "snmp_user": ("device_sessions", "SnmpSession"),
     "soap_user": ("http_services", "SoapSession"),
     "socket_user": ("socket_session", "SocketSession"),
+    "sql_user": ("database_sessions", "SqlSession"),
     "sse_user": ("http_services", "SseSession"),
     "vault_user": ("http_services", "VaultSession"),
     "webpush_user": ("push_services", "WebPushSession"),

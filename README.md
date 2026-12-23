@@ -1284,10 +1284,11 @@ Added in the 2026-05 expansion. Each one is imported lazily and needs only its o
   optional canonical recording remain available. `requests` retains its success-count meaning;
   `summary.totals.requests` counts all measured attempts.
 
-  Besides HTTP the engine runs `apns_user`, `consul_user`, `elasticsearch_user`, `etcd_user`, `fcm_user`,
-  `fuzz_http_user`, `graphql_ws_user`, `grpc_user`, `redis_user`, `soap_user`, `socket_user`, `sse_user`,
-  `vault_user`, `webpush_user` and `websocket_user`, with the task fields of their Locust versions, and
-  `users` mixes them. Other user types need Locust.
+  Besides HTTP the engine runs `apns_user`, `coap_user`, `consul_user`, `elasticsearch_user`, `etcd_user`,
+  `fcm_user`, `fuzz_http_user`, `graphql_ws_user`, `grpc_user`, `modbus_user`, `mongo_user`, `neo4j_user`,
+  `opcua_user`, `redis_user`, `snmp_user`, `soap_user`, `socket_user`, `sql_user`, `sse_user`, `vault_user`,
+  `webpush_user` and `websocket_user`, with the task fields of their Locust versions, and `users` mixes
+  them. Other user types need Locust.
   `grpc_user` needs a process that has not imported Locust. The `bench` subcommand wraps native execution:
 
   Selecting Locust patches its interpreter. Run native I/O in a fresh interpreter

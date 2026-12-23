@@ -11,7 +11,6 @@ Each task entry::
 A ``connection`` dict given to the setter supplies default step fields; keys in the step win.
 """
 
-import inspect
 import time
 from typing import Any, Callable, Dict, Optional
 
@@ -26,6 +25,7 @@ from je_load_density.utils.parameterization import (
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     fire_request_event,
+    modbus_unit,
     run_template_tasks,
     with_connection_defaults,
 )
@@ -49,19 +49,6 @@ def _import_pymodbus():
         ) from error
     return ModbusTcpClient
 
-
-
-def _unit_kwarg(method: Any, step: Dict[str, Any]) -> Dict[str, int]:
-    """The step's ``unit`` under the keyword this pymodbus accepts.
-
-    pymodbus 3.15 renamed ``slave`` to ``device_id``; passing ``slave`` there raises TypeError.
-    """
-    unit = int(step.get("unit", 1))
-    try:
-        parameters = inspect.signature(method).parameters
-    except (TypeError, ValueError):
-        return {"slave": unit}
-    return {"device_id": unit} if "device_id" in parameters else {"slave": unit}
 
 class ModbusUserWrapper(User):
     """Locust user driving pymodbus TCP calls."""
@@ -89,7 +76,7 @@ class ModbusUserWrapper(User):
         response = self._client.read_holding_registers(
             address=int(step.get("address", 0)),
             count=int(step.get("count", 1)),
-            **_unit_kwarg(self._client.read_holding_registers, step),
+            **modbus_unit(self._client.read_holding_registers, step),
         )
         if response.isError():
             raise RuntimeError(str(response))
@@ -101,7 +88,7 @@ class ModbusUserWrapper(User):
         response = self._client.write_register(
             address=int(step.get("address", 0)),
             value=int(step.get("value", 0)),
-            **_unit_kwarg(self._client.write_register, step),
+            **modbus_unit(self._client.write_register, step),
         )
         if response.isError():
             raise RuntimeError(str(response))

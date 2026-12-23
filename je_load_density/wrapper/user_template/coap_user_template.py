@@ -73,6 +73,8 @@ async def _send_coap(step: Dict[str, Any]) -> Tuple[str, int]:
             payload=body,
         )
         response = await context.request(request).response
+        if not response.code.is_successful():
+            raise RuntimeError(f"CoAP {response.code}")
         return str(response.code), len(response.payload)
     finally:
         await context.shutdown()

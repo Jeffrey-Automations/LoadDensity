@@ -577,9 +577,17 @@ def test_cassandra_unknown_method_and_missing_driver(monkeypatch, env):
 # ---------------------------------------------------------------------------
 
 
-def install_fake_aiocoap(monkeypatch, payload: bytes = b"23.5",
-                         error: Optional[BaseException] = None) -> SimpleNamespace:
+class FakeCoapCode(str):
+    """A response code such as ``2.05 Content``."""
+
+    def is_successful(self) -> bool:
+        return self.startswith("2.")
+
+
+def install_fake_aiocoap(monkeypatch, payload: bytes = b"23.5", error: Optional[BaseException] = None,
+                         code: str = "2.05 Content") -> SimpleNamespace:
     record = SimpleNamespace(messages=[], shutdowns=0)
+    response = SimpleNamespace(code=FakeCoapCode(code), payload=payload)
 
     class FakeContext:
         @classmethod
@@ -592,16 +600,16 @@ def install_fake_aiocoap(monkeypatch, payload: bytes = b"23.5",
             async def respond() -> SimpleNamespace:
                 if error is not None:
                     raise error
-                return SimpleNamespace(code="2.05 Content", payload=payload)
+                return response
 
             return SimpleNamespace(response=respond())
 
         async def shutdown(self) -> None:
             record.shutdowns += 1
 
-    code = SimpleNamespace(GET="GET", POST="POST", PUT="PUT", DELETE="DELETE")
+    methods = SimpleNamespace(GET="GET", POST="POST", PUT="PUT", DELETE="DELETE")
     fake = make_module("aiocoap", Context=FakeContext, Message=lambda **kwargs: kwargs,
-                       numbers=SimpleNamespace(codes=SimpleNamespace(Code=code)))
+                       numbers=SimpleNamespace(codes=SimpleNamespace(Code=methods)))
     monkeypatch.setitem(sys.modules, "aiocoap", fake)
     return record
 
@@ -621,6 +629,12 @@ def test_coap_methods_map_to_codes_and_encode_payload(monkeypatch, env, method, 
     assert_success(env, "COAP", "s", len(b"23.5"))
     assert record.messages[0]["code"] == code
     assert record.messages[0]["payload"] == b"on"
+
+
+def test_coap_error_code_is_a_failure(monkeypatch, env):
+    install_fake_aiocoap(monkeypatch, code="4.04 Not Found")
+    coap_t.CoapUserWrapper(env)._do_step({"method": "get", "uri": "coap://dev/x"})
+    assert_failure(env, "COAP", "coap://dev/x", RuntimeError, "CoAP 4.04 Not Found")
 
 
 def test_coap_request_error_still_shuts_context_down(monkeypatch, env):

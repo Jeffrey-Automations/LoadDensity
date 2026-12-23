@@ -1,9 +1,10 @@
 """What the tests of the asyncio engine's protocol sessions share: servers in the same event loop, and a user."""
 
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from je_load_density.engine.protocols import session_class
+from je_load_density.engine.thread_pool import usable_thread_pool
 
 
 async def measure(user, steps, host="", connection=None):
@@ -11,7 +12,10 @@ async def measure(user, steps, host="", connection=None):
     cls = session_class(user)
     for step in steps:
         cls.validate({**(connection or {}), **step})
-    async with cls(host, connection) as session:
+    async with AsyncExitStack() as resources:
+        resources.enter_context(usable_thread_pool(asyncio.get_running_loop()))
+        await cls.prepare(resources)
+        session = await resources.enter_async_context(cls(host, connection))
         return [await session.measure(step) for step in steps]
 
 

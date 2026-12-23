@@ -7,11 +7,13 @@ event-dispatch boilerplate.
 """
 
 import asyncio
+import inspect
 import json
 import time
+from functools import partial
 from typing import Any, Callable, Coroutine, Dict, Optional, TypeVar
 
-from je_load_density.engine.name_lookup import getaddrinfo_inline
+from je_load_density.engine.thread_pool import run_inline
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template.scenario_runner import run_steps
@@ -22,13 +24,13 @@ T = TypeVar("T")
 def new_template_event_loop() -> asyncio.AbstractEventLoop:
     """Return a new event loop for a template that drives an asyncio client from a Locust user.
 
-    The loop's ``getaddrinfo`` resolves in the calling thread, not in the loop's thread pool.
+    Work for the loop's thread pool, such as a host name lookup, runs in the calling thread.
     Under Locust, gevent turns the pool's threads into greenlets, and on Windows they never run
-    while the loop waits on IOCP, so a host name lookup through the pool never returns. The
-    inline lookup is cooperative under gevent and an ordinary blocking call without it.
+    while the loop waits on IOCP, so that work would never be done. An inline lookup is
+    cooperative under gevent and an ordinary blocking call without it.
     """
     loop = asyncio.new_event_loop()
-    loop.getaddrinfo = getaddrinfo_inline  # type: ignore[method-assign]
+    loop.run_in_executor = partial(run_inline, loop)  # type: ignore[method-assign]
     return loop
 
 
@@ -130,6 +132,26 @@ def payload_bytes(value: Any) -> bytes:
     if isinstance(value, (dict, list)):
         return json.dumps(value).encode("utf-8")
     return str(value).encode("utf-8")
+
+
+def modbus_unit(method: Callable[..., Any], step: Dict[str, Any]) -> Dict[str, int]:
+    """Return the step's ``unit`` under the keyword that this pymodbus accepts.
+
+    pymodbus 3.15 renamed ``slave`` to ``device_id``; passing ``slave`` there raises TypeError.
+    """
+    unit = int(step.get("unit", 1))
+    try:
+        parameters = inspect.signature(method).parameters
+    except (TypeError, ValueError):
+        return {"slave": unit}
+    return {"device_id": unit} if "device_id" in parameters else {"slave": unit}
+
+
+def opcua_node(client: Any, node_id: str) -> Any:
+    """Return a node of an asyncua client by the text form of its id, which asyncua 3 does not accept itself."""
+    from asyncua import ua
+
+    return client.get_node(ua.NodeId.from_string(node_id))
 
 
 def wire_bytes(value: Any) -> bytes:

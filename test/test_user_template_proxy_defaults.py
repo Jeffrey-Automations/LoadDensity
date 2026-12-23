@@ -318,14 +318,22 @@ def install_fake_pysnmp(monkeypatch):
             return label
         return ctor
 
+    class Target:
+        @staticmethod
+        async def create(address, **_options):
+            return make_ctor("UdpTransportTarget")(address)
+
+    async def get_cmd(*_args):
+        return None, 0, 0, ["x=1"]
+
     hlapi = fake_module(
-        monkeypatch, "pysnmp.hlapi",
+        monkeypatch, "pysnmp.hlapi.v3arch.asyncio",
         SnmpEngine=make_ctor("SnmpEngine"), CommunityData=make_ctor("CommunityData"),
-        UdpTransportTarget=make_ctor("UdpTransportTarget"), ContextData=make_ctor("ContextData"),
-        ObjectType=make_ctor("ObjectType"), ObjectIdentity=make_ctor("ObjectIdentity"),
-        getCmd=lambda *args: iter([(None, 0, 0, ["x=1"])]), nextCmd=lambda *args, **kwargs: iter([]),
+        UdpTransportTarget=Target, ContextData=make_ctor("ContextData"),
+        ObjectType=make_ctor("ObjectType"), ObjectIdentity=make_ctor("ObjectIdentity"), get_cmd=get_cmd,
     )
-    fake_module(monkeypatch, "pysnmp", hlapi=hlapi)
+    v3arch = fake_module(monkeypatch, "pysnmp.hlapi.v3arch", asyncio=hlapi)
+    fake_module(monkeypatch, "pysnmp", hlapi=fake_module(monkeypatch, "pysnmp.hlapi", v3arch=v3arch))
     return recorded
 
 

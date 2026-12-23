@@ -59,9 +59,10 @@ class ProtocolUsers:
         self.host = host
         self.payload = validate_tasks(tasks, lambda task: self._session.func.validate({**connection, **task}))
 
-    async def prepare(self, _resources: AsyncExitStack) -> None:
-        """Report a missing client library before the clock starts."""
+    async def prepare(self, resources: AsyncExitStack) -> None:
+        """Report a missing client library, and set up what the users share, before the clock starts."""
         self._session.func.check_installed()
+        await self._session.func.prepare(resources)
 
     def session(self) -> Any:
         """Return the connection of one more user."""

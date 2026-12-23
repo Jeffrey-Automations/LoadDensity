@@ -10,7 +10,7 @@ import pytest
 
 from je_load_density.engine.asyncio_engine import run_async_load
 from je_load_density.engine.entrypoints import start_test
-from je_load_density.engine.name_lookup import threads_are_greenlets
+from je_load_density.engine.thread_pool import threads_are_greenlets
 from je_load_density.engine.protocols import grpc_session
 
 from .session_tools import HttpServer, errors, measure, run_http, sizes, tcp_server

@@ -3,8 +3,8 @@
 from collections.abc import Mapping
 from typing import Any
 
-from je_load_density.engine.name_lookup import threads_are_greenlets
 from je_load_density.engine.protocols.base import ProtocolSession
+from je_load_density.engine.thread_pool import threads_are_greenlets
 from je_load_density.wrapper.user_template.grpc_messages import (
     build_request,
     build_request_iter,

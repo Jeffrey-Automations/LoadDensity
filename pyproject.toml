@@ -52,8 +52,8 @@ grpc = ["grpcio>=1.60", "protobuf>=4.25"]
 mqtt = ["paho-mqtt>=2.0"]
 redis = ["redis>=5.0.1"]
 kafka = ["kafka-python>=2.3.2"]
-sql = ["sqlalchemy>=2.0"]
-mongo = ["pymongo>=4.6"]
+sql = ["sqlalchemy[asyncio]>=2.0"]
+mongo = ["pymongo>=4.13"]
 http2 = ["httpx[http2]>=0.27"]
 prometheus = ["prometheus-client>=0.19"]
 opentelemetry = [
@@ -86,7 +86,7 @@ datadog = ["ddtrace>=2.5"]
 pdf = ["reportlab>=4.0"]
 k8s = ["kopf>=1.37", "kubernetes>=29"]
 ldap = ["ldap3>=2.9"]
-snmp = ["pysnmp>=4.4"]
+snmp = ["pysnmp>=7.1"]
 modbus = ["pymodbus[serial]>=3.5"]
 opcua = ["asyncua>=1.0"]
 zmq = ["pyzmq>=25.1"]
@@ -113,8 +113,8 @@ all = [
     "paho-mqtt>=2.0",
     "redis>=5.0.1",
     "kafka-python>=2.3.2",
-    "sqlalchemy>=2.0",
-    "pymongo>=4.6",
+    "sqlalchemy[asyncio]>=2.0",
+    "pymongo>=4.13",
     "httpx[http2]>=0.27",
     "prometheus-client>=0.19",
     "opentelemetry-api>=1.24",
@@ -138,7 +138,7 @@ all = [
     "kopf>=1.37",
     "kubernetes>=29",
     "ldap3>=2.9",
-    "pysnmp>=4.4",
+    "pysnmp>=7.1",
     "pymodbus[serial]>=3.5",
     "asyncua>=1.0",
     "pyzmq>=25.1",

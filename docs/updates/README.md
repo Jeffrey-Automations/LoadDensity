@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-21 | 2026-12-23 | MongoDB, Neo4j, SQL, Modbus, OPC-UA, CoAP and SNMP on the asyncio engine | #feature #fix #engine #protocols | [2026-12](2026-12.md) |
 | U-20261223-20 | 2026-12-23 | Elasticsearch, etcd, FCM, APNs, Web Push and fuzzing on the asyncio engine | #feature #engine #protocols | [2026-12](2026-12.md) |
 | U-20261223-19 | 2026-12-23 | One script for functional, load and synthetic runs | #cross-project #done #30 | [2026-12](2026-12.md) |
 | U-20261223-18 | 2026-12-23 | fast_http_user sent its request options as query parameters | #bugfix #security #http | [2026-12](2026-12.md) |
@@ -171,7 +172,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 22 |
+| [2026-12.md](2026-12.md) | 2026-12 | 23 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

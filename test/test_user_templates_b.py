@@ -1424,7 +1424,8 @@ def install_fake_asyncua(monkeypatch, value=3.25, children=("a", "b", "c"), read
         async def disconnect(self):
             self.connected = False
 
-    install_module(monkeypatch, "asyncua", Client=FakeClient)
+    ua = SimpleNamespace(NodeId=SimpleNamespace(from_string=lambda text: text))
+    install_module(monkeypatch, "asyncua", Client=FakeClient, ua=ua)
     return state
 
 
