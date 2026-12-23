@@ -83,10 +83,17 @@ PackageManager API
 
     from je_load_density import executor
 
-    executor.allow_packages("my_utils")            # 這些套件與其子模組
-    executor.set_allow_arbitrary_packages(False)   # 其他套件在匯入前就拒絕
+    executor.allow_packages("my_utils")   # 這些套件與其子模組
 
-這兩個開關都不是 action 命令，所以 action 檔（或 socket 用戶端）不能自己打開閘門。被拒絕的套件不會被匯入，
-該動作的結果是 ``LoadDensityTestExecuteException``。``set_allow_arbitrary_packages(True)`` 則載入任何套件、
-不發警告。宿主程式呼叫任一個開關之前，任何套件仍會載入，但會發出 ``DeprecationWarning``；之後的版本會預設
-拒絕允許清單以外的套件。
+其他套件一律拒絕，不會被匯入，該動作的結果是 ``LoadDensityTestExecuteException``。
+
+沒有宿主程式、只執行 action 檔時，在行程的環境變數中以逗號列出套件：
+
+.. code-block:: bash
+
+    LOAD_DENSITY_ALLOWED_PACKAGES=my_utils,company.helpers python -m je_load_density run test.json
+
+這個變數只在啟動時讀取一次。兩種方式都不是 action 命令，所以 action 檔（或 socket 用戶端）不能自己打開閘門。
+``executor.set_allow_arbitrary_packages(True)`` 則允許載入任何套件。
+
+改成這個預設之前，未列出的套件仍會載入，並發出 ``DeprecationWarning``。

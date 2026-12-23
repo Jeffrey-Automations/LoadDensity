@@ -501,8 +501,8 @@ class Executor(ActionExecutor):
     def set_allow_arbitrary_packages(enabled: bool) -> None:
         """
         Allow (True) or refuse (False) ``LD_add_package_to_executor`` for packages outside the allowlist.
-        Python only, never an action command, so an action file cannot open its own gate. Until it is
-        called, any package loads with a ``DeprecationWarning``.
+        Python only, never an action command, so an action file cannot open its own gate. Refusing is
+        the default.
         """
         package_manager.set_allow_arbitrary_packages(enabled)
 

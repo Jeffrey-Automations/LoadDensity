@@ -416,7 +416,7 @@ from je_load_density import (
 
 另外只有一份無副作用的 Python 內建函式允許清單也是命令(`SAFE_BUILTINS`,22 個,例如 `print`、`len`、`sorted`);會執行程式碼、存取屬性或碰檔案的(`eval`、`exec`、`compile`、`__import__`、`open`、`input`、`getattr` 等)都不是。
 
-**套件閘門。** `LD_add_package_to_executor` 能載入 `os` 或 `subprocess`,所以只要 action 檔或 socket 用戶端寫得出這些名字,就能執行任何東西。哪些套件可以載入,由宿主程式決定:`executor.allow_packages("name", …)` 列出可以載入的套件(含子模組),`executor.set_allow_arbitrary_packages(False)` 會在匯入前拒絕其他套件;這兩個都不是 action 命令,所以 action 檔不能自己打開閘門。被拒絕的套件會以 `LoadDensityTestExecuteException` 記錄在該動作的結果裡。宿主程式呼叫任一個開關之前,任何套件仍會載入,但會發出 `DeprecationWarning`:之後的版本會預設拒絕清單以外的套件。
+**套件閘門。** `LD_add_package_to_executor` 能載入 `os` 或 `subprocess`,所以只要 action 檔或 socket 用戶端寫得出這些名字,就能執行任何東西。哪些套件可以載入,由宿主程式決定:除非以 `executor.allow_packages("name", …)` 列出(含子模組),任何套件都會在匯入前被拒絕。沒有宿主程式、只執行 action 檔時,在行程的環境變數中列出套件:`LOAD_DENSITY_ALLOWED_PACKAGES=my_utils,company.helpers python -m je_load_density run test.json`。它只在啟動時讀取一次,而且兩種方式都不是 action 命令,所以 action 檔不能自己打開閘門。被拒絕的套件會以 `LoadDensityTestExecuteException` 記錄在該動作的結果裡。`executor.set_allow_arbitrary_packages(True)` 則允許載入任何套件。
 
 ### 自訂指令
 

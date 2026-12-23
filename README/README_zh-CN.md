@@ -416,7 +416,7 @@ from je_load_density import (
 
 另外只有一份无副作用的 Python 内置函数允许清单也是命令(`SAFE_BUILTINS`,22 个,例如 `print`、`len`、`sorted`);会执行代码、访问属性或碰文件的(`eval`、`exec`、`compile`、`__import__`、`open`、`input`、`getattr` 等)都不是。
 
-**包闸门。** `LD_add_package_to_executor` 能加载 `os` 或 `subprocess`,所以只要 action 文件或 socket 客户端写得出这些名字,就能执行任何东西。哪些包可以加载,由宿主程序决定:`executor.allow_packages("name", …)` 列出可以加载的包(含子模块),`executor.set_allow_arbitrary_packages(False)` 会在导入前拒绝其他包;这两个都不是 action 命令,所以 action 文件不能自己打开闸门。被拒绝的包会以 `LoadDensityTestExecuteException` 记录在该动作的结果里。宿主程序调用任一个开关之前,任何包仍会加载,但会发出 `DeprecationWarning`:之后的版本会默认拒绝清单以外的包。
+**包闸门。** `LD_add_package_to_executor` 能加载 `os` 或 `subprocess`,所以只要 action 文件或 socket 客户端写得出这些名字,就能执行任何东西。哪些包可以加载,由宿主程序决定:除非以 `executor.allow_packages("name", …)` 列出(含子模块),任何包都会在导入前被拒绝。没有宿主程序、只执行 action 文件时,在进程的环境变量中列出包:`LOAD_DENSITY_ALLOWED_PACKAGES=my_utils,company.helpers python -m je_load_density run test.json`。它只在启动时读取一次,而且两种方式都不是 action 命令,所以 action 文件不能自己打开闸门。被拒绝的包会以 `LoadDensityTestExecuteException` 记录在该动作的结果里。`executor.set_allow_arbitrary_packages(True)` 则允许加载任何包。
 
 ### 自定义命令
 

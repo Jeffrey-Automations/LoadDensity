@@ -60,7 +60,8 @@ allow_packages() / set_allow_arbitrary_packages()
 
 The package gate's switches. ``allow_packages`` adds packages, and their submodules, to the
 allowlist; ``set_allow_arbitrary_packages`` allows (``True``) or refuses (``False``) everything
-else. Until either is called, any package loads with a ``DeprecationWarning``. ``Executor`` has
+else, which is refused by default. The packages in the environment variable
+``LOAD_DENSITY_ALLOWED_PACKAGES`` (comma-separated, read at startup) are allowed too. ``Executor`` has
 the same two static methods; neither is an action command.
 
 **Global instance:** ``package_manager``

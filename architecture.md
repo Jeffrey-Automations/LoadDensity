@@ -223,9 +223,9 @@ the published dependency floor. The old action-executor record contract is separ
     `executor_data_error`, plain record keys, `PrintReporter` (a failure's repr and action to stderr, every record to
     stdout);
   - **registry**: functions only, refused with `LoadDensityTestExecuteException`;
-  - **package manager**: bare member names, functions only, ASCII dotted names, gate on (refusals raise
+  - **package manager**: bare member names, functions only, ASCII dotted names, gate closed by default (refusals raise
     `LoadDensityTestExecuteException`; `executor.allow_packages` / `set_allow_arbitrary_packages` are the
-    Python-only switches), errors printed;
+    Python-only switches, `LOAD_DENSITY_ALLOWED_PACKAGES` the startup one), errors printed;
   - **callback executor**: legacy checks, errors printed and raised;
   - **JSON files**: every error wrapped;
   - **socket server**: `EnvelopeTokenRequestHandler` with `socket_server_settings(framed, token, certfile, keyfile)`.

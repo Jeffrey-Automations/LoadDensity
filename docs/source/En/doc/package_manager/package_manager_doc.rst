@@ -85,11 +85,19 @@ may load:
 
     from je_load_density import executor
 
-    executor.allow_packages("my_utils")            # these, and their submodules
-    executor.set_allow_arbitrary_packages(False)   # refuse everything else before importing it
+    executor.allow_packages("my_utils")   # these, and their submodules
 
-Neither switch is an action command, so an action file (or a socket client) cannot open its own gate. A refused
-package is never imported; the action's result is a ``LoadDensityTestExecuteException``.
-``set_allow_arbitrary_packages(True)`` loads any package without a warning. Until the host calls either switch,
-any package still loads but raises a ``DeprecationWarning``; a future release will refuse packages outside the
-allowlist by default.
+Every other package is refused. It is never imported, and the action's result is a
+``LoadDensityTestExecuteException``.
+
+To run action files without a host program, list the packages in the environment of the process, separated by
+commas:
+
+.. code-block:: bash
+
+    LOAD_DENSITY_ALLOWED_PACKAGES=my_utils,company.helpers python -m je_load_density run test.json
+
+The variable is read once, at startup. Neither way is an action command, so an action file (or a socket client)
+cannot open its own gate. ``executor.set_allow_arbitrary_packages(True)`` loads any package.
+
+Before this default, unlisted packages loaded with a ``DeprecationWarning``.
