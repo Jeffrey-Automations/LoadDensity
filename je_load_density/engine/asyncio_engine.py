@@ -6,6 +6,7 @@ import time
 from contextlib import AsyncExitStack, nullcontext
 from typing import Any, Dict, List, Optional
 
+from je_load_density.engine import arrivals
 from je_load_density.engine.async_config import number, shape_target, validate_shape, validate_tasks
 from je_load_density.engine.async_http import AsyncThrottle, UserClientPool, execute_step
 from je_load_density.engine.event_pump import EventPump
@@ -84,7 +85,11 @@ class AsyncRunHandle:
         self.spawn_rate = number(options.get("spawn_rate", self.users), "spawn_rate", minimum=0.000001)
         self.shape = options.get("load_shape")
         self.shape_config = options.get("shape_config") or {}
-        validate_shape(self.shape, self.shape_config)
+        self.arrivals = None
+        if self.shape == arrivals.SHAPE:
+            self.arrivals = arrivals.Arrivals(arrivals.ArrivalPlan(self.shape_config))
+        else:
+            validate_shape(self.shape, self.shape_config)
         self.base_url = options.get("base_url", "")
         if not isinstance(self.base_url, str):
             raise ValueError("base_url must be a string")
@@ -97,6 +102,8 @@ class AsyncRunHandle:
                 raise ValueError(f"{name} must be callable")
 
     def _peak_users(self) -> int:
+        if self.arrivals is not None:
+            return self.users
         if self.shape == "stages":
             return max(self.users, *(int(stage.get("users", 0)) for stage in self.shape_config["stages"]))
         return max(
@@ -135,6 +142,9 @@ class AsyncRunHandle:
     def snapshot(self) -> dict:
         elapsed = 0 if self.started is None else (self.finished or time.monotonic()) - self.started
         total = len(self.successes) + len(self.failures)
+        summary = build_summary(self.successes, self.failures)
+        if self.arrivals is not None:
+            summary["arrivals"] = self.arrivals.report()
         return {
             "engine": "asyncio",
             "state": self.state,
@@ -144,7 +154,7 @@ class AsyncRunHandle:
             "rps": total / max(elapsed, 0.000001),
             "requests": len(self.successes),
             "failures": len(self.failures),
-            "summary": build_summary(self.successes, self.failures),
+            "summary": summary,
         }
 
     def throttle(self, config: dict) -> AsyncThrottle:
@@ -206,7 +216,7 @@ class AsyncRunHandle:
                 callback = self.options.get("on_environment")
                 if callback is not None:
                     callback(self)
-                await self._schedule(httpx)
+                await (self._schedule(httpx) if self.arrivals is None else self._schedule_arrivals(httpx))
                 self.state = "cancelled" if self._stop.is_set() else "completed"
         except asyncio.CancelledError:
             primary_failure = True
@@ -261,11 +271,7 @@ class AsyncRunHandle:
             self._check_workers()
             now = time.monotonic()
             elapsed = now - self.started
-            if elapsed >= self.duration or self._control.aborted:
-                return
-            callback = self.options.get("stop_requested")
-            if callback is not None and callback():
-                self._stop.set()
+            if self._should_end(elapsed):
                 return
             target = shape_target(self.shape, self.shape_config, elapsed, self.users, self.spawn_rate)
             if target is None:
@@ -277,6 +283,36 @@ class AsyncRunHandle:
             spawn_credits -= self._spawned
             await asyncio.sleep(min(0.02, max(0, self.duration - elapsed)))
 
+    def _should_end(self, elapsed: float) -> bool:
+        if elapsed >= self.duration or self._control.aborted:
+            return True
+        callback = self.options.get("stop_requested")
+        if callback is not None and callback():
+            self._stop.set()
+            return True
+        return False
+
+    async def _schedule_arrivals(self, httpx) -> None:
+        """Begin each journey when it is due; when all ``users`` are busy, count it as dropped."""
+        queue = self.arrivals
+        end = queue.plan.duration
+        while not self._stop.is_set():
+            self._check_workers()
+            elapsed = time.monotonic() - self.started
+            if elapsed >= end or self._should_end(elapsed):
+                return
+            for _ in range(queue.due(elapsed)):
+                if queue.unfinished == len(self.workers):
+                    if len(self.workers) >= self.users:
+                        queue.dropped += 1
+                        continue
+                    self._spawn(httpx)
+                queue.begin()
+            await asyncio.sleep(0.005)
+
+    def _spawn(self, httpx) -> None:
+        self.workers.append(asyncio.create_task(self._user(httpx, self.resolver.fork())))
+
     async def _resize(self, httpx, count: int, available: int) -> None:
         excess = self.workers[count:]
         if excess:
@@ -287,7 +323,7 @@ class AsyncRunHandle:
             self.workers = self.workers[:count]
         self._spawned = min(max(count - len(self.workers), 0), available)
         for _ in range(self._spawned):
-            self.workers.append(asyncio.create_task(self._user(httpx, self.resolver.fork())))
+            self._spawn(httpx)
 
     async def _user(self, httpx, resolver) -> None:
         pool = self._warm_pool
@@ -297,16 +333,23 @@ class AsyncRunHandle:
         with use_resolver(resolver):
             async with pool:
                 while not self.worker_stop_requested():
-                    tasks = self.payload["tasks"]
-                    if self.payload["mode"] == "weighted":
-                        chosen = _pick_weighted(tasks)
-                        tasks = [] if chosen is None else [chosen]
-                    for task in tasks:
-                        if self.worker_stop_requested():
-                            return
-                        if _condition_passes(task):
-                            await execute_step(pool, task, self)
-                    await asyncio.sleep(0.001)
+                    if self.arrivals is None:
+                        await self._journey(pool)
+                        await asyncio.sleep(0.001)
+                    else:
+                        async with self.arrivals.turn():
+                            await self._journey(pool)
+
+    async def _journey(self, pool) -> None:
+        tasks = self.payload["tasks"]
+        if self.payload["mode"] == "weighted":
+            chosen = _pick_weighted(tasks)
+            tasks = [] if chosen is None else [chosen]
+        for task in tasks:
+            if self.worker_stop_requested():
+                return
+            if _condition_passes(task):
+                await execute_step(pool, task, self)
 
 
 async def run_async_load(

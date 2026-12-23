@@ -128,8 +128,7 @@ buckets, ramp and stages/spike/soak shapes. Client TLS/proxy settings are reused
 per user. Certificates never modify another user's trust context. If supplying
 an SSLContext, configure its certificate directly and omit cert/client_cert.
 Malformed or unsupported options are rejected before requests; protocols other
-than HTTP and master/worker modes remain unsupported. Metrics exporter parity
-is still outstanding.
+than HTTP and master/worker modes remain unsupported.
 
 ``AsyncRunHandle`` exposes awaitable ``start``/``wait`` and ``stop``/``snapshot``.
 ``stop_requested`` and ``on_environment`` callbacks work with both engines.
@@ -140,6 +139,39 @@ remain compatible. ``requests`` counts successes; ``summary.totals.requests``
 counts all measured attempts. HTTP 4xx/5xx fail unless a passing status-code
 assertion explicitly expects that status. Native durations/counts/rates must be
 positive finite numbers; counts must be integral.
+
+Arrival-rate load
+-----------------
+
+With a number of users, a target that slows down also receives fewer
+requests, which hides how it copes with steady traffic. The asyncio engine
+can start journeys at a rate instead. A journey is one pass through the
+tasks, or one weighted pick:
+
+.. code-block:: json
+
+    {"engine": "asyncio", "user_count": 300, "test_time": 120,
+     "load_shape": "arrival_rate",
+     "shape_config": {"stages": [{"duration": 60, "rate": 100},
+                                 {"duration": 60, "rate": 100}]}}
+
+``shape_config`` is ``{"rate": 100}`` for one rate, or ``stages``. Each stage
+moves evenly from the previous stage's rate to its own; the first starts at
+``start_rate``, which is 0 unless given. The test ends with the last stage or
+at ``test_time``, whichever comes first.
+
+``user_count`` is the most users that may be busy at once, so it has to cover
+the rate times the response time in seconds. ``spawn_rate`` is not used. The
+summary has an ``arrivals`` entry:
+
+* ``started`` — journeys that began.
+* ``dropped`` — journeys that were due while every user was busy. They are
+  not sent, so a number above 0 means the target received less than asked.
+* ``unfinished`` — journeys cut off when the test ended. Their last request
+  has no record.
+
+Locust's shapes can only set the number of users, so ``engine="locust"``
+rejects ``arrival_rate``.
 
 Canonical distributed results
 -----------------------------

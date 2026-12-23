@@ -81,7 +81,7 @@ LoadDensity(`je_load_density`)從 Locust 封裝起家,逐步成長為完整的�
 - **動作 JSON 即契約。** 每個指令都經由 `Executor.event_dict` 解析;不論是手寫、由 HAR 匯入產生、透過控制 socket 傳送,還是由 MCP 工具驅動,動作列表都是同一套。
 - **參數解析器處處可用。** `${var.NAME}`、`${env.NAME}`、`${csv.SOURCE.COL}`、`${db.SOURCE.COL}`、`${faker.method}`,以及內建的 `${uuid()}`、`${now()}`、`${randint(min,max)}` 輔助函式;從某個回應擷取的值,可以餵給下一個 task 的 URL、header、body 或斷言。
 - **無需 Python 的情境流程。** 把 task 宣告成 `sequence`(預設)、`weighted` 或帶 `run_if` / `skip_if` 判斷式的 `conditional`;per-task 的 `think_time`、`throttle.rps` 與 `retry`(`{transient, flaky, permanent}` 預算)不必寫等待迴圈就能控制節奏與韌性。
-- **內建 load shapes。** `load_shape="stages"|"spike"|"soak"` 搭配 JSON `shape_config` — 不需要 Locust subclass。
+- **內建 load shapes。** `load_shape="stages"|"spike"|"soak"` 搭配 JSON `shape_config` — 不需要 Locust subclass。`"arrival_rate"` 在目標變慢時仍維持請求速率(asyncio 引擎)。
 - **生產等級的可靠度。** 自適應重試(指數退避 + 抖動 + 每種錯誤類別各自的預算)、會停止失敗測試的滑動視窗失敗預算 / circuit breaker 與執行中 SLA guard、帶硬性逾時 watchdog 的 process supervisor、in-process 網路條件模擬(latency / jitter / loss)。
 - **SLA gate + 回歸 diff。** 當 latency / failure-rate / request-count 規則破線時,`LD_assert_sla` 會讓 CI 失敗;`LD_diff_runs` 比對兩個持久化到 SQLite 的 run,並標出超過容忍範圍的 per-name 回歸。
 - **七種報告格式。** HTML、JSON、XML、CSV、JUnit XML、百分位摘要 JSON,再加上選用的 matplotlib **chart 報告**(透過 `[charts]` extra 產生 `latency-over-time` 與 `RPS-over-time` PNG)。
@@ -808,7 +808,7 @@ python -m je_load_density run FILE              # execute one action JSON file
 python -m je_load_density run-dir DIR           # execute every .json in DIR
 python -m je_load_density run-str JSON          # execute an inline JSON string
 python -m je_load_density init PATH             # scaffold a project skeleton
-python -m je_load_density bench URL [--users N] # quick asyncio HTTP benchmark (no Locust)
+python -m je_load_density bench URL [--rps N]   # quick asyncio HTTP benchmark (no Locust)
 python -m je_load_density shell                 # interactive REPL with ld pre-imported
 python -m je_load_density serve [--host ...]    # start the control socket
 ```
@@ -921,6 +921,20 @@ start_test(
 內建:`"stages"`(`{duration, users, spawn_rate}` 的 list)、
 `"spike"`、`"soak"`。全部在背後回傳 Locust `LoadTestShape`
 子類別。
+
+這些形狀設定的是使用者數量,所以目標變慢時送出的請求也會變少。`"arrival_rate"` 改為依固定速率啟動流程,
+與回應花多久無關,需要使用 asyncio 引擎:
+
+```json
+["LD_start_test", {"user_detail_dict": {"user": "http_user"}, "engine": "asyncio",
+                   "user_count": 300, "test_time": 120, "load_shape": "arrival_rate",
+                   "shape_config": {"stages": [{"duration": 60, "rate": 100}, {"duration": 60, "rate": 100}]},
+                   "tasks": ["..."]}]
+```
+
+`{"rate": 100}` 維持單一速率。每個 stage 會從前一個速率(第一個為 `start_rate`,預設 0)平均變化到自己的速率。
+`user_count` 是同時忙碌的使用者上限;沒有空閒使用者時,該流程不會送出,並計入 `summary.arrivals` 的 `dropped`,
+旁邊另有 `started` 與 `unfinished`。命令列用法:`bench URL --rps 100 --duration 30`。
 
 ## Think Time 與 Throttle
 
@@ -1143,7 +1157,7 @@ diagnostics。以 `npm install && npm run package` 建置,再安裝
   python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
   ```
 
-  選項:`--method`、`--body`、`--http2`、`--max-in-flight`、`--no-preflight`。選擇 Locust 後，該行程會套用 gevent patch；接著執行原生 I/O 時請使用新行程。CLI bench 與桌面 GUI 已提供此隔離，嵌入式行程的引擎切換仍列待辦。
+  選項:`--rps`、`--users`、`--duration`、`--method`、`--body`、`--http2`、`--max-in-flight`、`--no-preflight`。選擇 Locust 後，該行程會套用 gevent patch；接著執行原生 I/O 時請使用新行程。CLI bench 與桌面 GUI 已提供此隔離，嵌入式行程的引擎切換仍列待辦。
 - **Cloud workers**(`aws`、`gcp`、`azure` 或 `cloud` extras):`cloud.aws_fargate.launch_fargate_workers`、`cloud.aws_lambda.invoke_lambda_workers`(以 `lambda_worker_handler` 作為函式進入點)、`cloud.azure_aci.launch_aci_workers` 與 `cloud.gcp_cloud_run.run_cloud_run_job` 為分散式跑法啟動遠端 worker。
 
 雲端 launcher 在聯絡 provider 前驗證數量／資源參數。`cloud.CloudLaunchError` 保留先前接受的回應、失敗 worker 索引及可取得的失敗回應，並串接 provider 例外。Fargate 拒絕部分失敗／格式錯誤的提交。Lambda 區分執行成功、Event 接受與 DryRun 驗證，關閉 payload stream 並保留 FunctionError payload。Cloud Run 每次刷新 credentials；`parallelism` 請設定於部署的 Job，每次執行可覆寫 `task_count`，但拒絕 `parallelism`。ACI 等待 provisioning 並回傳唯一 `name`、`status="Succeeded"` 與 `resource_id`。Launcher 不回滾已接受的資源，也不重試啟動請求。

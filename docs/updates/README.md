@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-06 | 2026-12-23 | Arrival-rate load and bench --rps | #done #engine #cli #36 | [2026-12](2026-12.md) |
 | U-20261223-05 | 2026-12-23 | Check targets before a test starts | #done #reliability #cli #20 | [2026-12](2026-12.md) |
 | U-20261223-04 | 2026-12-23 | Bound the memory of long runs | #done #records #performance #35 | [2026-12](2026-12.md) |
 | U-20261223-03 | 2026-12-23 | A tripped failure budget stops the run; add the in-run SLA guard | #done #reliability #sla #34 | [2026-12](2026-12.md) |
@@ -156,7 +157,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 7 |
+| [2026-12.md](2026-12.md) | 2026-12 | 8 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

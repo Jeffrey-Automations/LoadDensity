@@ -71,6 +71,11 @@ Benchmark one URL with the asyncio engine, without Locust::
 
     python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
 
+``--rps 100`` starts that many requests per second, however slowly the
+target answers. ``--users`` is then the most that may be busy at once, by
+default enough for answers that take one second; requests that found every
+user busy are reported on stderr and in ``arrivals.dropped``.
+
 It prints the summary as JSON. The target is checked first (host name,
 TCP, TLS); ``--no-preflight`` starts without that check. The exit code is
 1 when the target is unreachable or no request succeeded.

@@ -118,8 +118,8 @@ Locust 會修改所處直譯器；之後執行原生 I/O 請用獨立行程，CL
 非同步 think time／token bucket、ramp 及 stages／spike／soak。
 每位使用者重用 TLS／proxy client，憑證不修改其他使用者的 trust context。
 自訂 SSLContext 請直接配置憑證並省略 cert／client_cert。
-無效或未支援設定在請求前拒絕；非 HTTP 協定、master／worker 與
-metrics exporter 對等仍待補齊。數量、速率、期間須為正數且有限，數量須為整數。
+無效或未支援設定在請求前拒絕；非 HTTP 協定與 master／worker
+仍待補齊。數量、速率、期間須為正數且有限，數量須為整數。
 
 ``AsyncRunHandle`` 提供 awaitable ``start``／``wait`` 及 ``stop``／``snapshot``。
 兩個引擎均支援 ``stop_requested`` 與 ``on_environment`` callback。
@@ -127,6 +127,34 @@ metrics exporter 對等仍待補齊。數量、速率、期間須為正數且有
 每次回傳獨立 ``summary`` 可交給 SLA 評估，既有報告清單與選用 canonical
 RunContext 仍相容。``requests`` 是成功次數，``summary.totals.requests``
 是所有量測次數。HTTP 4xx／5xx 計為失敗，除非 status-code 斷言明確通過。
+
+固定到達率負載
+--------------
+
+以使用者數量控制時，目標變慢就會收到較少的請求，看不出它如何承受穩定的
+流量。asyncio 引擎可改為依速率啟動流程；一個流程是完整跑過一次 tasks，
+或加權模式下抽選的一項：
+
+.. code-block:: json
+
+    {"engine": "asyncio", "user_count": 300, "test_time": 120,
+     "load_shape": "arrival_rate",
+     "shape_config": {"stages": [{"duration": 60, "rate": 100},
+                                 {"duration": 60, "rate": 100}]}}
+
+``shape_config`` 可為單一速率 ``{"rate": 100}``，或 ``stages``。每個 stage 從前一個
+stage 的速率平均變化到自己的速率；第一個從 ``start_rate`` 開始，未指定時為 0。
+最後一個 stage 結束或到達 ``test_time`` 時停止，以先到者為準。
+
+``user_count`` 是同時忙碌的使用者上限，因此至少要是速率乘上回應秒數。
+``spawn_rate`` 不使用。摘要會多一個 ``arrivals`` 項目：
+
+* ``started`` — 已開始的流程。
+* ``dropped`` — 該開始時所有使用者都忙碌的流程。這些不會送出，因此大於 0
+  表示目標收到的量比要求的少。
+* ``unfinished`` — 測試結束時被中斷的流程，其最後一個請求沒有紀錄。
+
+Locust 的形狀只能設定使用者數量，因此 ``engine="locust"`` 會拒絕 ``arrival_rate``。
 
 Canonical 分散式結果
 --------------------

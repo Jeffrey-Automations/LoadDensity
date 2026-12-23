@@ -113,6 +113,8 @@ def build_load_shape(name: str, config: Optional[Dict[str, Any]] = None):
     Construct one of the built-in shapes by name. Returns the Locust
     LoadTestShape subclass, ready to pass to ``Environment(shape_class=…)``.
     """
+    if name.lower() == "arrival_rate":
+        raise ValueError("the arrival_rate shape needs engine='asyncio'; Locust's shapes set the number of users")
     factory = _SHAPE_FACTORIES.get(name.lower())
     if factory is None:
         raise ValueError(f"unknown load shape: {name!r}; "

@@ -69,6 +69,8 @@ Inline JSON（CI script 友善）::
 
     python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
 
+``--rps 100`` 會每秒啟動這麼多請求，與目標回應快慢無關。此時 ``--users`` 是同時忙碌的上限，預設足以應付一秒的回應時間；因所有使用者都忙碌而未送出的請求會顯示在 stderr 與 ``arrivals.dropped``。
+
 結果以 JSON 摘要輸出。執行前會先檢查目標（主機名稱、TCP、TLS），``--no-preflight`` 可略過檢查。目標連不上或沒有任何請求成功時，結束碼為 1。
 
 ``serve``
