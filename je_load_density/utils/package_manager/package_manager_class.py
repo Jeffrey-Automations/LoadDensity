@@ -4,8 +4,8 @@ registered under their bare names, ASCII dotted names only, problems printed to 
 to every package that was not allowed).
 """
 import os
+import sys
 from inspect import isfunction
-from sys import stderr
 from types import ModuleType
 from typing import Any, Optional
 
@@ -14,12 +14,11 @@ from je_action_core import PackageManager as _CorePackageManager
 
 from je_load_density.utils.exception.exceptions import LoadDensityTestExecuteException
 
-
 ALLOWED_PACKAGES_VARIABLE = "LOAD_DENSITY_ALLOWED_PACKAGES"
 
 
 def _print_error(message: str) -> None:
-    print(message, file=stderr)
+    print(message, file=sys.stderr)
 
 
 def _packages_allowed_by_environment() -> set[str]:
