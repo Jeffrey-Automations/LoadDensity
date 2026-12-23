@@ -22,7 +22,7 @@ persistence all read from that record.
 | `je_load_density/wrapper/create_locust_env/` | `prepare_env` / `create_env`: Locust environment, runner mode (`local`/`master`/`worker`), load shape, web UI |
 | `je_load_density/wrapper/proxy/` | `locust_wrapper_proxy` (`LocustUserProxy.user_dict`) holds each user type's configuration, one `user/<type>_user_proxy.py` per type. Templates read it through `get_user(<type>)`, which returns the settings selected for the current greenlet when `users` mixes several |
 | `je_load_density/wrapper/user_mix.py` | `build_user_mix()` turns the entries of `users` into Locust classes, each with its own proxy instance |
-| `je_load_density/wrapper/user_template/` | Locust user classes (`HttpUserWrapper`, `FastHttpUserWrapper`, …) and the task engine `request_executor.py` / `scenario_runner.py`. `_protocol_base.py` and `_common.py` are the shared helpers of the protocol templates |
+| `je_load_density/wrapper/user_template/` | Locust user classes (`HttpUserWrapper`, `FastHttpUserWrapper`, …) and the task engine `request_executor.py` / `scenario_runner.py`. `fast_http_client.py` gives Locust's fast session the per-request `timeout`, `cookies`, `verify` and `cert` it lacks. `_protocol_base.py` and `_common.py` are the shared helpers of the protocol templates |
 | `je_load_density/wrapper/event/request_hook.py` | Locust request listener that writes into `test_record_instance` |
 | `je_load_density/utils/executor/` | `Executor` (je_action_core's `ActionExecutor` with LoadDensity's settings): `event_dict` (`LD_*` commands plus je_action_core's `SAFE_BUILTINS` allowlist), `execute_action`, `execute_files`, `add_command_to_executor` |
 | `je_load_density/utils/test_record/` | `test_record_instance` and SQLite run persistence |

@@ -41,8 +41,11 @@ Task 欄位
      - cookies dict。
    * - ``timeout``
      - 單請求 timeout（秒）。
-   * - ``allow_redirects``、``verify``、``files``
+   * - ``allow_redirects``、``files``
      - 直接轉送 client。
+   * - ``verify``、``cert``
+     - ``verify`` 可為 ``true``、``false`` 或 CA 檔案；``cert`` 是用戶端憑證檔，或憑證與金鑰兩個檔案。
+       ``fast_http_user`` 只在 task 設定 ``verify`` 時檢查伺服器憑證。
    * - ``auth``
      - ``{"type": "basic", "username": "...", "password": "..."}`` 或
        ``{"type": "bearer", "token": "..."}``。

@@ -46,8 +46,12 @@ underlying client. Anything else is ignored.
      - Dict of cookies.
    * - ``timeout``
      - Per-request timeout in seconds.
-   * - ``allow_redirects``, ``verify``, ``files``
+   * - ``allow_redirects``, ``files``
      - Forwarded directly to the client.
+   * - ``verify``, ``cert``
+     - ``verify`` is ``true``, ``false`` or a CA file; ``cert`` is a client
+       certificate file or a certificate and key pair. A ``fast_http_user``
+       checks the server's certificate only when the task sets ``verify``.
    * - ``auth``
      - ``{"type": "basic", "username": "...", "password": "..."}`` or
        ``{"type": "bearer", "token": "..."}``.

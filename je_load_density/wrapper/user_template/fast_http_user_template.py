@@ -11,6 +11,7 @@ from je_load_density.utils.parameterization import (
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import default_host
+from je_load_density.wrapper.user_template.fast_http_client import FastHttpClient
 from je_load_density.wrapper.user_template.scenario_runner import run_scenario
 
 
@@ -43,14 +44,9 @@ class FastHttpUserWrapper(FastHttpUser):
         self.host = default_host("fast_http_user", self.host)
         super().__init__(environment)
         self._parameter_resolver = parameter_resolver.fork()
+        client = FastHttpClient(self)
         self.method: Dict[str, Any] = {
-            "get": self.client.get,
-            "post": self.client.post,
-            "put": self.client.put,
-            "patch": self.client.patch,
-            "delete": self.client.delete,
-            "head": self.client.head,
-            "options": self.client.options,
+            name: client.method(name) for name in ("get", "post", "put", "patch", "delete", "head", "options")
         }
 
     @task
