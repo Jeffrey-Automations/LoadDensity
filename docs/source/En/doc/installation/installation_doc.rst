@@ -51,7 +51,7 @@ who only need HTTP load testing.
    * - Extra
      - Adds
    * - ``gui``
-     - PySide6 + qt-material (graphical front-end).
+     - PySide6 (desktop window).
    * - ``websocket``
      - ``websocket-client`` (WebSocket user template) and ``websockets`` (asyncio engine).
    * - ``grpc``

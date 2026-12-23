@@ -97,7 +97,7 @@ LoadDensity(`je_load_density`)從 Locust 封裝起家,逐步成長為完整的�
 - **動作 JSON 工具鏈。** 內建 linter(`LD_lint_action`)、JSON Schema 匯出器(`LD_export_schema`)、GitHub Actions 註解發送器(`LD_emit_github_annotations`)、stdlib LSP server(`python -m je_load_density.action_lsp`)、composite **GitHub Action** 包裝(`action.yml`)、**pre-commit hook**,以及 **VS Code 擴充套件** 骨架 — 編輯器 + CI 整合端對端到位。
 - **硬化控制 socket。** 4-byte big-endian 長度前綴 framing(上限 1 MiB)、透過 `ssl.create_default_context` 的選用 TLS、以環境變數或參數提供的共享密鑰 token,再加上一個與 PyBreeze 等下游工具相容的 legacy 模式。
 - **安全 executor。** 動作 JSON 檔只能呼叫 `LD_*` 指令,以及一份 22 個名稱的內建白名單(`print`、`len`、`sorted`、`sum` 等),此外別無其他。名單外的一切 — `eval`、`exec`、`compile`、`__import__`、`open`、`input`,以及 `getattr` / `setattr` / `vars` / `globals` 這些屬性與作用域內建 — 根本沒有註冊,因此無法被派發。
-- **即時 GUI。** 選用的 PySide6 前端,附帶即時統計面板(RPS / avg / p95 / failures),已翻譯為英文、繁體中文、日文與韓文。
+- **桌面 GUI。** 選用的 PySide6 視窗，把計畫負載、實際使用者數、回應時間與吞吐量畫在同一條時間軸上，提供五種語言與深色、淺色佈景主題。
 - **CLI 子指令。** `run` / `run-dir` / `run-str` / `init` / `bench` / `shell` / `serve`。舊式單旗標形式(`-e/-d/-c/--execute_str`)仍為下游工具保留。
 - **跨平台。** Windows 10/11、macOS、Ubuntu/Linux、Raspberry Pi(3B+ 以上),Python 3.11+。
 
@@ -117,7 +117,7 @@ pip install je_load_density
 
 | Extra | 加入 |
 |-------|------|
-| `gui` | PySide6 + qt-material(圖形前端) |
+| `gui` | PySide6（桌面視窗） |
 | `websocket` | `websocket-client`(WebSocket 使用者模板)與 `websockets`(asyncio 引擎使用) |
 | `grpc` | `grpcio` + `protobuf`(gRPC 使用者模板) |
 | `mqtt` | `paho-mqtt`(MQTT 使用者模板) |
@@ -761,7 +761,7 @@ Qt、瀏覽器與 `[charts]` PNG 報告共用以請求開始時間分桶的統�
 報告檔名、回傳鍵與原有 dashboard snapshot 鍵維持相容，
 新增 `latency_windows` 提供有上限的圖表資料。SSE 串流不阻擋其他 snapshot 請求，停止 dashboard 時關閉串流。
 
-桌面 GUI 提供引擎／負載設定、獨立執行行程與 Start／Stop 生命週期。
+桌面 GUI 可用獨立行程啟動任一引擎。
 
 ## HAR 錄製/重放
 
@@ -842,22 +842,19 @@ python -m je_load_density serve \
 
 ```bash
 pip install "je_load_density[gui]"
+python -m je_load_density.gui
 ```
 
-```python
-import sys
-from PySide6.QtWidgets import QApplication
-from je_load_density.gui.main_window import LoadDensityUI
+<p align="center"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/LoadDensity/main/docs/source/_static/gui_running_zh.png" width="860" alt="測試執行中的 LoadDensity 視窗：使用者數、回應時間與每秒請求數共用一條時間軸"></p>
 
-app = QApplication(sys.argv)
-window = LoadDensityUI()
-window.show()
-sys.exit(app.exec())
-```
+- **從目標到結果。** 輸入網址或選擇動作檔、設定負載，然後開始。欄位下方會用一句話說明這些數字合起來的意思；如果測試在所有使用者啟動前就結束，也會提出警告。有問題時，會在該欄位旁直接說明。
+- **一條時間軸。** 執行前先畫出計畫的負載。執行時，實際使用者數、回應時間（p50、p95、p99）與每秒請求數上下排列，用同一個游標讀取。方向鍵可移動游標；**複製數值**會把每秒一列的 CSV 放到剪貼簿。
+- **用文字說明結果。** 視窗會說明測試如何結束、接下來該做什麼。網址沒有回應時，會在啟動任何使用者之前告知。
+- **請求、記錄與已儲存的測試**各有分頁。即使後面有大量成功的請求，失敗的請求仍會留在清單中。已儲存的測試來自 `LD_persist_records` 寫入的 SQLite 檔。
+- **另存為動作檔**可將表單轉成命令列或 CI 使用的檔案。
+- **顯示**選單可切換英文、繁體中文、簡體中文、日文與韓文，以及深色、淺色或跟隨系統的佈景主題，不必重新啟動。`F5` 開始，`Shift+F5` 停止。
 
-GUI 提供英文、繁體中文、日文與韓文翻譯。左側是設定，右側是執行狀態、Start／Stop、指標、圖表與最近請求。每次 Locust／asyncio 執行都使用獨立直譯器；Stop 先合作式取消，三秒後仍未停止則終止子行程。完成／失敗結果會保留，最近請求最多 200 筆已清理資料，日誌最多 500 段，既有持久化歷史仍可查閱。動作檔保留負載參數與報告動作，所選引擎套用於 `LD_start_test`。
-
-GUI 訊息限制為 128 KiB，必要時減少最近請求列數。圖表接收最多 120 個以完整子行程紀錄計算的時間窗，不受最近請求清單長度影響。
+每次測試都在獨立的行程中以 Locust 或 asyncio 執行，因此視窗本身不會載入 Locust。**停止**會先要求引擎結束，三秒後才強制結束行程。`je_load_density.gui.main_widget` 的 `LoadDensityWidget` 可以放進其他 PySide6 視窗。
 
 ## CLI 用法
 

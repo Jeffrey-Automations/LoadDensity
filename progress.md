@@ -10,4 +10,3 @@ Cross-repo and workspace items live in `D:\Codes\progress.md` (relevant here: X-
 
 - **#31** [BLOCKED] `minimatch` 10.2.6 in `editors/vscode/package-lock.json` (Dependabot GHSA-c859-jr93-m5j4, moderate). It belongs to the build tool `@vscode/vsce` 4.1.1 and does not ship in the extension. Only the 4.1.2 pre-releases of `vsce` have the fix; upgrade once 4.1.2 is stable.
 - **#32** Rebuild the documentation: write `README.md` anew, then both translations and the Sphinx docs (En, Zh, API) with one structure, checked against the code. Do it once the list of asyncio user types is final (#16).
-- **#33** Rebuild the desktop GUI (`je_load_density/gui/`) with better usability: a clear path from target to result, validation next to the field, live state, readable at every size and theme, keyboard use, all languages. Keep `test/smoke/gui_probe.py` and the CLI entry working.

@@ -14,6 +14,7 @@ from je_load_density.utils.test_record.window_statistics import (
 )
 
 MAX_RECORDS = 200
+KEPT_FAILURES = 50
 MAX_FRAME_BYTES = 131072
 _WINDOWS = 120
 
@@ -44,7 +45,9 @@ def encode_frame(kind: str, **fields: Any) -> str:
 
 
 def _record(record: dict, failed: bool) -> dict:
+    status = finite_number(record.get("status_code"))
     return {"name": safe_name(record.get("name") or record.get("test_url")), "failed": failed,
+            "status": int(status) if status else None,
             "start_time": finite_number(record.get("start_time")),
             "response_time_ms": finite_number(record.get("response_time_ms"))}
 
@@ -53,6 +56,8 @@ def make_snapshot(success: list, failures: list, *, users: int = 0, elapsed: flo
                   start_time: float | None = None, end_time: float | None = None,
                   totals: dict | None = None, run: RunState | None = None) -> dict:
     """Keep cumulative totals while bounding the transported, credential free request tail.
+
+    The tail keeps up to ``KEPT_FAILURES`` failures, however many requests succeeded since.
 
     ``totals`` is the record store's ``live_summary()``. With it, the cost of a snapshot no longer
     grows with the run, because ``success`` and ``failures`` are read for recent requests only.
@@ -68,16 +73,28 @@ def make_snapshot(success: list, failures: list, *, users: int = 0, elapsed: flo
     if run is not None:
         users = run["users"]
     summary.update(users=users, rps=summary["requests"] / max(elapsed, 0.001))
+    timed, timed_failures = success, failures
     if totals is not None and end_time is not None:
         since = max(start_time or 0, end_time - _WINDOWS - 1)
-        timed = [*recent_records(success, since), *recent_records(failures, since)]
-    else:
-        timed = chain(success, failures)
-    records = [_record(row, False) for row in success[-MAX_RECORDS:]]
-    records.extend(_record(row, True) for row in failures[-MAX_RECORDS:])
-    records.sort(key=lambda row: row["start_time"] or 0)
-    windows = latency_windows(timed, start=start_time, end=end_time, max_buckets=_WINDOWS)
-    return {"summary": summary, "records": records[-MAX_RECORDS:], "windows": windows, "run": run}
+        timed, timed_failures = recent_records(success, since), recent_records(failures, since)
+    return {"summary": summary, "records": _tail(success, failures), "run": run, "time": end_time,
+            "windows": _windows(timed, timed_failures, start_time, end_time)}
+
+
+def _tail(success: list, failures: list) -> list[dict]:
+    kept = max(min(len(failures), KEPT_FAILURES), MAX_RECORDS - len(success))
+    failed = [_record(row, True) for row in failures[-kept:]] if kept else []
+    room = MAX_RECORDS - len(failed)
+    succeeded = [_record(row, False) for row in success[-room:]] if room else []
+    return sorted([*succeeded, *failed], key=lambda row: row["start_time"] or 0)
+
+
+def _windows(success: list, failures: list, start: float | None, end: float | None) -> list[dict]:
+    """Add the rate of failed requests to each window."""
+    windows = latency_windows(chain(success, failures), start=start, end=end, max_buckets=_WINDOWS)
+    failed = {window["start_time"]: window["rps"] for window in
+              latency_windows(failures, start=start, end=end, max_buckets=_WINDOWS)} if failures else {}
+    return [{**window, "failed_rps": failed.get(window["start_time"], 0.0)} for window in windows]
 
 
 def _summary(success: list, failures: list) -> dict:

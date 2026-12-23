@@ -1,98 +1,146 @@
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+"""What the run is doing now: its state, where it runs, and the figures to judge it by."""
+
+from collections.abc import Mapping
+from typing import Any
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from je_load_density.gui.language_wrapper.multi_language_wrapper import language_wrapper
-from je_load_density.utils.test_record.test_record_class import test_record_instance
+from je_load_density.gui.plot import clock, short_number
+from je_load_density.gui.theme import set_role
+
+STATE_MARKS = {"idle": "○", "running": "●", "stopping": "●", "completed": "✓", "failed": "✕", "cancelled": "■"}
+_STATE_TONES = {"running": "busy", "stopping": "busy", "completed": "good", "failed": "bad"}
+_FIGURES = ("running_users", "requests", "requests_per_second", "failed", "p50", "p95", "p99")
+_ENGINE_NAMES = {"locust": "Locust"}
+_NARROW = 640
 
 
 class StatsPanel(QWidget):
-    """
-    即時統計面板：定時讀取 test_record_instance 並顯示彙整數據。
-    Live stats panel that polls test_record_instance and renders
-    totals plus latency percentiles.
-    """
+    """Render run snapshots; it holds no state of its own beyond what it shows."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        layout = QVBoxLayout()
-        layout.setContentsMargins(0, 0, 0, 0)
+        self._state, self._summary, self._run = "idle", {}, None
+        self.state_label, self.elapsed_label, self.run_label = QLabel(), QLabel(), QLabel()
+        self.message_label = QLabel()
+        for label in (self.run_label, self.message_label):
+            # Host names and reasons come from the test, so they must not be read as markup.
+            label.setTextFormat(Qt.PlainText)
+            label.setWordWrap(True)
+        set_role(self.state_label, "role", "heading")
+        set_role(self.run_label, "role", "muted")
+        self.stop_button = QPushButton()
+        set_role(self.stop_button, "role", "stop")
+        top = QHBoxLayout()
+        top.setSpacing(16)
+        top.addWidget(self.state_label)
+        top.addWidget(self.elapsed_label)
+        self.run_label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        top.addWidget(self.run_label, 1)
+        top.addWidget(self.stop_button)
+        self._grid = QGridLayout()
+        self._grid.setHorizontalSpacing(20)
+        self._grid.setVerticalSpacing(1)
+        self.figures = {name: (QLabel(), QLabel()) for name in _FIGURES}
+        for caption, value in self.figures.values():
+            set_role(caption, "role", "muted")
+            set_role(value, "role", "figure")
+        self._columns = 0
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 12, 0, 8)
+        layout.setSpacing(8)
+        layout.addLayout(top)
+        layout.addWidget(self.message_label)
+        layout.addLayout(self._grid)
+        self._arrange(len(_FIGURES))
+        self.set_message("")
+        self.retranslate()
 
+    def _arrange(self, columns: int) -> None:
+        if columns == self._columns:
+            return
+        self._columns = columns
+        for index, (caption, value) in enumerate(self.figures.values()):
+            row, column = divmod(index, columns)
+            self._grid.addWidget(caption, row * 2, column)
+            self._grid.addWidget(value, row * 2 + 1, column)
+        for column in range(len(_FIGURES)):
+            self._grid.setColumnStretch(column, 1 if column < columns else 0)
+
+    def resizeEvent(self, event) -> None:
+        """Break the figures into two rows where one would cut them off."""
+        self._arrange(4 if event.size().width() < _NARROW else len(_FIGURES))
+        super().resizeEvent(event)
+
+    def retranslate(self) -> None:
+        """Show every text in the current language."""
         words = language_wrapper.language_word_dict
-        self.totals_label = QLabel()
-        self.latency_label = QLabel()
-        self.failures_label = QLabel()
-        self.capacity_label = QLabel()
-        self.run_label = QLabel()
-        # Host names come from the test, so they must not be read as markup.
-        self.run_label.setTextFormat(Qt.PlainText)
-        self.run_label.setWordWrap(True)
+        self.stop_button.setText(words["stop"])
+        self.stop_button.setToolTip("Shift+F5")
+        for name, (caption, _value) in self.figures.items():
+            caption.setText(words.get(name, f"{name} (ms)"))
+        self.set_state(self._state)
+        self.set_snapshot(self._summary, self._run)
 
-        group = QGroupBox(words.get("stats_panel", "Live Stats"))
-        group_layout = QVBoxLayout()
-        header = QHBoxLayout()
-        header.addWidget(self.totals_label)
-        header.addStretch()
-        header.addWidget(self.capacity_label)
-        group_layout.addLayout(header)
-        group_layout.addWidget(self.latency_label)
-        group_layout.addWidget(self.failures_label)
-        group_layout.addWidget(self.run_label)
-        group.setLayout(group_layout)
+    def set_state(self, state: str) -> None:
+        """Name the state with a mark and a word; the colour only repeats it."""
+        self._state = state
+        self.state_label.setText(f"{STATE_MARKS[state]}  {language_wrapper.language_word_dict[state]}")
+        set_role(self.state_label, "tone", _STATE_TONES.get(state, ""))
+        self.stop_button.setVisible(state in {"running", "stopping"})
+        self.stop_button.setEnabled(state == "running")
 
-        layout.addWidget(group)
-        self.setLayout(layout)
+    def set_message(self, text: str, *, problem: bool = False) -> None:
+        """Say what the result means or what to do next; an empty text takes the line away."""
+        self.message_label.setText(text)
+        self.message_label.setVisible(bool(text))
+        set_role(self.message_label, "role", "problem" if problem else "")
 
-        self._last_total = 0
-        self._timer = QTimer(self)
-        self._timer.setInterval(1000)
-        self._timer.timeout.connect(self.refresh)
-        self._timer.start()
-        self.refresh()
+    def set_snapshot(self, summary: Mapping[str, Any], run: Mapping[str, Any] | None = None) -> None:
+        """Show cumulative totals and, once a run is known, its engine, target, time and workers."""
+        self._summary, self._run = summary, run
+        users = f"{summary.get('users', 0):,}"
+        if run:
+            users = f"{run['users']:,} / {run['target_users']:,}"
+        rate, failures = summary.get("failure_rate", 0), summary.get("failures", 0)
+        shown = {"running_users": users, "requests": f"{summary.get('requests', 0):,}",
+                 "requests_per_second": short_number(summary.get("rps", 0)),
+                 "failed": f"✕ {rate:.1%}" if failures else "0%"}
+        for name, (_caption, value) in self.figures.items():
+            known = bool(summary.get("requests")) or bool(run)
+            text = shown.get(name) or short_number(summary.get(f"{name}_ms"))
+            value.setText(text if known else "–")
+        caption, value = self.figures["failed"]
+        set_role(value, "tone", "bad" if failures else "")
+        caption.setToolTip(f"{failures:,}" if failures else "")
+        self._show_run(run)
 
-    def set_snapshot(self, summary: dict) -> None:
-        """Render cumulative child totals independently of the bounded request table."""
-        self._timer.stop()
-        words = language_wrapper.language_word_dict
-        self.totals_label.setText(f"{words['stats_total']}: {summary.get('requests', 0)}    "
-                                  f"{words['stats_rate']}: {summary.get('rps', 0):.1f}/s")
-        percentiles = "    ".join(f"p{pct}: {summary.get(f'p{pct}_ms') or 0:.1f} ms" for pct in (50, 95, 99))
-        self.latency_label.setText(percentiles)
-        self.failures_label.setText(f"{words['stats_failures']}: {summary.get('failures', 0)}    "
-                                    f"{words['failure_rate']}: {summary.get('failure_rate', 0):.1%}")
-        self.capacity_label.setText(f"{words['user_count']}{summary.get('users', 0)}")
-
-    def set_run(self, run: dict | None) -> None:
-        """Show where the test runs: engine, target, users, time and workers."""
+    def _show_run(self, run: Mapping[str, Any] | None) -> None:
         if not run:
             self.run_label.clear()
+            self.elapsed_label.clear()
             return
         words = language_wrapper.language_word_dict
-        planned = f" / {run['planned_seconds']:.0f}" if run["planned_seconds"] else ""
-        parts = [run["engine"] if run["mode"] == "local" else f"{run['engine']} {run['mode']}",
-                 run["target"], f"{run['elapsed_seconds']:.0f}{planned} s"]
+        elapsed = clock(run["elapsed_seconds"])
+        planned = run["planned_seconds"]
+        self.elapsed_label.setText(words["elapsed_of"].format(elapsed=elapsed, planned=clock(planned))
+                                   if planned else elapsed)
+        engine = _ENGINE_NAMES.get(run["engine"], run["engine"])
+        if run["mode"] != "local":
+            engine = f"{engine} ({run['mode']})"
+        parts = [words["run_target"].format(target=run["target"], engine=engine) if run["target"] else engine]
         workers = list(run["workers"].values())
         if workers:
             ready = sum(state in ("ready", "running") for state in workers)
-            parts.append(f"{words['workers']}: {ready} / {len(workers)}")
-        self.run_label.setText("  ·  ".join(filter(None, [*parts, run["reason"]])))
-        self.capacity_label.setText(f"{words['user_count']}{run['users']} / {run['target_users']}")
-
-    def refresh(self) -> None:
-        summary = test_record_instance.live_summary()
-        total = summary["totals"]["requests"]
-        delta = max(total - self._last_total, 0)
-        self._last_total = total
-        latency = summary["latency_overall"]
-
-        words = language_wrapper.language_word_dict
-        self.totals_label.setText(
-            f"{words.get('stats_total', 'Total')}: {total}    "
-            f"{words.get('stats_rate', 'Rate')}: {delta}/s"
-        )
-        self.latency_label.setText(
-            f"{words.get('stats_avg_ms', 'Avg')}: {latency['mean_ms']:.1f} ms    "
-            f"{words.get('stats_p95_ms', 'p95')}: {latency['p95_ms']:.1f} ms"
-        )
-        self.failures_label.setText(
-            f"{words.get('stats_failures', 'Failures')}: {summary['totals']['failures']}"
-        )
+            parts.append(words["workers_ready"].format(ready=ready, all=len(workers)))
+        self.run_label.setText(", ".join(filter(None, [*parts, run["reason"]])))

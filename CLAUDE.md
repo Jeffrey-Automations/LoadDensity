@@ -6,7 +6,7 @@ Load & Stress Automation Framework built on top of Locust.
 
 - Python 3.11+
 - Locust (load testing engine)
-- PySide6 + qt-material (optional GUI)
+- PySide6 (optional GUI)
 - setuptools (build system)
 
 ## Project Structure

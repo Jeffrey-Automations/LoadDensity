@@ -44,7 +44,6 @@ autodoc_mock_imports = [
     "locust",
     "gevent",
     "PySide6",
-    "qt_material",
     "defusedxml",
     "websocket",
     "grpc",

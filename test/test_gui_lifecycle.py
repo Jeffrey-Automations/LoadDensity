@@ -13,7 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 pytest.importorskip("PySide6")
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, QSettings, Signal
 from PySide6.QtWidgets import QApplication
 
 
@@ -50,15 +50,17 @@ class ControlledWorker(QObject):
 
 
 @pytest.fixture
-def widget(application, monkeypatch):
+def widget(application, monkeypatch, tmp_path):
     from je_load_density.gui import main_widget
+
+    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path))
 
     monkeypatch.setattr(main_widget, "LoadDensityGUIThread", ControlledWorker)
     view = main_widget.LoadDensityWidget()
-    view.url_input.setText("http://127.0.0.1:8080/")
-    view.test_time_input.setText("1")
-    view.user_count_input.setText("2")
-    view.spawn_rate_input.setText("2")
+    view.settings_panel.url_input.setText("http://127.0.0.1:8080/")
+    view.settings_panel.test_time_input.setValue(1)
+    view.settings_panel.user_count_input.setValue(2)
+    view.settings_panel.spawn_rate_input.setValue(2)
     yield view
     view.close()
 
@@ -81,6 +83,47 @@ def test_duplicate_start_and_visible_stop(widget):
     widget.stop_load_density()
     assert widget.run_state == "stopping"
     assert worker.stopped
+    assert not widget.settings_panel.isEnabled()
+
+
+def test_invalid_address_starts_nothing_and_keeps_the_last_result(widget):
+    widget.last_summary = {"requests": 10}
+    widget.settings_panel.url_input.setText("localhost")
+    widget.run_load_density()
+    assert widget.run_load_density_thread is None
+    assert widget.run_state == "idle"
+    assert widget.last_summary == {"requests": 10}
+
+
+@pytest.mark.parametrize("state, summary, expected, problem", [
+    ("completed", {"requests": 12, "failures": 2}, "12 requests, 2 failed.", False),
+    ("completed", {"requests": 12, "failures": 12}, "Every request failed.", True),
+    ("completed", {"requests": 0}, "No request finished.", True),
+    ("cancelled", {"requests": 0}, "No request finished.", False),
+    ("failed", {"requests": 3}, "The target does not answer", True)])
+def test_end_of_a_run_says_what_it_means(widget, state, summary, expected, problem):
+    widget.run_load_density()
+    worker = widget.run_load_density_thread
+    worker.log_message.emit("The target does not answer")
+    worker.completed.emit({"state": state, "summary": summary})
+    assert widget.stats_panel.message_label.text().startswith(expected)
+    assert (widget.stats_panel.message_label.property("role") == "problem") is problem
+    assert widget.settings_panel.isEnabled()
+
+
+def test_worker_lines_are_shown_in_the_language_of_the_window():
+    from je_load_density.gui.language_wrapper.multi_language_wrapper import language_wrapper
+    from je_load_density.gui.load_density_gui_thread import LoadDensityGUIThread
+
+    worker, lines = LoadDensityGUIThread(), []
+    worker.log_message.connect(lines.append)
+    language_wrapper.reset_language("Japanese")
+    try:
+        worker._message(json.dumps({"type": "log", "text": "x", "key": "log_action_failed", "detail": "KeyError"}))
+    finally:
+        language_wrapper.reset_language("English")
+    worker._message(json.dumps({"type": "log", "text": "plain"}))
+    assert lines == ["アクションが失敗しました（KeyError）。", "plain"]
 
 
 def test_new_run_clears_previous_summary(widget):
@@ -95,13 +138,11 @@ def test_embedded_widget_has_readable_dark_palette(widget, application):
     widget.resize(1200, 850)
     widget.show()
     application.processEvents()
-    foreground = widget.url_input.palette().color(QPalette.Text)
-    background = widget.url_input.palette().color(QPalette.Base)
-    assert foreground.lightnessF() > 0.8
-    assert background.lightnessF() < 0.25
-    assert widget.chart_panel._rps_view.height() >= 210
-    assert "p50" in widget.stats_panel.latency_label.text()
-    assert "p99" in widget.stats_panel.latency_label.text()
+    field = widget.settings_panel.url_input
+    assert field.palette().color(QPalette.Text).lightnessF() > 0.8
+    assert field.palette().color(QPalette.Base).lightnessF() < 0.25
+    assert widget.timeline_panel.latency_plot.height() >= 180
+    assert {"p50", "p95", "p99"} <= set(widget.stats_panel.figures)
 
 
 def test_run_context_is_shown_as_plain_text(widget):
@@ -111,11 +152,12 @@ def test_run_context_is_shown_as_plain_text(widget):
     widget.run_load_density()
     widget.run_load_density_thread.snapshot_ready.emit({"summary": {"users": 4}, "records": [], "run": run})
     text = widget.stats_panel.run_label.text()
-    for part in ("asyncio master", "<b>host</b>", "3 / 60 s", "1 / 2", "one worker is missing"):
+    for part in ("asyncio (master)", "<b>host</b>", "1 of 2 workers", "one worker is missing"):
         assert part in text
+    assert widget.stats_panel.elapsed_label.text() == "0:03 of 1:00"
     assert widget.stats_panel.run_label.textFormat().name == "PlainText"
-    assert widget.stats_panel.capacity_label.text().endswith("4 / 10")
-    widget.stats_panel.set_run(None)
+    assert widget.stats_panel.figures["running_users"][1].text() == "4 / 10"
+    widget.stats_panel.set_snapshot({})
     assert not widget.stats_panel.run_label.text()
 
 
@@ -127,9 +169,9 @@ def test_failure_keeps_results_and_close_stops_worker(widget):
     worker.snapshot_ready.emit(snapshot)
     worker.completed.emit({"state": "failed", "summary": snapshot["summary"]})
     assert widget.run_state == "failed"
-    assert widget.results_table.rowCount() == 1
-    assert widget.results_table.item(0, 0).text() == "<b>request</b>"
-    assert "12" in widget.stats_panel.totals_label.text()
+    assert widget.requests_panel.model.rowCount() == 1
+    assert widget.requests_panel.model.index(0, 1).data() == "<b>request</b>"
+    assert widget.stats_panel.figures["requests"][1].text() == "12"
     widget.close()
     assert worker.stopped
 
@@ -185,28 +227,29 @@ def test_serialized_snapshot_stays_within_reader_byte_limit_and_keeps_latest(mon
     assert len(snapshot["records"]) == 200
 
 
-def test_chart_uses_complete_child_windows_after_request_tail_truncation(application):
-    from je_load_density.gui.chart_panel import LiveChartPanel
+def test_chart_windows_cover_every_request_and_not_only_the_transported_tail():
     from je_load_density.gui.run_protocol import make_snapshot
 
     records = [{"name": "first", "start_time": 100.5, "response_time_ms": 10}] * 250
     records += [{"name": "second", "start_time": 101.5, "response_time_ms": 100}] * 250
-    snapshot = make_snapshot(records, [], start_time=100, end_time=102)
-    assert snapshot["summary"]["requests"] == 500
+    snapshot = make_snapshot(records, records[:5], start_time=100, end_time=102)
+    assert snapshot["summary"]["requests"] == 505
     assert len(snapshot["records"]) == 200
-    assert [window["count"] for window in snapshot["windows"]] == [250, 250]
+    assert [window["count"] for window in snapshot["windows"]] == [255, 250]
     assert [window["p95_ms"] for window in snapshot["windows"]] == [10, 100]
-    chart = LiveChartPanel()
-    try:
-        chart.reset_history(100)
-        chart.set_snapshot(snapshot)
-        chart.refresh()
-        assert chart._rps_series.count() == 2
-        assert [chart._rps_series.at(index).y() for index in range(2)] == [250, 250]
-        assert [chart._latency_lines[0].at(index).y() for index in range(2)] == [10, 100]
-    finally:
-        chart._timer.stop()
-        chart.close()
+    assert [window["failed_rps"] for window in snapshot["windows"]] == [5, 0]
+
+
+@pytest.mark.parametrize("succeeded, failed, kept", [(500, 3, 3), (500, 500, 50), (20, 500, 180), (0, 500, 200)])
+def test_request_tail_keeps_failures_that_newer_successes_would_push_out(succeeded, failed, kept):
+    from je_load_density.gui.run_protocol import make_snapshot
+
+    failures = [{"name": "f", "start_time": index, "status_code": "503"} for index in range(failed)]
+    successes = [{"name": "s", "start_time": 1000 + index, "status_code": 200} for index in range(succeeded)]
+    records = make_snapshot(successes, failures)["records"]
+    assert len(records) == 200
+    assert sum(record["failed"] for record in records) == kept
+    assert records[0]["status"] == 503
 
 
 def test_action_failure_remains_visible_and_reports_continue(tmp_path):

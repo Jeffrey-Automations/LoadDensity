@@ -99,7 +99,7 @@ LoadDensity (`je_load_density`) started as a Locust wrapper and grew into a full
 - **Action JSON tooling.** Built-in linter (`LD_lint_action`), JSON Schema exporter (`LD_export_schema`), GitHub Actions annotation emitter (`LD_emit_github_annotations`), stdlib LSP server (`python -m je_load_density.action_lsp`), composite **GitHub Action** wrapper (`action.yml`), **pre-commit hook**, and **VS Code extension** skeleton — editor + CI integration end-to-end.
 - **Hardened control socket.** 4-byte big-endian length-prefix framing (1 MiB cap), optional TLS via `ssl.create_default_context`, shared-secret token via env var or arg, plus a backwards-compatible legacy mode for downstream tools such as PyBreeze.
 - **Safe executor.** An action JSON file can call the `LD_*` commands and nothing else except a 22-name builtin allowlist (`print`, `len`, `sorted`, `sum`, …). Everything outside it — `eval`, `exec`, `compile`, `__import__`, `open`, `input`, and the attribute and scope builtins `getattr` / `setattr` / `vars` / `globals` — is simply not registered, so it cannot be dispatched.
-- **Live GUI.** Optional PySide6 front-end with a live stats panel (RPS / avg / p95 / failures), translated to English, Traditional Chinese, Japanese, and Korean.
+- **Desktop GUI.** Optional PySide6 window that draws the planned load, the users that run, response times and throughput on one time axis, in five languages and in dark or light.
 - **CLI subcommands.** `run` / `run-dir` / `run-str` / `init` / `bench` / `shell` / `serve`. Legacy `-e/-d/-c/--execute_str` single-flag form is preserved for downstream tools.
 - **Cross-platform.** Windows 10/11, macOS, Ubuntu/Linux, Raspberry Pi (3B+ and later) on Python 3.11+.
 
@@ -119,7 +119,7 @@ Install only the slices you use:
 
 | Extra | Adds |
 |-------|------|
-| `gui` | PySide6 + qt-material (graphical front-end) |
+| `gui` | PySide6 (desktop window) |
 | `websocket` | `websocket-client` (WebSocket user template) and `websockets` (the same on the asyncio engine) |
 | `grpc` | `grpcio` + `protobuf` (gRPC user template) |
 | `mqtt` | `paho-mqtt` (MQTT user template) |
@@ -822,7 +822,7 @@ return keys and existing dashboard snapshot keys remain compatible;
 `latency_windows` adds bounded chart data. SSE clients can stream while other
 clients fetch snapshots, and stopping the dashboard closes the stream.
 
-The desktop GUI adds engine/load controls and isolated run processes with Start/Stop lifecycle.
+The desktop GUI starts either engine in a process of its own.
 
 ## Live Dashboard
 
@@ -1161,27 +1161,19 @@ Chrome extension and builds the JetBrains plugin on every change under `editors/
 
 ```bash
 pip install "je_load_density[gui]"
+python -m je_load_density.gui
 ```
 
-```python
-import sys
-from PySide6.QtWidgets import QApplication
-from je_load_density.gui.main_window import LoadDensityUI
+<p align="center"><img src="https://raw.githubusercontent.com/Jeffrey-Automations/LoadDensity/main/docs/source/_static/gui_running.png" width="860" alt="The LoadDensity window during a test: users, response time and requests per second on one time axis"></p>
 
-app = QApplication(sys.argv)
-window = LoadDensityUI()
-window.show()
-sys.exit(app.exec())
-```
+- **From target to result.** Enter an address or pick an action file, set the load, start. A sentence under the fields says what the numbers mean together and warns when the test ends before every user has started. Problems are named at their field.
+- **One time axis.** The planned load is outlined before the run. During it, the users that run, the response times (p50, p95, p99) and the requests per second are drawn below each other, and one cursor reads all of them. Arrow keys move it; **Copy values** puts one CSV row per second on the clipboard.
+- **A result in words.** The window says how the run ended and what to do next. An address that does not answer is reported before any user starts.
+- **Requests, log and saved runs** have tabs of their own. Failed requests stay listed when many successes follow. Saved runs come from a SQLite file that `LD_persist_records` wrote.
+- **Save as action file** turns the form into a file for the command line or CI.
+- **Display** switches between English, Traditional Chinese, Simplified Chinese, Japanese and Korean, and between dark, light and the system's theme, without a restart. `F5` starts, `Shift+F5` stops.
 
-The GUI ships English, Traditional Chinese, Japanese, and Korean translations. Settings appear
-left; run state, Start/Stop, metrics, charts and recent requests appear right. Each run uses an
-isolated interpreter for Locust or asyncio. Stop requests cooperative cancellation and escalates
-after three seconds. Completed/failed results remain visible; recent requests retain at most 200 sanitized
-rows and logs retain 500 blocks. Existing persisted history remains available. Action-file runs
-preserve workload settings and report actions; the selected engine applies to `LD_start_test`.
-Frames are limited to 128 KiB, retaining fewer request rows when needed. Charts receive
-up to 120 windows calculated from the complete child records, independently of the request tail.
+Each run is a process of its own on Locust or asyncio, so the window never loads Locust. **Stop** asks the engine to finish and ends the process after three seconds. `LoadDensityWidget` from `je_load_density.gui.main_widget` can be placed in another PySide6 window.
 
 ## CLI Usage
 

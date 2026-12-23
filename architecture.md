@@ -36,7 +36,7 @@ persistence all read from that record.
 | `je_load_density/mcp_server/` | MCP stdio server |
 | `je_load_density/action_lsp/` | LSP server for action JSON, standard library only (diagnostics and `LD_*` completion) |
 | `je_load_density/tools/lint_files.py` | Pre-commit entry that lints action JSON files |
-| `je_load_density/gui/` | Optional PySide6 GUI (`gui` extra). `LoadDensityWidget` shows the form, the live stats panel and a tab bar with the log, the live chart (`chart_panel.py`) and the run history (`run_history_panel.py`) |
+| `je_load_density/gui/` | Optional PySide6 GUI (`gui` extra). `LoadDensityWidget` joins the form (`settings_panel.py`), the state and figures (`stats_panel.py`) and the tabs: timeline (`timeline_panel.py`, drawn by `plot.py`), requests, log and saved runs. `run_settings.py` and `timeline.py` hold the logic without Qt, `theme.py` the colours, `language_wrapper/` the five languages. A run is a child process (`run_worker.py`) that sends JSON frames (`run_protocol.py`) |
 | `editors/vscode/` | VS Code extension that starts the LSP; its action schema is committed under `schemas/`. `editors/chrome-extension/` and `editors/jetbrains/` hold the Chrome and JetBrains extensions. `.github/workflows/editors.yml` builds all three |
 | `deploy/` | Helm chart, k8s operator, Terraform, Grafana dashboard, CI templates |
 | `docker/`, `action.yml`, `.pre-commit-hooks.yaml`, `examples/` | docker-compose test stack, composite GitHub Action, pre-commit hook, sample actions and scripts |
@@ -71,7 +71,7 @@ persistence all read from that record.
   Starting the server calls gevent `monkey.patch_all()`.
 - **CI hooks**: `action.yml` lints, runs `python -m je_load_density run`, then emits annotations.
   `.pre-commit-hooks.yaml` runs `python -m je_load_density.tools.lint_files`.
-- **GUI**: `je_load_density.gui.main_window.LoadDensityUI` (`python -m je_load_density.gui.main_window`);
+- **GUI**: `je_load_density.gui.main_window.LoadDensityUI` (`python -m je_load_density.gui`);
   embeddable `je_load_density.gui.main_widget.LoadDensityWidget`.
 - **Packaging**: `pyproject.toml` (stable) and `dev.toml` (`je_load_density_dev`) differ only in name and
   version; `test/test_dev_toml_parity.py` keeps the scripts, extras, dependencies and tool settings in step.
