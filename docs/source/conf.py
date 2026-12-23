@@ -34,10 +34,10 @@ _CHINESE_LINE_BREAK = re.compile(r"(?<=[\u3000-\u9fff\uff00-\uffef])\n(?=[\u3000
 
 def _join_chinese_lines(_app, doctree):
     """Drop line breaks inside Chinese sentences, which browsers would show as spaces."""
-    for text in list(doctree.findall(nodes.Text)):
-        joined = _CHINESE_LINE_BREAK.sub("", text)
-        if joined != text and not isinstance(text.parent, nodes.FixedTextElement):
-            text.parent.replace(text, nodes.Text(joined))
+    broken = [text for text in doctree.findall(nodes.Text)
+              if _CHINESE_LINE_BREAK.search(text) and not isinstance(text.parent, nodes.FixedTextElement)]
+    for text in broken:
+        text.parent.replace(text, nodes.Text(_CHINESE_LINE_BREAK.sub("", text)))
 
 
 def setup(app):

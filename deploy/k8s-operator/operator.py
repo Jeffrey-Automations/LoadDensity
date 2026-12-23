@@ -21,6 +21,7 @@ _GROUP, _VERSION, _PLURAL = "integration.automation", "v1", "loadtests"
 _LABELS = {"app": "loaddensity"}
 _PORT = 5557
 _ACTION_FILE = "/etc/loaddensity/action.json"
+_WORK = "/work"  # the only place a pod can write to
 
 
 @kopf.on.startup()
@@ -59,8 +60,8 @@ def _job(name: str, role: str, spec: Mapping[str, Any]) -> Dict[str, Any]:
     workers = int(spec.get("workers", 1))
     pods = workers if role == "worker" else 1
     environment = {
-        "HOME": "/work",  # the root file system is read-only
-        "TMPDIR": "/work",
+        "HOME": _WORK,  # the root file system is read-only
+        "TMPDIR": _WORK,
         "LOAD_DENSITY_RUNNER_MODE": role,
         "LOAD_DENSITY_MASTER_HOST": f"{name}-master",
         "LOAD_DENSITY_MASTER_PORT": str(_PORT),
@@ -70,7 +71,7 @@ def _job(name: str, role: str, spec: Mapping[str, Any]) -> Dict[str, Any]:
         "name": role,
         "image": spec["image"],
         "args": ["loaddensity", "run", _ACTION_FILE],
-        "workingDir": "/work",
+        "workingDir": _WORK,
         "env": [{"name": key, "value": value} for key, value in environment.items()],
         "securityContext": {
             "runAsNonRoot": True,
@@ -82,7 +83,7 @@ def _job(name: str, role: str, spec: Mapping[str, Any]) -> Dict[str, Any]:
         },
         "volumeMounts": [
             {"name": "action", "mountPath": "/etc/loaddensity", "readOnly": True},
-            {"name": "work", "mountPath": "/work"},
+            {"name": "work", "mountPath": _WORK},
         ],
     }
     if spec.get("imagePullPolicy"):

@@ -12,7 +12,7 @@ WORKDIR /source
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY je_load_density je_load_density
 ARG EXTRAS=metrics
-RUN uv sync --locked --no-dev --no-editable $(printf '%s' "${EXTRAS:+,$EXTRAS}" | sed 's/,/ --extra /g')
+RUN printf '%s' "$EXTRAS" | tr ',' '\n' | sed 's/^/--extra=/' | xargs uv sync --locked --no-dev --no-editable
 
 FROM python:3.12-slim
 COPY --from=build /opt/loaddensity /opt/loaddensity

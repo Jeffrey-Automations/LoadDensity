@@ -40,4 +40,5 @@ def test_failed_requests_are_annotated_and_decide_the_job(tmp_path, fail_on_erro
     ]}), encoding="utf-8")
     result = _run_step(action_file, fail_on_error)
     assert result.returncode == code, result.stderr
-    assert "::error" in result.stdout and "home" in result.stdout
+    assert "::error" in result.stdout
+    assert "home" in result.stdout
