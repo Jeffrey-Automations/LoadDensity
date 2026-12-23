@@ -125,6 +125,7 @@ if TYPE_CHECKING:
     from je_load_density.utils.graphql.graphql_task import extract_field as extract_field
     from je_load_density.utils.graphql.graphql_task import graphql_to_http_task as graphql_to_http_task
     from je_load_density.utils.json.json_file.json_file import read_action_json as read_action_json
+    from je_load_density.utils.json.json_file.json_file import write_action_json as write_action_json
     from je_load_density.utils.json.json_file.toml_file import read_action_toml as read_action_toml
     from je_load_density.utils.json.json_file.toml_file import write_action_toml as write_action_toml
     from je_load_density.utils.json.json_file.yaml_file import read_action_yaml as read_action_yaml
@@ -581,6 +582,7 @@ _EXPORTS = {
     ),
     "verify_share_link": ("je_load_density.utils.governance.share_link", "verify_share_link"),
     "with_watchdog": ("je_load_density.utils.reliability.process_supervisor", "with_watchdog"),
+    "write_action_json": ("je_load_density.utils.json.json_file.json_file", "write_action_json"),
     "write_action_toml": ("je_load_density.utils.json.json_file.toml_file", "write_action_toml"),
     "write_action_yaml": ("je_load_density.utils.json.json_file.yaml_file", "write_action_yaml"),
 }
@@ -610,6 +612,7 @@ __all__ = [
     "generate_chart_report",
     "build_summary",
     "read_action_json",
+    "write_action_json",
     "start_load_density_socket_server",
     "SequentialTaskSet",
     "task",

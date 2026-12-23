@@ -83,7 +83,7 @@ _MODULE_UTILS_RECORDING_POSTMAN_IMPORTER = "je_load_density.utils.recording.post
 _MODULE_UTILS_CHAOS_TOXIPROXY = "je_load_density.utils.chaos.toxiproxy"
 
 append_audit_entry = _lazy_command("je_load_density.utils.governance.audit_log", "append_audit_entry")
-apply_db_fixture = _lazy_command("je_load_density.utils.data.db_fixtures", "apply_fixture")
+apply_db_fixture = _lazy_command("je_load_density.utils.data.db_fixtures", "apply_fixture", fill=True)
 assert_sla = _lazy_command("je_load_density.utils.sla.sla_gates", "assert_sla")
 build_alias_batching_attack = _lazy_command(_MODULE_UTILS_SECURITY_GRAPHQL_CHECKS, "build_alias_batching_attack")
 build_cl_te = _lazy_command(_MODULE_UTILS_SECURITY_SMUGGLING_CHECKS, "build_cl_te")

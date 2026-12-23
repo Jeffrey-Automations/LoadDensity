@@ -1,116 +1,111 @@
-產生報告
-========
+報告
+====
 
-概觀
-----
+報告以記憶體中的紀錄產生，因此命令要放在 ``LD_start_test`` 之後。
 
-LoadDensity 可從 ``test_record_instance`` 產生七種報告：HTML、JSON、XML、CSV、JUnit XML、百分位摘要 JSON、Markdown。
-
-.. note::
-
-    報告需要至少一筆紀錄；對空 store 呼叫產生器會拋出 ``LoadDensityHTMLException`` / ``LoadDensityGenerateJsonReportException``。
-
-HTML
-----
-
-.. code-block:: python
-
-    from je_load_density import generate_html_report
-    generate_html_report("my_report")            # 寫出 my_report.html
-
-JSON（依結果分檔）
-------------------
-
-.. code-block:: python
-
-    from je_load_density import generate_json_report
-    success_path, failure_path = generate_json_report("my_report")
-
-XML（依結果分檔）
------------------
-
-.. code-block:: python
-
-    from je_load_density import generate_xml_report
-    success_path, failure_path = generate_xml_report("my_report")
-
-CSV（每筆請求一列）
--------------------
-
-.. code-block:: python
-
-    from je_load_density import generate_csv_report
-    generate_csv_report("my_report")             # 寫出 my_report.csv
-
-欄位：``outcome, Method, test_url, name, status_code, response_time_ms, response_length, error``。
-
-JUnit XML（CI 友善）
---------------------
-
-.. code-block:: python
-
-    from je_load_density import generate_junit_report
-    generate_junit_report("loaddensity-junit")   # 寫出 loaddensity-junit.xml
-
-每筆請求變成 ``<testcase>``；失敗附上 ``<failure>`` 節點。可餵 Jenkins、GitHub Actions、GitLab 等。
-
-Summary（百分位）
------------------
-
-.. code-block:: python
-
-    from je_load_density import generate_summary_report, build_summary
-
-    summary = build_summary()                    # 記憶體 dict
-    generate_summary_report("loaddensity-summary")
-
-包含 totals、per-name 計數、min / max / mean / 百分位（p50 / p90 / p95 / p99）延遲與整體區塊。便於繪圖與跨次回歸檢查。
-
-百分位數帶狀圖
---------------
-
-安裝 ``charts`` extra 後呼叫 ``generate_chart_report(report_name,
-bucket_size_seconds=1.0, max_buckets=10000)``。
-原有 ``-latency.png``／``-rps.png`` 檔名與 ``latency``／``rps`` 回傳鍵保持相容。
-依請求開始時間分桶，合併成功／失敗樣本，繪製 p50 線與 p50–p95／p95–p99 帶狀區，
-依實際桶長計算 RPS。沒有或無效的延遲顯示斷點，有時間戳的請求仍計數。
-預設保留最新 10,000 個桶。
-
-時間窗百分位數選取 ``round(p / 100 * (n - 1))`` 索引（Python ties-to-even）；
-整體 summary 百分位數保留線性插值。延遲統計排除負值、非有限或無效量測，
-請求總數仍包含所有請求。Qt 與瀏覽器即時圖共用統計 helper，保留 120 桶。
-
-Markdown（CI 摘要頁與 merge request）
--------------------------------------
-
-.. code-block:: python
-
-    from je_load_density import build_markdown_report, generate_markdown_report
-
-    generate_markdown_report(
-        "loaddensity-report",                            # 寫出 loaddensity-report.md
-        rules=[{"type": "latency_p95", "value": 500}],   # 選用：要顯示的 SLA 規則
-        github_step_summary=True,                        # 同時加到 GitHub job 頁面
-    )
-    text = build_markdown_report()                       # 相同內容，不寫檔
-
-報告包含總計與請求速率、每條 SLA 規則的結果、最慢的 50 個端點，以及最常見的 10 種錯誤。名稱與錯誤文字都照原樣顯示，因此目標回應的內容無法加入標記或提及他人。
-
-``github_step_summary`` 會把報告附加到 GitHub Actions 以 ``GITHUB_STEP_SUMMARY`` 指定的檔案。``LD_post_gitlab_mr_summary`` 則把總計與端點張貼為 merge request 留言。顯示未通過的規則不會讓測試失敗，要失敗請用 ``LD_assert_sla``。
-
-
-動作 JSON
----------
-
-把報告串入測試::
+.. code-block:: json
 
     {"load_density": [
-      ["LD_start_test", {...}],
-      ["LD_generate_html_report",   {"html_name": "report"}],
-      ["LD_generate_json_report",   {"json_file_name": "report"}],
-      ["LD_generate_xml_report",    {"xml_file_name": "report"}],
-      ["LD_generate_csv_report",    {"csv_name": "report"}],
-      ["LD_generate_junit_report",  {"report_name": "report-junit"}],
-      ["LD_generate_summary_report",{"report_name": "report-summary"}],
-      ["LD_generate_markdown_report",{"report_name": "report"}]
+      ["LD_start_test", {
+        "user_detail_dict": {"user": "fast_http_user", "host": "https://api.example.com"},
+        "tasks": [{"method": "get", "request_url": "/products"}]
+      }],
+      ["LD_generate_html_report", {"html_name": "load"}],
+      ["LD_generate_summary_report", {"report_name": "load-summary"}],
+      ["LD_generate_junit_report", {"report_name": "load-junit"}]
     ]}
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 22 44
+
+   * - 命令
+     - 檔案
+     - 用途
+   * - ``LD_generate_html_report``
+     - ``.html``
+     - 閱讀：數據、圖表與每一筆請求
+   * - ``LD_generate_markdown_report``
+     - ``.md``
+     - 合併請求與 CI 工作頁面
+   * - ``LD_generate_pdf_report``
+     - ``.pdf``
+     - 單頁文件，方便轉交。需要額外套件 ``pdf``。
+   * - ``LD_generate_summary_report``
+     - ``.json``
+     - 供程式使用：整體與各名稱的總數與百分位數
+   * - ``LD_generate_csv_report``、``LD_generate_excel_report``
+     - ``.csv``、``.xlsx``
+     - 試算表：每筆請求一列
+   * - ``LD_generate_json_report``、``LD_generate_xml_report``
+     - 各兩個檔案
+     - 供程式使用：所有請求，成功與失敗分開
+   * - ``LD_generate_chart_report``
+     - 兩個 ``.png``
+     - 回應時間與每秒請求數的變化。需要額外套件 ``charts``。
+   * - ``LD_generate_histogram_report``
+     - 兩個 ``.png``
+     - 回應時間的分布。需要額外套件 ``charts``。
+   * - ``LD_generate_junit_report``
+     - ``.xml``
+     - Jenkins、GitLab 與其他 CI 系統
+   * - ``LD_generate_allure_report``
+     - 一個資料夾
+     - Allure
+   * - ``LD_generate_sarif_report``
+     - ``.sarif.json``
+     - GitHub 的程式碼掃描，將失敗列為發現項目
+   * - ``LD_generate_service_map``
+     - ``.json``
+     - 請求的先後關係，以節點與連線表示。請以一位使用者執行。
+   * - ``LD_generate_cost_report``
+     - ``.json``
+     - 依你提供的單價計算機器與流量的成本
+   * - ``LD_generate_cyclonedx_report``
+     - ``.json``
+     - 已安裝的 Python 套件，供稽核使用
+
+參數列在 :doc:`命令參考 <../action_executor/command_reference>`。名稱不需要加上副檔名。沒有任何紀錄時，HTML、JSON 與 XML
+報告會產生錯誤。
+
+設定 ``TEST_PIONEER_ARTIFACT_DIR`` 後，使用相對名稱的報告會寫入該資料夾。
+
+在合併請求中顯示結果
+--------------------
+
+.. code-block:: json
+
+    ["LD_generate_markdown_report", {
+      "report_name": "load",
+      "rules": [{"type": "latency_p95", "value": 500}],
+      "github_step_summary": true
+    }]
+
+報告包含總數、每條規則的結果、最慢的 50 個名稱與最常見的 10 種錯誤。``github_step_summary`` 會同時顯示在 GitHub 工作頁面上。
+這裡只會顯示違反的規則；要讓執行失敗，請使用 ``LD_assert_sla``。
+
+GitLab 可用 ``LD_post_gitlab_mr_summary`` 將相同內容寫入合併請求，見 :doc:`../notifiers/notifiers_doc`。
+``LD_emit_github_annotations`` 會輸出失敗項目，讓 GitHub 標示在工作上。
+
+解讀數據
+--------
+
+* ``p95_ms`` 表示 100 筆請求中有 95 筆在這段時間內得到回應。整個測試的數據包含失敗的請求，單一名稱的數據只包含成功的
+  請求。
+* 平均值會掩蓋較慢的請求，請以 ``p95_ms`` 或 ``p99_ms`` 判斷。
+* 隨時間變化的圖表中，每個點代表一秒。
+
+限時分享報告
+------------
+
+``LD_issue_share_link`` 會簽署一個有期限的網址。你的網頁伺服器必須以 ``verify_share_link`` 驗證；LoadDensity 不提供檔案
+服務。
+
+.. code-block:: json
+
+    ["LD_issue_share_link", {
+      "base_url": "https://reports.example.com/view",
+      "report_path": "load.html",
+      "secret": "${env.SHARE_LINK_SECRET}",
+      "expires_in_seconds": 86400
+    }]
