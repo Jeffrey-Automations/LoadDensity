@@ -228,6 +228,9 @@ published APITestka next to this checkout's wheel and compares both projects' re
   `timeout`, `allow_redirects`, `verify` and `assertions: [{"type": "status_code", "value": N}]`
   (`APITestka/je_api_testka/integrations/load_density.py`); and `LD_generate_summary_report(report_name)`
   writing `<report_name>.json` with `totals.requests`, `totals.failure_rate` and `latency_overall.p95_ms`.
+  `apitestka profile load` (`APITestka/je_api_testka/profiles/load_conversion.py`) also relies on `engine: "asyncio"`,
+  the assertion types `json_path` (`path`), `header` (`name`), `contains` and `not_contains`, extractors with `var`,
+  `from`, `scope: "session"` and `required: true`, and the placeholder `${session.NAME}`.
   Renaming any of these breaks APITestka silently; change its bridge in the same round.
 - **ActionCore (this repo depends on it)**: `je_action_core` (Integration-Automation/ActionCore) holds the executor,
   registry, package manager, callback executor and action-file reading and writing. LoadDensity configures them as
