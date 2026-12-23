@@ -217,6 +217,18 @@ class ParameterResolver:
         """
         return self._resolve_value(value, {})
 
+    def resolve_static(self, value: str) -> Optional[str]:
+        """
+        Resolve a string from variables and the environment only, consuming no row.
+        Return None when a placeholder needs per-request data or has no value yet.
+        """
+        for token in _PLACEHOLDER_PATTERN.findall(value):
+            prefix, dot, _ = token.strip().partition(".")
+            if _FUNCTION_PATTERN.match(token.strip()) or (dot and prefix.lower() not in {"env", "var"}):
+                return None
+        resolved = self.resolve(value)
+        return None if _PLACEHOLDER_PATTERN.search(resolved) else resolved
+
     def _resolve_value(self, value: Any, rows: _ResolvedRows) -> Any:
         if isinstance(value, str):
             return self._resolve_string(value, rows)

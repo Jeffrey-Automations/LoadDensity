@@ -15,8 +15,15 @@ def start_test(
     shape_config: Optional[Dict[str, Any]] = None,
     **kwargs,
 ) -> Dict[str, Any]:
-    """Select Locust (default) or local native asyncio HTTP with the legacy signature."""
+    """Select Locust (default) or local native asyncio HTTP with the legacy signature.
+
+    ``preflight=True`` connects to every target once before users start and raises
+    ``PreflightError`` when one cannot be reached. A mapping sets ``targets`` and ``timeout``.
+    """
     engine = kwargs.pop("engine", "locust")
+    if engine not in {"locust", "asyncio"}:
+        raise ValueError(f"Unsupported engine: {engine!r}")
+    _check_reachable(kwargs.pop("preflight", None), user_detail_dict, engine, runner_mode, kwargs)
     arguments = (
         user_detail_dict,
         user_count,
@@ -31,9 +38,16 @@ def start_test(
         from je_load_density.wrapper.start_wrapper.locust_start import start_test as start_locust
 
         return start_locust(*arguments, **kwargs)
-    if engine != "asyncio":
-        raise ValueError(f"Unsupported engine: {engine!r}")
     return _start_native(arguments, kwargs)
+
+
+def _check_reachable(option: Any, detail: dict, engine: str, runner_mode: str, options: dict) -> None:
+    # A master sends no requests; its workers check the targets from where they run.
+    if not option or runner_mode == "master":
+        return
+    from je_load_density.utils.reliability.preflight import preflight
+
+    preflight(option, detail, options.get("tasks"), engine=engine, variables=options.get("variables"))
 
 
 def _start_native(arguments: tuple, options: dict) -> dict:

@@ -62,6 +62,15 @@ Inline JSON（CI script 友善）::
 
     python -m je_load_density init ./my_load_test
 
+``bench``
+---------
+
+以 asyncio 引擎對單一 URL 進行效能測試，不使用 Locust::
+
+    python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
+
+結果以 JSON 摘要輸出。執行前會先檢查目標（主機名稱、TCP、TLS），``--no-preflight`` 可略過檢查。目標連不上或沒有任何請求成功時，結束碼為 1。
+
 ``serve``
 ---------
 

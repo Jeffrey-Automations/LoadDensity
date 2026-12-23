@@ -1,7 +1,7 @@
 Reliability API
 ===============
 
-Five controls let LoadDensity survive unattended CI runs. All but the
+Six controls let LoadDensity survive unattended CI runs. All but the
 SLA guard (``je_load_density.utils.sla.sla_guard``) live under ``je_load_density.utils.reliability`` and are re-exported from
 the top-level package.
 
@@ -78,6 +78,21 @@ SLA guard
 ``start_test`` raises ``SlaBreachError`` when the rules fail in
 ``breaches`` checks in a row. Both errors derive from
 ``RunAbortedError``.
+
+Preflight
+---------
+
+.. code-block:: python
+
+    from je_load_density import PreflightError
+    from je_load_density.utils.reliability.preflight import Target, check_targets
+
+    try:
+        check_targets([Target("broker.example", 1883)], timeout=5)
+    except PreflightError as error:
+        print(error)
+
+``start_test(..., preflight=True)`` builds the targets from the tasks.
 
 Network conditioner
 -------------------

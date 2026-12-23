@@ -688,6 +688,19 @@ raises `CircuitOpenError` or `SlaBreachError` after cleaning up, so an action fi
 failure, still runs its report actions, and the CLI exits nonzero. On a Locust master they judge
 the statistics its workers send, every three seconds.
 
+`preflight` connects to every target once before users start: host name lookup, TCP, then TLS with the
+certificate checks and proxy settings of the selected client. If one fails, `start_test` raises
+`PreflightError` naming it and sends no request.
+
+```json
+["LD_start_test", {"user_detail_dict": {"user": "fast_http_user"}, "preflight": true, "tasks": ["..."]}]
+```
+
+Hosts that come from CSV or database rows are skipped. For other protocols, or a longer wait than 5 seconds,
+name the targets: `"preflight": {"targets": ["tcp://broker.example:1883"], "timeout": 10}`. In distributed
+runs each worker checks from its own machine. `bench` always checks first unless given `--no-preflight`, and
+exits nonzero when the target is unreachable or no request succeeded.
+
 ## SLA Gates & Regression Diff
 
 ```python
@@ -1183,7 +1196,7 @@ Added in the 2026-05 expansion. Each one is imported lazily and needs only its o
   `snapshot`; cancellation closes clients and tasks without recording target failures. Each run
   returns an isolated `summary` compatible with SLA gates; legacy global report records and
   optional canonical recording remain available. `requests` retains its success-count meaning;
-  `summary.totals.requests` counts all measured attempts. Exporter and full protocol/distributed
+  `summary.totals.requests` counts all measured attempts. Full protocol and distributed
   parity remain outstanding. The `bench` subcommand wraps native execution:
 
   Selecting Locust patches its interpreter. Run native I/O in a fresh interpreter
@@ -1193,7 +1206,7 @@ Added in the 2026-05 expansion. Each one is imported lazily and needs only its o
   python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
   ```
 
-  Options: `--method`, `--body`, `--http2`, `--max-in-flight`.
+  Options: `--method`, `--body`, `--http2`, `--max-in-flight`, `--no-preflight`.
 - **Cloud workers** (`aws`, `gcp`, `azure` or `cloud` extras): `cloud.aws_fargate.launch_fargate_workers`, `cloud.aws_lambda.invoke_lambda_workers` (with `lambda_worker_handler` as the function entry), `cloud.azure_aci.launch_aci_workers` and `cloud.gcp_cloud_run.run_cloud_run_job` start remote workers for a distributed run.
 
 Cloud launchers validate counts/resources before contacting providers. `cloud.CloudLaunchError` retains prior accepted responses, failed worker indices and available failed response details; provider exceptions remain chained. Fargate rejects partial/malformed submissions. Lambda distinguishes execution success from Event acceptance and DryRun validation, closes payload streams and preserves FunctionError payloads. Cloud Run refreshes credentials per call; configure `parallelism` on the deployed Job, since per-run overrides support `task_count` but reject `parallelism`. ACI waits for provisioning and returns unique `name`, `status="Succeeded"` and `resource_id`. Launchers do not roll back accepted resources or retry launch requests.

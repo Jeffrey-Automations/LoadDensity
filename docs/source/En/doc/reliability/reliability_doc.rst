@@ -4,7 +4,7 @@ Reliability
 Overview
 --------
 
-Five reliability controls let LoadDensity run unattended in CI without
+Six reliability controls let LoadDensity run unattended in CI without
 turning into a flake factory:
 
 * **Adaptive retry** — exponential backoff + jitter + per-error-class
@@ -14,6 +14,8 @@ turning into a flake factory:
   the run aborts itself if a regression starts cascading.
 * **SLA guard** — checks SLA rules every second while the test runs and
   stops it once they stay broken.
+* **Preflight** — checks that every target can be reached before users
+  start.
 * **Network conditioner** — inject latency / jitter / loss per task
   without kernel ``tc`` or external proxies.
 * **Process supervisor** — kill orphan Locust / gevent workers and
@@ -99,6 +101,35 @@ the rules stay broken, ``start_test`` raises ``SlaBreachError``. Remove
 the guard with ``uninstall_sla_guard()``. On a master, the workers'
 reports do not tell which latency belonged to a failed request, so
 per-name percentiles are approximate there.
+
+Preflight
+---------
+
+``preflight`` connects to every target once before users start, so an
+unreachable host gives one error instead of a run full of refused
+connections:
+
+.. code-block:: json
+
+    ["LD_start_test", {"user_detail_dict": {"user": "fast_http_user"},
+                       "preflight": true, "tasks": ["..."]}]
+
+It looks up the host name, opens a TCP connection and, for HTTPS, does the
+TLS handshake. Certificates and proxies are treated as the selected client
+treats them: ``fast_http_user`` on Locust accepts any certificate and uses
+no proxy, and ``"verify": false`` is honoured. No HTTP request is sent. A
+failure raises ``PreflightError``, which names every target that failed.
+
+Hosts that come from CSV or database rows, or from an earlier response,
+are skipped. When nothing is left to check, ``PreflightError`` asks for
+explicit targets, which is also how other protocols are checked:
+
+.. code-block:: json
+
+    {"preflight": {"targets": ["tcp://broker.example:1883"], "timeout": 10}}
+
+``timeout`` is in seconds per target and defaults to 5. In distributed runs
+every worker checks from its own machine and the master checks nothing.
 
 Network conditioner
 -------------------

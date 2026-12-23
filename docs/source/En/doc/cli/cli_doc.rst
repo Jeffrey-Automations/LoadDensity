@@ -64,6 +64,17 @@ Scaffold a project at PATH::
 
     python -m je_load_density init ./my_load_test
 
+``bench``
+---------
+
+Benchmark one URL with the asyncio engine, without Locust::
+
+    python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
+
+It prints the summary as JSON. The target is checked first (host name,
+TCP, TLS); ``--no-preflight`` starts without that check. The exit code is
+1 when the target is unreachable or no request succeeded.
+
 ``serve``
 ---------
 

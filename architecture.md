@@ -166,7 +166,8 @@ Canonical persistence exports `persist_canonical_records(database_path, context)
 Exporters and run guards subscribe to `utils/metrics/request_events.py`, not to `locust.events`.
 `publish_hook.py` forwards every Locust environment's requests to it and the asyncio engine publishes through
 `engine/event_pump.py`, a bounded queue with its own thread. `create_env` always gives a run its own `Events`
-and copies the listeners callers registered on the global ones. `utils/reliability/run_control.py` is how a
+and copies the listeners callers registered on the global ones. `engine/entrypoints.py` runs
+`utils/reliability/preflight.py` before either engine when `preflight` is set. `utils/reliability/run_control.py` is how a
 guard (failure budget, SLA guard) stops a run: engines poll their `RunControl` and raise its error after
 cleanup. A Locust master feeds guards from `worker_report`.
 

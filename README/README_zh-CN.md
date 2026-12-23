@@ -1031,6 +1031,17 @@ with_watchdog(lambda: execute_action(action_json), timeout_seconds=600)
 `CircuitOpenError` 或 `SlaBreachError`,因此动作文件会记录这次失败、照样执行后面的报告动作,
 而 CLI 以非零状态结束。在 Locust master 上,它们依据 worker 每三秒送回的统计判断。
 
+`preflight` 会在用户启动前先连接到每个目标一次:查询主机名、建立 TCP 连接,再依所选 client 的证书检查与
+proxy 设置进行 TLS 握手。任何一个失败时,`start_test` 会抛出 `PreflightError` 指出是哪个目标,且不发出任何请求。
+
+```json
+["LD_start_test", {"user_detail_dict": {"user": "fast_http_user"}, "preflight": true, "tasks": ["..."]}]
+```
+
+主机来自 CSV 或数据库行时会略过。其他协议,或需要等待超过 5 秒时,请直接指定目标:
+`"preflight": {"targets": ["tcp://broker.example:1883"], "timeout": 10}`。分布式测试由每个 worker 从自己的机器检查。
+`bench` 一律先检查,除非加上 `--no-preflight`;目标连不上或没有任何请求成功时,以非零状态结束。
+
 ## 实时 Dashboard
 
 ```python
@@ -1126,13 +1137,13 @@ diagnostics。以 `npm install && npm run package` 构建,再安装
 
 于 2026-05 扩充加入。每一个都延迟导入,且只需要它自己的 extra。
 
-- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 与 `LD_start_test` 可选原生 HTTP 执行，默认仍是 Locust；现有 event loop 可用 `await run_async_load(...)`。支持请求参数、五种 HTTP 断言、提取、各用户独立 cookie／session、sequence／weighted／conditional、重试、think time、token bucket、ramp 与 stages／spike／soak。HTTP 4xx／5xx 计为失败，除非明确的 status-code 断言通过。请求前拒绝不支持的协议、分布式模式与无效设置。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消会关闭 client 与 task，不计为目标失败。每次返回独立的 `summary` 可供 SLA 评估，现有全局报告记录与可选 canonical 格式仍保留。`requests` 仍表示成功次数，`summary.totals.requests` 是所有测量次数。Exporter 与完整协议／分布式对等仍列待办。`bench` 子命令包装了它:
+- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 与 `LD_start_test` 可选原生 HTTP 执行，默认仍是 Locust；现有 event loop 可用 `await run_async_load(...)`。支持请求参数、五种 HTTP 断言、提取、各用户独立 cookie／session、sequence／weighted／conditional、重试、think time、token bucket、ramp 与 stages／spike／soak。HTTP 4xx／5xx 计为失败，除非明确的 status-code 断言通过。请求前拒绝不支持的协议、分布式模式与无效设置。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消会关闭 client 与 task，不计为目标失败。每次返回独立的 `summary` 可供 SLA 评估，现有全局报告记录与可选 canonical 格式仍保留。`requests` 仍表示成功次数，`summary.totals.requests` 是所有测量次数。完整协议与分布式对等仍列待办。`bench` 子命令包装了它:
 
   ```bash
   python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
   ```
 
-  选项:`--method`、`--body`、`--http2`、`--max-in-flight`。选择 Locust 后，该进程会应用 gevent patch；随后执行原生 I/O 时请使用新进程。CLI bench 与桌面 GUI 已提供此隔离，嵌入式进程的引擎切换仍列待办。
+  选项:`--method`、`--body`、`--http2`、`--max-in-flight`、`--no-preflight`。选择 Locust 后，该进程会应用 gevent patch；随后执行原生 I/O 时请使用新进程。CLI bench 与桌面 GUI 已提供此隔离，嵌入式进程的引擎切换仍列待办。
 - **Cloud workers**(`aws`、`gcp`、`azure` 或 `cloud` extras):`cloud.aws_fargate.launch_fargate_workers`、`cloud.aws_lambda.invoke_lambda_workers`(以 `lambda_worker_handler` 作为函数入口)、`cloud.azure_aci.launch_aci_workers` 与 `cloud.gcp_cloud_run.run_cloud_run_job` 为分布式跑法启动远端 worker。
 
 云端 launcher 在联系 provider 前验证数量／资源参数。`cloud.CloudLaunchError` 保留先前接受的响应、失败 worker 索引及可取得的失败响应，并链接 provider 异常。Fargate 拒绝部分失败／格式错误的提交。Lambda 区分执行成功、Event 接受与 DryRun 验证，关闭 payload stream 并保留 FunctionError payload。Cloud Run 每次刷新 credentials；`parallelism` 请设置于部署的 Job，每次执行可覆盖 `task_count`，但拒绝 `parallelism`。ACI 等待 provisioning 并返回唯一 `name`、`status="Succeeded"` 与 `resource_id`。Launcher 不回滚已接受的资源，也不重试启动请求。

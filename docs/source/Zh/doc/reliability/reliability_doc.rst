@@ -4,19 +4,20 @@
 概觀
 ----
 
-五項可靠度控制讓 LoadDensity 能在 CI 無人值守跑而不變成「flake 工廠」:
+六項可靠度控制讓 LoadDensity 能在 CI 無人值守跑而不變成「flake 工廠」:
 
 * **自適應重試** — 指數退避 + 抖動 + per-error-class 預算;短暫抖動會
   自動回復,真正的 bug 立刻暴露。
 * **失敗預算 / Circuit breaker** — 滑動視窗錯誤率;一旦回歸開始連鎖,
   整次測試會自我中止。
 * **SLA guard** — 測試執行時每秒檢查 SLA 規則,持續破線就停止測試。
+* **啟動前檢查** — 使用者啟動前先確認每個目標都連得上。
 * **網路條件器** — per task 注入延遲 / 抖動 / 丟包,無需 kernel ``tc``
   或外部 proxy。
 * **Process supervisor** — 殺死殭屍的 Locust / gevent worker,並對任意
   callable 套上硬牆鐘超時。
 
-五者彼此獨立,任意搭配即可;皆位於
+六者彼此獨立,任意搭配即可;皆位於
 ``je_load_density.utils.reliability``。
 
 自適應重試
@@ -89,6 +90,32 @@ SLA guard
 則不可指定。規則持續破線時,``start_test`` 拋出 ``SlaBreachError``。以
 ``uninstall_sla_guard()`` 移除。在 master 上,worker 的回報不會說明哪個
 延遲屬於失敗的請求,因此 per-name 百分位數是近似值。
+
+啟動前檢查
+----------
+
+``preflight`` 會在使用者啟動前先連線到每個目標一次,因此主機連不上時只會有
+一個錯誤,而不是整次測試都是連線被拒:
+
+.. code-block:: json
+
+    ["LD_start_test", {"user_detail_dict": {"user": "fast_http_user"},
+                       "preflight": true, "tasks": ["..."]}]
+
+它會查詢主機名稱、開啟 TCP 連線,HTTPS 再進行 TLS 交握。憑證與 proxy 的處理
+方式與所選 client 相同:Locust 的 ``fast_http_user`` 接受任何憑證且不使用
+proxy,``"verify": false`` 也會照做。過程不送出 HTTP 請求。失敗時拋出
+``PreflightError``,列出每個失敗的目標。
+
+主機來自 CSV、資料庫列或先前的回應時會略過。若沒有任何目標可檢查,
+``PreflightError`` 會要求明確指定目標;其他協定也以這種方式檢查:
+
+.. code-block:: json
+
+    {"preflight": {"targets": ["tcp://broker.example:1883"], "timeout": 10}}
+
+``timeout`` 是每個目標的秒數,預設 5。分散式測試由每個 worker 從自己的機器
+檢查,master 不檢查。
 
 網路條件器
 ----------
