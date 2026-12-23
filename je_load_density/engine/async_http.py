@@ -146,8 +146,7 @@ async def measure(pool: UserClientPool, task: dict, base_url: str) -> Attempt:
 
 def record_attempt(attempt: Attempt, run) -> None:
     failed = attempt.error is not None
-    legacy = test_record_instance.error_record_list if failed else test_record_instance.test_record_list
-    legacy.append(attempt.entry)
+    test_record_instance.add(attempt.entry, not failed)
     record_request(attempt.entry, "failed" if failed else "passed")
     (run.failures if failed else run.successes).append(attempt.entry)
     run.events.publish(attempt.entry, attempt.error)

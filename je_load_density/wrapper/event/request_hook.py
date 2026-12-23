@@ -16,15 +16,19 @@ def _epoch_seconds(start_time):
 
 
 def _response_fields(response, successful: bool) -> dict[str, object]:
-    """Preserve response metadata, including HTTP error responses whose truth value is false."""
-    if response is None:
-        fields = {"status_code": None, "text": None}
-        if successful:
-            fields.update(content=None, headers=None)
-        return fields
-    fields = {"status_code": str(response.status_code), "text": str(response.text)}
+    """Preserve response metadata, including HTTP error responses whose truth value is false.
+
+    ``test_record_instance`` decides whether the payload is kept: long runs cannot hold every body.
+    """
+    status = None if response is None else str(response.status_code)
+    fields: dict[str, object] = {"status_code": status, "text": None}
     if successful:
-        fields.update(content=str(response.content), headers=str(response.headers))
+        fields.update(content=None, headers=None)
+    if response is None or not test_record_instance.keeps_body(successful):
+        return fields
+    fields["text"] = test_record_instance.clip_body(str(response.text))
+    if successful:
+        fields.update(content=test_record_instance.clip_body(str(response.content)), headers=str(response.headers))
     return fields
 
 
@@ -56,8 +60,7 @@ def request_hook(
     if sink is not None:
         sink.capture_legacy(entry, outcome)
         return
-    records = test_record_instance.test_record_list if successful else test_record_instance.error_record_list
-    records.append(entry)
+    test_record_instance.add(entry, successful)
     selected_run = kwargs.get("record_run")
     if selected_run is not None:
         from_legacy_record(entry, selected_run, outcome)

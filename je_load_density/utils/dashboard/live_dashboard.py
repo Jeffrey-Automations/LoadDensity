@@ -18,63 +18,46 @@ import threading
 import time
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from itertools import chain
 from typing import Any, Dict, Optional
 
 from je_load_density.utils.dashboard.dashboard_html import HTML
+from je_load_density.utils.test_record.test_record_class import test_record_instance
 from je_load_density.utils.test_record.window_statistics import (
     finite_number,
     latency_mean,
     latency_windows,
+    recent_records,
     sample_time,
 )
 
 _HTML = HTML
+_HISTORY_SECONDS = 120
 
 
 def snapshot_metrics(window_seconds: float = 10.0) -> Dict[str, Any]:
     """
     Build a snapshot suitable for the dashboard. ``rps`` is the rolling
-    request count over ``window_seconds`` from the in-memory record
-    list.
+    request count over ``window_seconds``. Its cost depends on the recent
+    request rate, not on how long the test has been running.
     """
-    from je_load_density.utils.generate_report.generate_summary_report import (
-        build_summary,
-    )
-    from je_load_density.utils.test_record.test_record_class import (
-        test_record_instance,
-    )
-
-    try:
-        summary = build_summary()
-    except Exception:
-        summary = {"totals": {"requests": 0, "successes": 0, "failures": 0,
-                              "failure_rate": 0.0},
-                   "latency_overall": {"p50_ms": 0, "p90_ms": 0, "p95_ms": 0,
-                                       "p99_ms": 0, "max_ms": 0, "count": 0},
-                   "per_name": {}}
-
     duration = finite_number(window_seconds)
     if duration is None or duration <= 0:
         raise ValueError("window_seconds: expected a finite positive number")
+    summary = test_record_instance.live_summary()
     now = time.time()
-    records = chain(test_record_instance.test_record_list, test_record_instance.error_record_list)
-    windows = latency_windows(records, start=int(now) - 120, end=now, max_buckets=120)
-    recent = [record for record in chain(test_record_instance.test_record_list, test_record_instance.error_record_list)
-              if (timestamp := sample_time(record)) is not None and now - duration <= timestamp <= now]
+    since = min(int(now) - _HISTORY_SECONDS, now - duration)
+    records = [*recent_records(test_record_instance.test_record_list, since),
+               *recent_records(test_record_instance.error_record_list, since)]
+    recent = [record for record in records if now - duration <= sample_time(record) <= now]
     latencies = [latency for record in recent
                  if (latency := finite_number(record.get("response_time_ms"))) is not None and latency >= 0]
-    rps = len(recent) / duration
-    avg_ms = latency_mean(latencies)
-
     return {
-        "totals": summary["totals"],
-        "latency_overall": summary["latency_overall"],
-        "per_name": summary["per_name"],
-        "rps": rps,
-        "avg_ms": avg_ms,
+        **summary,
+        "rps": len(recent) / duration,
+        "avg_ms": latency_mean(latencies),
         "ts": now,
-        "latency_windows": windows,
+        "latency_windows": latency_windows(records, start=int(now) - _HISTORY_SECONDS, end=now,
+                                           max_buckets=_HISTORY_SECONDS),
     }
 
 

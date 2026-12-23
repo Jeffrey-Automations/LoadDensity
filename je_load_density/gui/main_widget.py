@@ -202,8 +202,8 @@ class LoadDensityWidget(QWidget):
         self.last_summary = snapshot["summary"]
         self.stats_panel.set_snapshot(self.last_summary)
         records = snapshot.get("records", [])[-200:]
-        test_record_instance.test_record_list[:] = [row for row in records if not row.get("failed")]
-        test_record_instance.error_record_list[:] = [row for row in records if row.get("failed")]
+        test_record_instance.replace_records([row for row in records if not row.get("failed")],
+                                             [row for row in records if row.get("failed")])
         self.results_table.setRowCount(len(records))
         for index, record in enumerate(records):
             latency = record.get("response_time_ms")

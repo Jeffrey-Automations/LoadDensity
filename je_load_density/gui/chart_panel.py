@@ -2,7 +2,6 @@
 
 import math
 import time
-from itertools import chain
 
 from PySide6.QtCharts import QAreaSeries, QChart, QChartView, QLineSeries, QValueAxis
 from PySide6.QtCore import QPointF, Qt, QTimer
@@ -10,7 +9,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from je_load_density.utils.test_record.test_record_class import test_record_instance
-from je_load_density.utils.test_record.window_statistics import latency_windows
+from je_load_density.utils.test_record.window_statistics import latency_windows, recent_records
 
 _HISTORY_SECONDS = 120
 
@@ -94,7 +93,9 @@ class LiveChartPanel(QWidget):
                 end = last["start_time"] + last["duration_seconds"]
             return self._snapshot_windows, max(end, self._start_epoch)
         now = max(time.time(), self._start_epoch)
-        records = chain(test_record_instance.test_record_list, test_record_instance.error_record_list)
+        since = max(self._start_epoch, now - _HISTORY_SECONDS - 1)
+        records = [*recent_records(test_record_instance.test_record_list, since),
+                   *recent_records(test_record_instance.error_record_list, since)]
         return latency_windows(records, start=self._start_epoch, end=now, max_buckets=_HISTORY_SECONDS), now
 
     def _add_latency(self, series) -> None:

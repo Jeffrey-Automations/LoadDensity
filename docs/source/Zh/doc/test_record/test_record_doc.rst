@@ -19,7 +19,28 @@
 * ``response_length`` — 回應大小（bytes）。
 * ``error`` — 成功為 ``None``；失敗為 exception 字串。
 * ``start_time`` — Locust 開始這個請求的時間（epoch 秒），沒有時為 ``None``。成功與失敗分放兩個清單，需要請求順序的報表（service map、Allure）依它排序。
-* ``text``、``content``、``headers`` — 選用，僅 HTTP 成功才有。
+* ``text``、``content``、``headers`` — 有保留時的回應內容（見下節）；失敗只有 ``text``。
+
+保留多少內容
+------------
+
+預設只保留失敗請求的回應內容，並截到 10,000 個字元。可在測試前變更：
+
+.. code-block:: python
+
+    from je_load_density import configure_records
+
+    configure_records(
+        response_bodies="all",   # "none"、"failures"（預設）或 "all"
+        max_body_chars=2000,     # None 表示不截斷
+        max_records=100_000,     # None（預設）保留每一筆
+    )
+
+或透過 executor::
+
+    ["LD_configure_records", {"response_bodies": "all", "max_records": 100000}]
+
+只有 ``"all"`` 時 HTML 與 JSON 報告才會顯示成功請求的內容。``max_records`` 只留最新的這麼多筆成功與同樣多筆失敗，供記憶體放不下的長時間測試使用。摘要、SLA gate 與即時畫面仍計入每一筆請求，百分位數與精確值相差 1% 以內；逐筆列出請求的報告與 ``LD_persist_records`` 只涵蓋留下來的紀錄，存入的 metadata 會有 ``dropped_records``。
 
 清除
 ----

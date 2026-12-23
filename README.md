@@ -418,7 +418,7 @@ The action executor maps a string command name to a Python callable. Every backe
 |-------|----------|
 | Core | `LD_start_test`, `LD_execute_action`, `LD_execute_files`, `LD_add_package_to_executor`, `LD_start_socket_server` |
 | Reports | `LD_generate_html(_report)`, `LD_generate_json(_report)`, `LD_generate_xml(_report)`, `LD_generate_csv_report`, `LD_generate_junit_report`, `LD_generate_summary_report`, `LD_generate_chart_report`, `LD_summary` |
-| Persistence | `LD_persist_records`, `LD_list_runs`, `LD_fetch_run_records`, `LD_clear_records` |
+| Persistence | `LD_persist_records`, `LD_list_runs`, `LD_fetch_run_records`, `LD_clear_records`, `LD_configure_records` |
 | Parameters | `LD_register_variable(s)`, `LD_register_csv_source(s)`, `LD_register_db_source(s)`, `LD_clear_resolver` |
 | Recording | `LD_load_har`, `LD_har_to_*`, `LD_postman_to_*`, `LD_openapi_to_*`, `LD_curl_to_task`, `LD_k6_script_to_*`, `LD_jmeter_to_*` |
 | Metrics | `LD_start/stop_prometheus_exporter`, `LD_start/stop_influxdb_sink`, `LD_start/stop_opentelemetry_exporter`, `LD_start/stop_statsd_sink` |
@@ -1123,6 +1123,18 @@ Canonical records use numeric/null status, measured milliseconds, structured err
 full response payloads are disabled by default. Async return summaries count only their own invocation.
 
 `test_record_instance.test_record_list` and `error_record_list` collect every request with `Method`, `test_url`, `name`, `status_code`, `response_time_ms`, `response_length`, `start_time` (epoch seconds, so reports can restore request order across the two lists), and (for failures) `error`. Reports and the SQLite sink read directly from these lists.
+
+Records keep the response body of failures only, cut to 10,000 characters, so the memory a run needs does
+not depend on response sizes. `LD_configure_records` (Python: `configure_records`) changes that before a run:
+
+```json
+["LD_configure_records", {"response_bodies": "all", "max_body_chars": 2000, "max_records": 100000}]
+```
+
+`response_bodies` is `none`, `failures` or `all`; the HTML and JSON reports show success bodies only with
+`all`. For soak runs, `max_records` keeps that many of the newest successes and as many failures. Summaries,
+SLA gates and live views still count every request, with percentiles within 1%; reports that list requests
+cover the kept ones.
 
 ## Exception Handling
 

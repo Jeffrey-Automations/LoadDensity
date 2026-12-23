@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-04 | 2026-12-23 | Bound the memory of long runs | #done #records #performance #35 | [2026-12](2026-12.md) |
 | U-20261223-03 | 2026-12-23 | A tripped failure budget stops the run; add the in-run SLA guard | #done #reliability #sla #34 | [2026-12](2026-12.md) |
 | U-20261223-02 | 2026-12-23 | One request event channel for both engines and every runner mode | #done #metrics #async #distributed #33 | [2026-12](2026-12.md) |
 | U-20261223-01 | 2026-12-23 | start_test no longer logs credentials | #done #security #32 | [2026-12](2026-12.md) |
@@ -154,7 +155,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 5 |
+| [2026-12.md](2026-12.md) | 2026-12 | 6 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

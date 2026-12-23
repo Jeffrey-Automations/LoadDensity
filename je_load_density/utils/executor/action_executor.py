@@ -28,7 +28,7 @@ from je_load_density.utils.parameterization import (
     register_variable,
     register_variables,
 )
-from je_load_density.utils.test_record.test_record_class import test_record_instance
+from je_load_density.utils.test_record.test_record_class import configure_records, test_record_instance
 
 
 def _lazy_command(module: str, attribute: str):
@@ -327,6 +327,7 @@ class Executor(ActionExecutor):
             "LD_list_runs": list_runs,
             "LD_fetch_run_records": fetch_run_records,
             "LD_clear_records": _clear_records,
+            "LD_configure_records": configure_records,
             # Parameter resolver
             "LD_register_variable": register_variable,
             "LD_register_variables": register_variables,

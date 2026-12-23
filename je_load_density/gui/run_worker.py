@@ -79,7 +79,8 @@ class RunSession:
         self.snapshot = make_snapshot(test_record_instance.test_record_list,
                                       test_record_instance.error_record_list,
                                       users=users, elapsed=time.monotonic() - self.started,
-                                      start_time=self.started_epoch, end_time=time.time())
+                                      start_time=self.started_epoch, end_time=time.time(),
+                                      totals=test_record_instance.live_summary())
         self.protocol.emit("snapshot", data=self.snapshot)
 
     def pump(self, sleep: Callable[[float], object]) -> None:

@@ -405,7 +405,7 @@ from je_load_density import (
 |-------|----------|
 | 核心 | `LD_start_test`、`LD_execute_action`、`LD_execute_files`、`LD_add_package_to_executor`、`LD_start_socket_server` |
 | 报告 | `LD_generate_html(_report)`、`LD_generate_json(_report)`、`LD_generate_xml(_report)`、`LD_generate_csv_report`、`LD_generate_junit_report`、`LD_generate_summary_report`、`LD_generate_chart_report`、`LD_summary` |
-| 持久化 | `LD_persist_records`、`LD_list_runs`、`LD_fetch_run_records`、`LD_clear_records` |
+| 持久化 | `LD_persist_records`、`LD_list_runs`、`LD_fetch_run_records`、`LD_clear_records`、`LD_configure_records` |
 | 参数 | `LD_register_variable(s)`、`LD_register_csv_source(s)`、`LD_register_db_source(s)`、`LD_clear_resolver` |
 | 录制 | `LD_load_har`、`LD_har_to_*`、`LD_postman_to_*`、`LD_openapi_to_*`、`LD_curl_to_task`、`LD_k6_script_to_*`、`LD_jmeter_to_*` |
 | 指标 | `LD_start/stop_prometheus_exporter`、`LD_start/stop_influxdb_sink`、`LD_start/stop_opentelemetry_exporter`、`LD_start/stop_statsd_sink` |
@@ -837,6 +837,17 @@ Canonical request 记录是可选 API，需要提供 `je_action_core.request_con
 实测毫秒、结构化错误与 run 标识；默认不保存完整响应内容。Async 返回摘要只计算本次调用。
 
 `test_record_instance.test_record_list` 与 `error_record_list` 收集每次请求,内含 `Method`、`test_url`、`name`、`status_code`、`response_time_ms`、`response_length`、`start_time`(epoch 秒,因此报告可跨两份 list 还原请求顺序),失败时还带 `error`。报告与 SQLite sink 直接从这些 list 读取。
+
+记录只保留失败请求的响应内容,并截到 10,000 个字符,因此一次测试所需的内存与响应大小无关。
+在测试前以 `LD_configure_records`(Python:`configure_records`)更改:
+
+```json
+["LD_configure_records", {"response_bodies": "all", "max_body_chars": 2000, "max_records": 100000}]
+```
+
+`response_bodies` 可为 `none`、`failures` 或 `all`;只有 `all` 时 HTML 与 JSON 报告才会显示成功请求的内容。
+长时间测试可用 `max_records` 只留最新的这么多笔成功与同样多笔失败。摘要、SLA gate 与实时画面仍计入
+每一笔请求,百分位数误差在 1% 以内;逐笔列出请求的报告则只涵盖留下来的记录。
 
 ## 异常处理
 

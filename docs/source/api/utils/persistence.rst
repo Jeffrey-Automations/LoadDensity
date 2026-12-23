@@ -96,3 +96,5 @@ Action-JSON commands
      - Load every record for one run.
    * - ``LD_clear_records``
      - Drop the in-memory record list (does not touch SQLite).
+   * - ``LD_configure_records``
+     - Choose which response bodies and how many records are kept.

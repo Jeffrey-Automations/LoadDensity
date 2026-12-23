@@ -263,6 +263,7 @@ if TYPE_CHECKING:
     from je_load_density.utils.test_record.sqlite_persistence import fetch_run_records as fetch_run_records
     from je_load_density.utils.test_record.sqlite_persistence import list_runs as list_runs
     from je_load_density.utils.test_record.sqlite_persistence import persist_records as persist_records
+    from je_load_density.utils.test_record.test_record_class import configure_records as configure_records
     from je_load_density.utils.test_record.test_record_class import test_record_instance as test_record_instance
     from je_load_density.utils.throttle.rps_throttle import RpsThrottle as RpsThrottle
     from je_load_density.utils.throttle.rps_throttle import get_throttle as get_throttle
@@ -541,6 +542,7 @@ _EXPORTS = {
     "summarise_records": ("je_load_density.utils.regression.diff", "summarise_records"),
     "tag_run": (_MODULE_UTILS_GOVERNANCE_RUN_TAGGING, "tag_run"),
     "task": ("locust", "task"),
+    "configure_records": ("je_load_density.utils.test_record.test_record_class", "configure_records"),
     "test_record_instance": ("je_load_density.utils.test_record.test_record_class", "test_record_instance"),
     "toxiproxy_add_toxic": (_MODULE_UTILS_CHAOS_TOXIPROXY, "add_toxic"),
     "toxiproxy_create_proxy": (_MODULE_UTILS_CHAOS_TOXIPROXY, "create_proxy"),
@@ -573,6 +575,7 @@ __all__ = [
     "start_test",
     "locust_wrapper_proxy",
     "prepare_env",
+    "configure_records",
     "test_record_instance",
     "execute_action",
     "execute_files",

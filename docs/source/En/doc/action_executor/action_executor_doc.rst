@@ -115,6 +115,8 @@ matching module under ``je_load_density``.
      - Load every record for one run.
    * - ``LD_clear_records``
      - Drop the in-memory record list.
+   * - ``LD_configure_records``
+     - Choose which response bodies and how many records are kept.
 
 **Parameter resolver:**
 

@@ -51,7 +51,7 @@ LD_* 指令
 
 * **核心**：``LD_start_test``、``LD_execute_action``、``LD_execute_files``、``LD_add_package_to_executor``、``LD_start_socket_server``。
 * **報告**：``LD_generate_html(_report)``、``LD_generate_json(_report)``、``LD_generate_xml(_report)``、``LD_generate_csv_report``、``LD_generate_junit_report``、``LD_generate_summary_report``、``LD_summary``。
-* **持久化**：``LD_persist_records``、``LD_list_runs``、``LD_fetch_run_records``、``LD_clear_records``。
+* **持久化**：``LD_persist_records``、``LD_list_runs``、``LD_fetch_run_records``、``LD_clear_records``、``LD_configure_records``。
 * **參數解析器**：``LD_register_variable(s)``、``LD_register_csv_source(s)``、``LD_clear_resolver``。
 * **錄製/重放**：``LD_load_har``、``LD_har_to_tasks``、``LD_har_to_action_json``。
 * **指標 exporter**：``LD_start/stop_prometheus_exporter``、``LD_start/stop_influxdb_sink``、``LD_start/stop_opentelemetry_exporter``。

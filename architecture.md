@@ -170,6 +170,11 @@ and copies the listeners callers registered on the global ones. `utils/reliabili
 guard (failure budget, SLA guard) stops a run: engines poll their `RunControl` and raise its error after
 cleanup. A Locust master feeds guards from `worker_report`.
 
+`test_record_instance.add` is how engines record. It applies `configure_records` (which bodies to keep, how many
+records) and `live_summary()` counts every request in `utils/test_record/run_statistics.py` histograms, reading
+only what was added since the last call; dashboards and the GUI use it, and `build_summary()` does once records
+were dropped.
+
 Canonical request records are an opt-in contract supplied by ActionCore's ``request_record``/
 ``request_context`` APIs. ``utils/test_record/contract.py`` adapts legacy results and
 ``run_context.py`` exposes explicit run scopes. Locust environments bind the selected context
