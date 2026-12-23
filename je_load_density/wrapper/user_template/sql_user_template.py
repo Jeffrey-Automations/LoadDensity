@@ -5,6 +5,9 @@ Each task entry::
 
     {"method": "execute", "sql": "SELECT 1", "params": {...},
      "name": "smoke", "expect_rows": 1}
+    {"method": "execute", "sql": "INSERT ...", "commit": true}
+
+Without ``commit`` the changes of a statement are rolled back after it was measured.
 
 Uses SQLAlchemy (soft-dep). The database is the ``connection_string`` of the step or of the ``connection``
 dict, that of ``start_test(connection_string=...)``, or ``host``.
@@ -77,26 +80,25 @@ class SqlUserWrapper(User):
             start_time=request_start_epoch(start),
         )
 
-    def _execute(self, sql: str, params: Optional[Dict[str, Any]], connection_string: Optional[str] = None) -> int:
-        engine = self._ensure_engine(connection_string)  # first, so a missing SQLAlchemy gives its clear error
+    def _execute(self, step: Dict[str, Any]) -> int:
+        engine = self._ensure_engine(step.get("connection_string"))  # first: names a missing SQLAlchemy clearly
         from sqlalchemy import text
         with engine.connect() as connection:
-            result = connection.execute(text(sql), params or {})
-            if result.returns_rows:
-                rows = result.fetchall()
-                return len(rows)
-            return result.rowcount or 0
+            result = connection.execute(text(step["sql"]), step.get("params") or {})
+            rows = len(result.fetchall()) if result.returns_rows else max(result.rowcount, 0)
+            if step.get("commit"):
+                connection.commit()
+            return rows
 
     def _do_step(self, raw_task: Dict[str, Any]) -> None:
         step = with_connection_defaults("sql_user", parameter_resolver.resolve(raw_task))
-        sql = step.get("sql")
-        if not sql:
+        if not step.get("sql"):
             return
         name = step.get("name") or "sql"
         expect_rows = step.get("expect_rows")
         start = time.monotonic()
         try:
-            rows = self._execute(sql, step.get("params"), step.get("connection_string"))
+            rows = self._execute(step)
             if expect_rows is not None and int(rows) != int(expect_rows):
                 raise AssertionError(f"expected {expect_rows} rows, got {rows}")
             self._fire(name, start, rows)

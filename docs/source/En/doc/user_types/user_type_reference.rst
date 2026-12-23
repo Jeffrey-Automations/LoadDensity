@@ -800,13 +800,15 @@ Runs SQL statements through SQLAlchemy.
      - Values of the parameters.
    * - ``expect_rows``
      - Number of rows the statement must return or change.
+   * - ``commit``
+     - ``true`` keeps the changes of the statement. Otherwise they are rolled back after it was measured.
 
 .. code-block:: json
 
     [{"method": "execute", "sql": "SELECT id FROM users WHERE email = :email",
       "params": {"email": "a@example.com"}, "expect_rows": 1, "name": "find user"}]
 
-A statement is not committed, so changes are rolled back. Install the database driver as well. On asyncio a URL without a driver uses ``aiosqlite``, ``asyncpg`` or ``aiomysql``.
+Install the database driver as well. On asyncio a URL without a driver uses ``aiosqlite``, ``asyncpg`` or ``aiomysql``.
 
 .. _redis_user-en:
 

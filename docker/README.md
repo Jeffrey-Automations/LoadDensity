@@ -51,13 +51,13 @@ Legacy manually installed `etcd3` remains a fallback when `etcd3gw` is unavailab
 
 The dedicated Compose job has no exposed host ports or fixed container names. It
 waits for healthy services, checks actual adapter operations and MQTT delivery, and
-verifies a SQLite query. `async_service_probe.py` then runs the asyncio engine's sessions
-against Mosquitto, memcached, NATS, RabbitMQ, Kafka, ScyllaDB (for Cassandra) and Pulsar.
+verifies SQLite statements and Couchbase documents. `async_service_probe.py` then runs the asyncio engine's sessions
+against Mosquitto, memcached, NATS, RabbitMQ, Kafka, ScyllaDB (for Cassandra), Pulsar and Couchbase.
 Use a unique project name for local runs:
 
 ```bash
 docker compose -p ld-check -f docker/ci-services.yml build probe
-docker compose -p ld-check -f docker/ci-services.yml up -d --wait --wait-timeout 300 redis mosquitto memcached nats rabbitmq kafka scylla pulsar
+docker compose -p ld-check -f docker/ci-services.yml up -d --wait --wait-timeout 300 redis mosquitto memcached nats rabbitmq kafka scylla pulsar couchbase
 docker compose -p ld-check -f docker/ci-services.yml run --rm probe
 docker compose -p ld-check -f docker/ci-services.yml run --rm probe python /checks/smoke/async_service_probe.py
 docker compose -p ld-check -f docker/ci-services.yml down --volumes --remove-orphans

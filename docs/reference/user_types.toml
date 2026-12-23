@@ -304,7 +304,8 @@ fields.connection_string = ["Database URL. Default: ``host``.", "資料庫 URL�
 fields.sql = ["The statement, with ``:name`` for parameters.", "陳述式，參數寫成 ``:name``。"]
 fields.params = ["Values of the parameters.", "參數值。"]
 fields.expect_rows = ["Number of rows the statement must return or change.", "陳述式必須傳回或變更的列數。"]
-note = ["A statement is not committed, so changes are rolled back. Install the database driver as well. On asyncio a URL without a driver uses ``aiosqlite``, ``asyncpg`` or ``aiomysql``.", "陳述式不會提交，因此變更會復原。資料庫驅動程式需另外安裝；在 asyncio 引擎上，未指定驅動程式的 URL 會使用 ``aiosqlite``、``asyncpg`` 或 ``aiomysql``。"]
+fields.commit = ["``true`` keeps the changes of the statement. Otherwise they are rolled back after it was measured.", "設為 ``true`` 會保留陳述式的變更，否則量測後就會復原。"]
+note = ["Install the database driver as well. On asyncio a URL without a driver uses ``aiosqlite``, ``asyncpg`` or ``aiomysql``.", "資料庫驅動程式需另外安裝；在 asyncio 引擎上，未指定驅動程式的 URL 會使用 ``aiosqlite``、``asyncpg`` 或 ``aiomysql``。"]
 example = '''
 [{"method": "execute", "sql": "SELECT id FROM users WHERE email = :email",
   "params": {"email": "a@example.com"}, "expect_rows": 1, "name": "find user"}]

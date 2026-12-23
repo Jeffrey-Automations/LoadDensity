@@ -3,7 +3,7 @@ COPY dist/*.whl /wheels/
 RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
     for wheel in /wheels/*.whl; do \
         python -m pip install --only-binary :all: \
-            "${wheel}[redis,mqtt,sql,memcached,nats,amqp,kafka,cassandra,pulsar]"; \
+            "${wheel}[redis,mqtt,sql,memcached,nats,amqp,kafka,cassandra,pulsar,couchbase]"; \
     done && \
     python -m pip check
 COPY test/smoke /checks/smoke

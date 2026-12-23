@@ -652,6 +652,7 @@ class FakeSqlEngine:
         self.result = result
         self.error = error
         self.executed = []
+        self.commits = 0
         self.disposed = False
 
     def dispose(self):
@@ -672,6 +673,9 @@ class FakeSqlEngine:
                 if engine.error is not None:
                     raise engine.error
                 return engine.result
+
+            def commit(self):
+                engine.commits += 1
 
         return _Conn()
 
@@ -726,6 +730,17 @@ def test_sql_step_and_connection_dict_name_the_database(monkeypatch):
     user._do_step({"sql": "SELECT 1", "connection_string": "sqlite:///own.db"})
     assert [engine.url for engine in engines] == ["sqlite:///shared.db", "sqlite:///own.db"]
     assert engines[0].disposed is True
+
+
+def test_sql_keeps_changes_only_with_commit(monkeypatch):
+    fresh_proxy(monkeypatch, "sql_user")
+    engines = install_fake_sqlalchemy(monkeypatch, result=FakeSqlResult(rowcount=1))
+    user, calls = make_user(SqlUserWrapper)
+    user._do_step({"sql": "INSERT INTO t VALUES (1)"})
+    assert engines[0].commits == 0
+    user._do_step({"sql": "INSERT INTO t VALUES (1)", "commit": True})
+    assert engines[0].commits == 1
+    assert [call["exception"] for call in calls] == [None, None]
 
 
 def test_sql_expect_rows_mismatch_fails(monkeypatch):

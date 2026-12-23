@@ -93,13 +93,13 @@ class Neo4jSession(ClientSession):
 
 
 class SqlSession(ClientSession):
-    """SQL through SQLAlchemy and an asyncio driver; as with Locust, a statement is not committed."""
+    """SQL through SQLAlchemy and an asyncio driver; the changes of a statement stay only with ``commit``."""
 
     request_type = "SQL"
     default_method = "execute"
     default_host = "sqlite:///:memory:"
     default_timeout = 30.0
-    fields = frozenset({"connection_string", "sql", "params", "expect_rows"})
+    fields = frozenset({"connection_string", "sql", "params", "expect_rows", "commit"})
     required = {"execute": ("sql",)}
     library = "sqlalchemy.ext.asyncio"
     extra = "sql"
@@ -128,7 +128,9 @@ class SqlSession(ClientSession):
         async with engine.connect() as connection:
             statement = self.load_library("sqlalchemy").text(step["sql"])
             result = await connection.execute(statement, step.get("params") or {})
-            rows = len(result.fetchall()) if result.returns_rows else result.rowcount or 0
+            rows = len(result.fetchall()) if result.returns_rows else max(result.rowcount, 0)
+            if step.get("commit"):
+                await connection.commit()
         expected = step.get("expect_rows")
         if expected is not None and rows != int(expected):
             raise AssertionError(f"expected {expected} rows, got {rows}")

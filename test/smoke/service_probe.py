@@ -1,6 +1,7 @@
 """Exercise installed LoadDensity adapters against healthy Compose services."""
 
 import os
+import tempfile
 import threading
 from types import SimpleNamespace
 
@@ -72,15 +73,41 @@ def sql() -> None:
 
     env, events = environment()
     user = SqlUserWrapper(env)
+    with tempfile.TemporaryDirectory() as folder:
+        user.host = f"sqlite:///{folder}/probe.db"
+        try:
+            for step in [{"sql": "CREATE TABLE t (id INTEGER)", "commit": True},
+                         {"sql": "INSERT INTO t VALUES (1)", "commit": True},
+                         {"sql": "INSERT INTO t VALUES (2)"},
+                         {"sql": "SELECT id FROM t", "expect_rows": 1}]:
+                user._do_step(step)
+            check_events(events, 4)
+        finally:
+            if user._engine is not None:
+                user._engine.dispose()
+
+
+def couchbase() -> None:
+    from je_load_density.wrapper.user_template.couchbase_user_template import CouchbaseUserWrapper
+
+    env, events = environment()
+    user = CouchbaseUserWrapper(env)
+    user.host = "couchbase://couchbase"
     try:
-        user._do_step({"sql": "SELECT 1", "expect_rows": 1})
-        check_events(events, 1)
+        for step in [{"method": "connect", "user": "probe", "password": "probe-password"},
+                     {"method": "upsert", "key": "locust", "value": {"x": 1}},
+                     {"method": "get", "key": "locust"},
+                     {"method": "remove", "key": "locust"}]:
+            user._do_step(step)
+        check_events(events, 4)
+        user._do_step({"method": "get", "key": "locust"})
+        if events[2]["response_length"] != 8 or events[4]["exception"] is None:
+            raise RuntimeError("Couchbase adapter did not measure the document or missed that it is gone")
     finally:
-        if user._engine is not None:
-            user._engine.dispose()
+        user._do_step({"method": "close"})
 
 
 if __name__ == "__main__":
-    for probe in (redis, mqtt, sql):
+    for probe in (redis, mqtt, sql, couchbase):
         probe()
         print(f"service adapter passed: {probe.__name__}")

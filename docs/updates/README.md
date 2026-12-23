@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-34 | 2026-12-23 | SQL steps can keep their changes, and Couchbase runs against a server in CI | #feature #test #protocols #ci #done #39 #40 | [2026-12](2026-12.md) |
 | U-20261223-33 | 2026-12-23 | WebSocket users on Locust never came back after the server closed | #bugfix #protocols #records | [2026-12](2026-12.md) |
 | U-20261223-32 | 2026-12-23 | Rebuild the manual and the READMEs | #docs #test #done #37 | [2026-12](2026-12.md) |
 | U-20261223-31 | 2026-12-23 | The GitHub Action annotated nothing, and the browser recorder saved unusable bodies | #bugfix #ci #recording | [2026-12](2026-12.md) |
@@ -184,7 +185,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 35 |
+| [2026-12.md](2026-12.md) | 2026-12 | 36 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

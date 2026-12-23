@@ -800,13 +800,15 @@ sql_user
      - 參數值。
    * - ``expect_rows``
      - 陳述式必須傳回或變更的列數。
+   * - ``commit``
+     - 設為 ``true`` 會保留陳述式的變更，否則量測後就會復原。
 
 .. code-block:: json
 
     [{"method": "execute", "sql": "SELECT id FROM users WHERE email = :email",
       "params": {"email": "a@example.com"}, "expect_rows": 1, "name": "find user"}]
 
-陳述式不會提交，因此變更會復原。資料庫驅動程式需另外安裝；在 asyncio 引擎上，未指定驅動程式的 URL 會使用 ``aiosqlite``、``asyncpg`` 或 ``aiomysql``。
+資料庫驅動程式需另外安裝；在 asyncio 引擎上，未指定驅動程式的 URL 會使用 ``aiosqlite``、``asyncpg`` 或 ``aiomysql``。
 
 .. _redis_user-zh:
 

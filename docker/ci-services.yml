@@ -74,6 +74,15 @@ services:
       interval: 3s
       timeout: 15s
       retries: 40
+  couchbase:
+    image: couchbase:community-7.6.2
+    volumes:
+      - ./couchbase-ready.sh:/couchbase-ready.sh:ro
+    healthcheck:
+      test: ["CMD", "sh", "/couchbase-ready.sh"]
+      interval: 3s
+      timeout: 60s
+      retries: 40
   probe:
     image: loaddensity-services:ci
     build:

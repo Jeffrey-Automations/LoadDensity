@@ -161,6 +161,19 @@ def test_cassandra_statements_do_not_hold_up_the_event_loop(monkeypatch):
     assert _Cluster.log == [(["node"], 9042), "shutdown", (["node"], 9042), "shutdown", (["node"], 9042), "shutdown"]
 
 
+def test_sql_keeps_changes_only_with_commit(tmp_path):
+    pytest.importorskip("aiosqlite")
+    pytest.importorskip("greenlet")
+    attempts = run(measure("sql_user", [
+        {"sql": "CREATE TABLE t (id INTEGER)", "commit": True},
+        {"sql": "INSERT INTO t VALUES (1)", "commit": True},
+        {"sql": "INSERT INTO t VALUES (2)"},
+        {"sql": "SELECT id FROM t", "expect_rows": 1},
+    ], host=f"sqlite:///{(tmp_path / 'test.db').as_posix()}"))
+    assert errors(attempts) == [None] * 4
+    assert sizes(attempts) == [0, 1, 1, 1]
+
+
 def test_library_that_cannot_start_says_so(monkeypatch):
     cassandra = session_class("cassandra_user")
     assert issubclass(cassandra, ThreadedSession)
