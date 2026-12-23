@@ -58,7 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
-| U-20261223-32 | 2026-12-23 | Rebuild the manual and the READMEs | #docs #test #done | [2026-12](2026-12.md) |
+| U-20261223-32 | 2026-12-23 | Rebuild the manual and the READMEs | #docs #test #done #37 | [2026-12](2026-12.md) |
 | U-20261223-31 | 2026-12-23 | The GitHub Action annotated nothing, and the browser recorder saved unusable bodies | #bugfix #ci #recording | [2026-12](2026-12.md) |
 | U-20261223-30 | 2026-12-23 | Notifiers and exporters needed their secrets in the action file | #bugfix #security #executor | [2026-12](2026-12.md) |
 | U-20261223-29 | 2026-12-23 | Kubernetes deployments never formed a cluster, and a Locust master saw no records | #feature #bugfix #distributed #deploy #ci | [2026-12](2026-12.md) |
@@ -68,7 +68,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 | U-20261223-25 | 2026-12-23 | Locust counted refused connections as successes, and most user types ignored host | #bugfix #http #protocols #results | [2026-12](2026-12.md) |
 | U-20261223-24 | 2026-12-23 | Pulsar kept no message that came after a timeout, LDAP failed outside Windows, canaries never passed | #bugfix #engine #protocols #sla | [2026-12](2026-12.md) |
 | U-20261223-23 | 2026-12-23 | Every user type runs on the asyncio engine | #feature #fix #engine #protocols #done #16 | [2026-12](2026-12.md) |
-| U-20261223-22 | 2026-12-23 | Desktop window rebuilt around one time axis | #feature #gui #ux #done #33 | [2026-12](2026-12.md) |
+| U-20261223-22 | 2026-12-23 | Desktop window rebuilt around one time axis | #feature #gui #ux #done #38 | [2026-12](2026-12.md) |
 | U-20261223-21 | 2026-12-23 | MongoDB, Neo4j, SQL, Modbus, OPC-UA, CoAP and SNMP on the asyncio engine | #feature #fix #engine #protocols | [2026-12](2026-12.md) |
 | U-20261223-20 | 2026-12-23 | Elasticsearch, etcd, FCM, APNs, Web Push and fuzzing on the asyncio engine | #feature #engine #protocols | [2026-12](2026-12.md) |
 | U-20261223-19 | 2026-12-23 | One script for functional, load and synthetic runs | #cross-project #done #30 | [2026-12](2026-12.md) |
