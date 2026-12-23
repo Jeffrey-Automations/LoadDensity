@@ -1,12 +1,9 @@
 import asyncio
 from types import SimpleNamespace
 
-import pytest
-
-pytest.importorskip("je_action_core.request_context", reason="coordinated ActionCore request-record release")
-
 import httpx
 import locust  # noqa: F401 - select the Locust scheduler before importing requests in this mixed-engine suite.
+import pytest
 import requests
 
 from je_load_density.engine.async_http import measure, record_attempt

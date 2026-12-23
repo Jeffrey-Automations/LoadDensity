@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import base64
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from je_action_core.request_context import RunContext
-    from je_action_core.request_record import RequestRecord
+from je_action_core.request_context import RunContext, get_run_context
+from je_action_core.request_record import RequestRecord
 
 _SENSITIVE_HEADERS = frozenset(("authorization", "proxy-authorization", "cookie", "set-cookie", "x-api-key"))
 _HTTP_METHODS = frozenset(("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE"))
@@ -69,20 +67,9 @@ def from_legacy_record(record: Mapping[str, object], context: RunContext, outcom
     return context.capture(fields)
 
 
-def get_optional_run_context() -> RunContext | None:
-    """Return a selected context, keeping legacy-only imports usable with earlier core releases."""
-    try:
-        from je_action_core.request_context import get_run_context
-    except ModuleNotFoundError as error:
-        if error.name != "je_action_core.request_context":
-            raise
-        return None
-    return get_run_context()
-
-
 def record_request(record: Mapping[str, object], outcome: str, capture_payload: bool = False) -> RequestRecord | None:
-    """Capture only when a run scope is active; older core versions retain legacy-only behavior."""
-    context = get_optional_run_context()
+    """Capture only when a run scope is active."""
+    context = get_run_context()
     if context is None:
         return None
     return from_legacy_record(record, context, outcome, capture_payload)

@@ -187,9 +187,9 @@ were dropped.
 Canonical request records are an opt-in contract supplied by ActionCore's ``request_record``/
 ``request_context`` APIs. ``utils/test_record/contract.py`` adapts legacy results and
 ``run_context.py`` exposes explicit run scopes. Locust environments bind the selected context
-to isolated events; asyncio propagates it to its tasks. Canonical APIs require the coordinated
-core release/checkouts, while existing imports and legacy report shapes remain compatible with
-the published dependency floor. The old action-executor record contract is separate and unchanged.
+to isolated events; asyncio propagates it to its tasks. Legacy report shapes and the old
+action-executor record contract are separate and unchanged. The `shared-records` job of `extras.yml` installs a
+published APITestka next to this checkout's wheel and compares both projects' records of the same requests.
 
 - **PyBreeze (subprocess)** runs `python -m je_load_density --execute_str <json>` or `--execute_file <path>`
   (`PyBreeze/pybreeze/extend/process_executor/python_task_process_manager.py`; the package name is in
@@ -234,7 +234,7 @@ the published dependency floor. The old action-executor record contract is separ
     the request's size. `start_load_density_socket_server` calls `monkey.patch_all()`, then blocks on
     `close_event`.
 
-  `get_dir_files_as_list` stays here. It is a PyPI dependency (`je_action_core>=0.0.2`, also in `requirements.txt`
+  `get_dir_files_as_list` stays here. It is a PyPI dependency (`je_action_core>=0.0.4`, the first release with request records, also in `requirements.txt`
   / `dev_requirements.txt`, which the CI installs). ActionCore lists LoadDensity in its own §6.
 - **Sibling executors** share the action-list shape and the `Return_Data_Over_JE` terminator. Builtins
   policy is now the same allowlist here, in MailThunder and in WebRunner (`SAFE_BUILTINS`, 22 names);

@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 
 import gevent
 from gevent.pool import Group
+from je_action_core.request_context import get_run_context
 from locust import User, events
 from locust.argument_parser import get_parser
 from locust.env import Environment
@@ -57,8 +58,7 @@ def prepare_env(
     on_environment = kwargs.pop("on_environment", None)
     run_context = kwargs.pop("run_context", None)
     if run_context is None:
-        from je_load_density.utils.test_record.contract import get_optional_run_context
-        run_context = get_optional_run_context()
+        run_context = get_run_context()
 
     load_density_logger.info(
         f"prepare_env mode={runner_mode}, user_class={user_class}, user_count={user_count}, "

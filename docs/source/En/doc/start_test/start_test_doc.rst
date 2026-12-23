@@ -207,8 +207,7 @@ Canonical distributed results
 
 The opt-in master passes ``run_context=DistributedRunContext()`` imported from
 ``je_load_density.utils.test_record.distributed_context``. Every worker enables
-``distributed_records=True``. This requires the coordinated ActionCore record
-API; legacy-only environments retain their published dependency floor.
+``distributed_records=True``.
 Master ingestion preserves worker identity, validates the whole batch before
 mutation and globally deduplicates record IDs. Newly accepted records populate
 legacy reports once. Inspect ``env.record_delivery.snapshot()`` for diagnostics.

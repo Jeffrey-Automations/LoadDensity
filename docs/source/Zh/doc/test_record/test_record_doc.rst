@@ -63,7 +63,8 @@ SQLite 持久化
 -------------------------
 
 選用模組 ``utils.test_record.run_context`` 提供 ActionCore 的 ``RunContext`` 與
-``use_run_context``，需要協調的 core request-record API；原套件 import 與清單維持舊版本相容。
+``use_run_context``。APITestka 的功能測試匯出相同格式的紀錄，兩個專案的結果可以一起保存與比較；
+原紀錄清單與報表不變。
 建立 context 時指定 ``source="loaddensity"``、``phase="load"`` 與引擎。
 以 ``run_context=context`` 傳給 ``run_async_load`` 或 ``start_test``；Locust 將 context
 綁定隔離的 environment 事件，greenlet 不依賴 ContextVar 繼承。

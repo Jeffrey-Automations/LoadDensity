@@ -78,8 +78,8 @@ Canonical run-scoped results
 ---------------------------
 
 The opt-in ``utils.test_record.run_context`` module re-exports ActionCore's
-``RunContext`` and ``use_run_context``. It requires the coordinated core request-record API;
-legacy package imports and lists remain compatible with earlier core releases.
+``RunContext`` and ``use_run_context``. APITestka's functional tests export the same record format, so
+results of both projects can be stored and compared together. Legacy lists and reports do not change.
 Create a context with ``source="loaddensity"``, ``phase="load"`` and the chosen engine.
 Pass ``run_context=context`` to ``run_async_load`` or ``start_test``. Locust binds the context
 to isolated environment events so greenlets do not depend on ContextVar inheritance.

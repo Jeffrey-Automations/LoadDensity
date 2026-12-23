@@ -165,7 +165,7 @@ pip install -e ".[all]"
 pip install -r requirements.txt
 ```
 
-Hard requirements: Python **3.11+** (3.11 to 3.14), `locust`, `httpx>=0.27`, `defusedxml>=0.7.1`, `je_action_core>=0.0.2`.
+Hard requirements: Python **3.11+** (3.11 to 3.14), `locust`, `httpx>=0.27`, `defusedxml>=0.7.1`, `je_action_core>=0.0.4`.
 
 ## Architecture
 
@@ -868,7 +868,7 @@ post_teams_summary("https://outlook.office.com/webhook/...")
 Canonical aggregation is opt-in: the master passes
 `run_context=DistributedRunContext()` from
 `je_load_density.utils.test_record.distributed_context`; each worker sets
-`distributed_records=True`. This requires the coordinated ActionCore record API.
+`distributed_records=True`.
 The master validates transport/run/worker identity and deduplicates record IDs;
 accepted records populate legacy reports once. `env.record_delivery.snapshot()`
 exposes queue/delivery diagnostics. Defaults are 100 records / 262,144 bytes per
@@ -1180,9 +1180,8 @@ Dev and Stable CI build the checkout wheel and test base, each declared extra an
 
 Canonical SQLite export uses `persist_canonical_records(database_path, context)` and `fetch_canonical_records(database_path, run_id)` from `utils.test_record.sqlite_persistence`. Separate `request_runs_v1` / `request_records_v1` tables preserve legacy runs. Writes validate snapshots, deduplicate identical IDs within each run, reject conflicting retries and roll back the entire batch on failure. Reads revalidate stored records. JSON export is `context.to_json()`.
 
-Canonical request records are available as an opt-in API with an ActionCore release that provides
-`je_action_core.request_context` (or the coordinated development checkout). Legacy record lists and reports
-continue to work with the existing dependency floor. Create
+Canonical request records are an opt-in API, in the format that APITestka's functional tests export too, so
+results of both projects can be stored and compared together. Legacy record lists and reports do not change. Create
 `RunContext(source="loaddensity", phase="load", engine="asyncio")` from
 `je_load_density.utils.test_record.run_context`, pass it as `run_context` to `run_async_load`, and call
 `context.to_json()` for versioned results. For Locust, pass `run_context` to `start_test`/`prepare_env`/`create_env`;

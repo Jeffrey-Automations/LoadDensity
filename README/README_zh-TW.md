@@ -686,7 +686,7 @@ start_opentelemetry_exporter(endpoint="http://otel-collector:4317",
 
 ## 分散式 Master / Worker
 
-Canonical 聚合需明確啟用：master 從 `je_load_density.utils.test_record.distributed_context` 匯入並傳入 `run_context=DistributedRunContext()`，每個 worker 設 `distributed_records=True`，需要協調中的 ActionCore record API。Master 驗證 transport／run／worker 身分、依 record ID 去重，接受的紀錄只寫入既有報告一次。`env.record_delivery.snapshot()` 顯示 queue／傳送診斷。預設每批 100 筆／262,144 bytes、每筆 65,536 bytes、待送 1,000 筆／4,194,304 bytes、重試間隔 0.1 秒，最後 drain／acknowledgement 各最多 2 秒。超額或傳送不完整會明確失敗。Buffer 留在記憶體，已送歷史須匯出才能持久保存；持續負載重新分配只重建容量，不重播 HTTP 副作用、搬移 session 或承諾 exactly-once。
+Canonical 聚合需明確啟用：master 從 `je_load_density.utils.test_record.distributed_context` 匯入並傳入 `run_context=DistributedRunContext()`，每個 worker 設 `distributed_records=True`。Master 驗證 transport／run／worker 身分、依 record ID 去重，接受的紀錄只寫入既有報告一次。`env.record_delivery.snapshot()` 顯示 queue／傳送診斷。預設每批 100 筆／262,144 bytes、每筆 65,536 bytes、待送 1,000 筆／4,194,304 bytes、重試間隔 0.1 秒，最後 drain／acknowledgement 各最多 2 秒。超額或傳送不完整會明確失敗。Buffer 留在記憶體，已送歷史須匯出才能持久保存；持續負載重新分配只重建容量，不重播 HTTP 副作用、搬移 session 或承諾 exactly-once。
 
 ```python
 # master
@@ -860,8 +860,8 @@ Dev／Stable CI 建置 checkout wheel，在獨立 Docker 容器驗證 base、每
 
 Canonical SQLite 匯出使用 `utils.test_record.sqlite_persistence` 的 `persist_canonical_records(database_path, context)` 與 `fetch_canonical_records(database_path, run_id)`。獨立的 `request_runs_v1`／`request_records_v1` 表保留舊紀錄。寫入驗證 snapshot、去除同一 run 內相同 ID 的重複項、拒絕衝突重送，失敗時回復整批；讀取重新驗證保存的紀錄。JSON 匯出為 `context.to_json()`。
 
-Canonical request 紀錄為選用 API，需要提供 `je_action_core.request_context` 的 ActionCore 版本
-或協調的開發工作樹。原紀錄清單與報表仍支援既有相依下限。從
+Canonical request 紀錄為選用 API，格式與 APITestka 功能測試匯出的相同，兩個專案的結果可以一起保存與比較。
+原紀錄清單與報表不變。從
 `je_load_density.utils.test_record.run_context` 建立
 `RunContext(source="loaddensity", phase="load", engine="asyncio")`，以 `run_context` 傳給
 `run_async_load`，再用 `context.to_json()` 輸出版本化結果。Locust 可將 `run_context` 傳給

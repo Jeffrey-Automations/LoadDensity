@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -1882,16 +1882,16 @@ wheels = [
 
 [[package]]
 name = "je-action-core"
-version = "0.0.2"
+version = "0.0.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/99/5c/415ea7a3a92b3973d92d82f76cc7255eb11a728d032217ad1321a7a93de8/je_action_core-0.0.2.tar.gz", hash = "sha256:2d0fb27fc6136992e6c390cc0335182fa3fa8787831dc166b3d8f08fed386195", size = 36137, upload-time = "2026-10-01T06:18:16.447Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ed/10/3e0c3df8d6473299958897cabbe071d29158fb666c921b54a2c46e9477a4/je_action_core-0.0.5.tar.gz", hash = "sha256:48b6322b14205583ac8393cb9a4fb111048d2aceb221ea6c5e8e225e7346da72", size = 32176, upload-time = "2026-11-02T14:35:58.303Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7b/fb/c4eba22af3dcee96249eebfb111212fe4bfbeb21578ba0d281f741658b1e/je_action_core-0.0.2-py3-none-any.whl", hash = "sha256:be696455a8bb3b792b0d7865b5f73210e84ff32a002a2c739290d3c1bb6e0c69", size = 27266, upload-time = "2026-10-01T06:18:15.349Z" },
+    { url = "https://files.pythonhosted.org/packages/f2/20/1362a5fac191033df07285cafe31ca61b261a9152fce5b7e161892cfda5c/je_action_core-0.0.5-py3-none-any.whl", hash = "sha256:555d11b9766a582b3f837f12082cf56af857b32a1feaf80d2a94a3d8c002f371", size = 34647, upload-time = "2026-11-02T14:35:57.285Z" },
 ]
 
 [[package]]
 name = "je-load-density"
-version = "0.0.84"
+version = "0.0.86"
 source = { editable = "." }
 dependencies = [
     { name = "defusedxml" },
@@ -2132,7 +2132,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "httpx", extras = ["http2"], marker = "extra == 'all'", specifier = ">=0.27" },
     { name = "httpx", extras = ["http2"], marker = "extra == 'http2'", specifier = ">=0.27" },
-    { name = "je-action-core", specifier = ">=0.0.2" },
+    { name = "je-action-core", specifier = ">=0.0.4" },
     { name = "kafka-python", marker = "extra == 'all'", specifier = ">=2.3.2" },
     { name = "kafka-python", marker = "extra == 'kafka'", specifier = ">=2.3.2" },
     { name = "kopf", marker = "extra == 'all'", specifier = ">=1.37" },

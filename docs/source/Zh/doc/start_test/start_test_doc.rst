@@ -181,8 +181,7 @@ Canonical 分散式結果
 
 Master 從 ``je_load_density.utils.test_record.distributed_context`` 匯入
 ``DistributedRunContext`` 並傳入 ``run_context=DistributedRunContext()``，
-每個 worker 設 ``distributed_records=True``；需協調中的 ActionCore
-record API，既有 legacy 環境仍相容於已發布的相依下限。
+每個 worker 設 ``distributed_records=True``。
 Master 保留 worker 身分，整批驗證後才寫入，依 record ID 全域去重。
 新接受的紀錄只寫入既有報告一次，診斷見 ``env.record_delivery.snapshot()``。
 

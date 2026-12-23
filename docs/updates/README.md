@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-11 | 2026-12-23 | Shared request records, checked against APITestka | #done #records #ci #deps #28 | [2026-12](2026-12.md) |
 | U-20261223-10 | 2026-12-23 | Refuse unlisted packages by default | #done #security #breaking #23 | [2026-12](2026-12.md) |
 | U-20261223-09 | 2026-12-23 | Markdown report | #done #reports #ci #19 | [2026-12](2026-12.md) |
 | U-20261223-08 | 2026-12-23 | Scenario state machine, and one scenario driver for all users | #done #scenarios #reliability #14 | [2026-12](2026-12.md) |
@@ -161,7 +162,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 12 |
+| [2026-12.md](2026-12.md) | 2026-12 | 13 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |
