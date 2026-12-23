@@ -4,7 +4,7 @@
 概觀
 ----
 
-LoadDensity 可從 ``test_record_instance`` 產生六種報告：HTML、JSON、XML、CSV、JUnit XML、百分位摘要 JSON。
+LoadDensity 可從 ``test_record_instance`` 產生七種報告：HTML、JSON、XML、CSV、JUnit XML、百分位摘要 JSON、Markdown。
 
 .. note::
 
@@ -80,6 +80,25 @@ bucket_size_seconds=1.0, max_buckets=10000)``。
 整體 summary 百分位數保留線性插值。延遲統計排除負值、非有限或無效量測，
 請求總數仍包含所有請求。Qt 與瀏覽器即時圖共用統計 helper，保留 120 桶。
 
+Markdown（CI 摘要頁與 merge request）
+-------------------------------------
+
+.. code-block:: python
+
+    from je_load_density import build_markdown_report, generate_markdown_report
+
+    generate_markdown_report(
+        "loaddensity-report",                            # 寫出 loaddensity-report.md
+        rules=[{"type": "latency_p95", "value": 500}],   # 選用：要顯示的 SLA 規則
+        github_step_summary=True,                        # 同時加到 GitHub job 頁面
+    )
+    text = build_markdown_report()                       # 相同內容，不寫檔
+
+報告包含總計與請求速率、每條 SLA 規則的結果、最慢的 50 個端點，以及最常見的 10 種錯誤。名稱與錯誤文字都照原樣顯示，因此目標回應的內容無法加入標記或提及他人。
+
+``github_step_summary`` 會把報告附加到 GitHub Actions 以 ``GITHUB_STEP_SUMMARY`` 指定的檔案。``LD_post_gitlab_mr_summary`` 則把總計與端點張貼為 merge request 留言。顯示未通過的規則不會讓測試失敗，要失敗請用 ``LD_assert_sla``。
+
+
 動作 JSON
 ---------
 
@@ -92,5 +111,6 @@ bucket_size_seconds=1.0, max_buckets=10000)``。
       ["LD_generate_xml_report",    {"xml_file_name": "report"}],
       ["LD_generate_csv_report",    {"csv_name": "report"}],
       ["LD_generate_junit_report",  {"report_name": "report-junit"}],
-      ["LD_generate_summary_report",{"report_name": "report-summary"}]
+      ["LD_generate_summary_report",{"report_name": "report-summary"}],
+      ["LD_generate_markdown_report",{"report_name": "report"}]
     ]}

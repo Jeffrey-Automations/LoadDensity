@@ -1,7 +1,7 @@
 Report Generation API
 =====================
 
-Six report formats render from ``test_record_instance``: HTML, JSON
+Seven report formats render from ``test_record_instance``: HTML, JSON
 (split by outcome), XML (split by outcome), CSV, JUnit XML, and a
 percentile-summary JSON.
 
@@ -111,6 +111,15 @@ writes ``{report_name}.json``. The dict contains totals, failure rate,
 per-name counts, min / max / mean, and percentile (p50 / p90 / p95 /
 p99) latencies. Useful for charting and regression checks.
 
+Markdown
+--------
+
+.. code-block:: python
+
+    def build_markdown_report(summary=None, title="LoadDensity run", rules=None) -> str
+    def generate_markdown_report(report_name="loaddensity-report", title="LoadDensity run",
+                                 rules=None, github_step_summary=False) -> str
+
 Action-JSON commands
 --------------------
 
@@ -132,5 +141,7 @@ Action-JSON commands
      - ``<base>.xml``
    * - ``LD_generate_summary_report``
      - ``<base>.json`` (per-name percentiles)
+   * - ``LD_generate_markdown_report``
+     - ``<base>.md`` (tables for job summaries)
    * - ``LD_summary``
      - Returns the summary dict in memory.

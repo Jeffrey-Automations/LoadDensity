@@ -86,7 +86,7 @@ LoadDensity (`je_load_density`) started as a Locust wrapper and grew into a full
 - **Built-in load shapes.** `load_shape="stages"|"spike"|"soak"` with a JSON `shape_config` — no Locust subclass required. `"arrival_rate"` keeps the request rate when the target slows down (asyncio engine).
 - **Production-grade reliability.** Adaptive retry with exponential backoff + jitter + per-error-class budgets, sliding-window failure budget / circuit breaker and in-run SLA guard that stop a failing test, process supervisor with hard-timeout watchdog, in-process network conditioner (latency / jitter / loss).
 - **SLA gates + regression diff.** `LD_assert_sla` fails CI when latency / failure-rate / request-count rules breach; `LD_diff_runs` compares two SQLite-persisted runs and flags per-name regressions over a tolerance.
-- **Seven report formats.** HTML, JSON, XML, CSV, JUnit XML, percentile-summary JSON, plus optional matplotlib **chart reports** (`latency-over-time` + `RPS-over-time` PNGs via `[charts]` extra).
+- **Eight report formats.** HTML, JSON, XML, CSV, JUnit XML, percentile-summary JSON, Markdown for job summaries and merge requests, plus optional matplotlib **chart reports** (`latency-over-time` + `RPS-over-time` PNGs via `[charts]` extra).
 - **Four live exporters.** Prometheus HTTP endpoint, InfluxDB line-protocol UDP/HTTP sink, OpenTelemetry OTLP gRPC exporter, **Datadog DogStatsD UDP** sink — all lazily imported and gated by the matching install extra.
 - **Live web dashboard.** Responsive metric cards, separate latency/RPS charts with percentile bands, SSE connection status and a per-name table, served by `start_dashboard()`.
 - **Slack + Teams notifiers.** Block Kit + MessageCard summary posters keyed off the build_summary output (`LD_post_slack_summary`, `LD_post_teams_summary`).
@@ -417,7 +417,7 @@ The action executor maps a string command name to a Python callable. Every backe
 | Group | Commands |
 |-------|----------|
 | Core | `LD_start_test`, `LD_execute_action`, `LD_execute_files`, `LD_add_package_to_executor`, `LD_start_socket_server` |
-| Reports | `LD_generate_html(_report)`, `LD_generate_json(_report)`, `LD_generate_xml(_report)`, `LD_generate_csv_report`, `LD_generate_junit_report`, `LD_generate_summary_report`, `LD_generate_chart_report`, `LD_summary` |
+| Reports | `LD_generate_html(_report)`, `LD_generate_json(_report)`, `LD_generate_xml(_report)`, `LD_generate_csv_report`, `LD_generate_junit_report`, `LD_generate_summary_report`, `LD_generate_markdown_report`, `LD_generate_chart_report`, `LD_summary` |
 | Persistence | `LD_persist_records`, `LD_list_runs`, `LD_fetch_run_records`, `LD_clear_records`, `LD_configure_records` |
 | Parameters | `LD_register_variable(s)`, `LD_register_csv_source(s)`, `LD_register_db_source(s)`, `LD_clear_resolver` |
 | Recording | `LD_load_har`, `LD_har_to_*`, `LD_postman_to_*`, `LD_openapi_to_*`, `LD_curl_to_task`, `LD_k6_script_to_*`, `LD_jmeter_to_*` |
@@ -774,7 +774,7 @@ Supported rule types: `latency_p50` / `_p90` / `_p95` / `_p99`,
 
 ## Reports
 
-Six formats consumed from `test_record_instance`:
+Seven formats consumed from `test_record_instance`:
 
 ```python
 from je_load_density import (
@@ -798,6 +798,7 @@ generate_summary_report("report-sum")    # totals + per-name p50/p90/p95/p99
 | CSV | `<base>.csv` | single |
 | JUnit | `<base>-junit.xml` (CI-native) | single |
 | Summary | `<base>.json` (per-name p50/p90/p95/p99) | single |
+| Markdown | `<base>.md` (totals, SLA results, endpoints, grouped errors) | single |
 
 Under [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer), which sets `TEST_PIONEER_ARTIFACT_DIR` for the runners it starts, a report asked for under a relative name is written below that directory, and the path each generator returns is the one it wrote. An absolute name is used as given, and without the variable nothing changes.
 
@@ -1082,6 +1083,13 @@ emit_github_annotations(title="LoadDensity")
 
 One `::error::` line per failure record; reviewers see them inline in
 the PR *Files Changed* view.
+
+For a readable result on the job's summary page, let the action file end with a Markdown report. It lists the
+broken SLA rules without failing the job; `LD_assert_sla` does that:
+
+```json
+["LD_generate_markdown_report", {"github_step_summary": true, "rules": [{"type": "latency_p95", "value": 500}]}]
+```
 
 ## GitHub Action & pre-commit
 

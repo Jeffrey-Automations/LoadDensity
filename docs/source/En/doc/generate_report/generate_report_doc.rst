@@ -4,9 +4,9 @@ Report Generation
 Overview
 --------
 
-LoadDensity can render six report formats from
-``test_record_instance``: HTML, JSON, XML, CSV, JUnit XML, and a
-percentile-summary JSON.
+LoadDensity can render seven report formats from
+``test_record_instance``: HTML, JSON, XML, CSV, JUnit XML, a
+percentile-summary JSON, and Markdown.
 
 .. note::
 
@@ -91,6 +91,30 @@ ties-to-even rounding. Overall summary percentiles retain linear interpolation.
 Latency statistics exclude negative/nonfinite/invalid measurements; totals retain
 all requests. Qt and browser live charts use the same helper and retain 120 buckets.
 
+Markdown (job summaries and merge requests)
+-------------------------------------------
+
+.. code-block:: python
+
+    from je_load_density import build_markdown_report, generate_markdown_report
+
+    generate_markdown_report(
+        "loaddensity-report",                            # writes loaddensity-report.md
+        rules=[{"type": "latency_p95", "value": 500}],   # optional SLA rules to show
+        github_step_summary=True,                        # also add it to the GitHub job page
+    )
+    text = build_markdown_report()                       # the same text, not written
+
+The report has the totals with the request rate, the result of each SLA
+rule, the 50 slowest endpoints and the 10 most frequent kinds of error.
+Names and error texts are shown literally, so what a target answers cannot
+add markup or mention people.
+
+``github_step_summary`` appends the report to the file that GitHub Actions
+names in ``GITHUB_STEP_SUMMARY``. ``LD_post_gitlab_mr_summary`` posts the
+totals and endpoints as a merge request note. Showing a broken rule does not
+fail the run; ``LD_assert_sla`` does.
+
 Action JSON
 -----------
 
@@ -103,5 +127,6 @@ Chain reports into a test::
       ["LD_generate_xml_report",    {"xml_file_name": "report"}],
       ["LD_generate_csv_report",    {"csv_name": "report"}],
       ["LD_generate_junit_report",  {"report_name": "report-junit"}],
-      ["LD_generate_summary_report",{"report_name": "report-summary"}]
+      ["LD_generate_summary_report",{"report_name": "report-summary"}],
+      ["LD_generate_markdown_report",{"report_name": "report"}]
     ]}

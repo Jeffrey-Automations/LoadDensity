@@ -145,6 +145,9 @@ generate_sarif_report = _lazy_command(
 generate_service_map = _lazy_command(
     "je_load_density.utils.generate_report.generate_service_map", "generate_service_map"
 )
+generate_markdown_report = _lazy_command(
+    "je_load_density.utils.generate_report.generate_markdown_report", "generate_markdown_report"
+)
 generate_summary_report = _lazy_command(
     "je_load_density.utils.generate_report.generate_summary_report", "generate_summary_report"
 )
@@ -320,6 +323,7 @@ class Executor(ActionExecutor):
             "LD_generate_csv_report": generate_csv_report,
             "LD_generate_junit_report": generate_junit_report,
             "LD_generate_summary_report": generate_summary_report,
+            "LD_generate_markdown_report": generate_markdown_report,
             "LD_generate_chart_report": generate_chart_report,
             "LD_summary": build_summary,
             # Test record persistence

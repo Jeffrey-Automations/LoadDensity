@@ -101,6 +101,12 @@ if TYPE_CHECKING:
     )
     from je_load_density.utils.generate_report.generate_service_map import build_service_map as build_service_map
     from je_load_density.utils.generate_report.generate_service_map import generate_service_map as generate_service_map
+    from je_load_density.utils.generate_report.generate_markdown_report import (
+        build_markdown_report as build_markdown_report,
+    )
+    from je_load_density.utils.generate_report.generate_markdown_report import (
+        generate_markdown_report as generate_markdown_report,
+    )
     from je_load_density.utils.generate_report.generate_summary_report import build_summary as build_summary
     from je_load_density.utils.generate_report.generate_summary_report import (
         generate_summary_report as generate_summary_report,
@@ -341,6 +347,14 @@ _EXPORTS = {
     "build_service_map": ("je_load_density.utils.generate_report.generate_service_map", "build_service_map"),
     "build_slack_summary": ("je_load_density.utils.notifier.slack", "build_slack_summary"),
     "build_ssrf_targets": (_MODULE_UTILS_SECURITY_SSRF_CHECKS, "build_ssrf_targets"),
+    "build_markdown_report": (
+        "je_load_density.utils.generate_report.generate_markdown_report",
+        "build_markdown_report",
+    ),
+    "generate_markdown_report": (
+        "je_load_density.utils.generate_report.generate_markdown_report",
+        "generate_markdown_report",
+    ),
     "build_summary": ("je_load_density.utils.generate_report.generate_summary_report", "build_summary"),
     "build_te_cl": (_MODULE_UTILS_SECURITY_SMUGGLING_CHECKS, "build_te_cl"),
     "build_te_te": (_MODULE_UTILS_SECURITY_SMUGGLING_CHECKS, "build_te_te"),
@@ -797,6 +811,8 @@ __all__ = [
     "search_catalog",
     # Reports (additional)
     "generate_excel_report",
+    "build_markdown_report",
+    "generate_markdown_report",
     "generate_sarif_report",
     "generate_cyclonedx_report",
     "generate_service_map",

@@ -84,7 +84,7 @@ LoadDensity(`je_load_density`)从 Locust 封装起步,逐步成长为完整的�
 - **内置 load shapes。** `load_shape="stages"|"spike"|"soak"` 搭配 JSON `shape_config` — 不需要 Locust subclass。`"arrival_rate"` 在目标变慢时仍维持请求速率(asyncio 引擎)。
 - **生产级别的可靠度。** 自适应重试(指数退避 + 抖动 + 每种错误类别各自的预算)、会停止失败测试的滑动窗口失败预算 / circuit breaker 与执行中 SLA guard、带硬性超时 watchdog 的 process supervisor、in-process 网络条件模拟(latency / jitter / loss)。
 - **SLA gate + 回归 diff。** 当 latency / failure-rate / request-count 规则破线时,`LD_assert_sla` 会让 CI 失败;`LD_diff_runs` 比对两个持久化到 SQLite 的 run,并标出超过容忍范围的 per-name 回归。
-- **七种报告格式。** HTML、JSON、XML、CSV、JUnit XML、百分位摘要 JSON,再加上可选的 matplotlib **chart 报告**(通过 `[charts]` extra 生成 `latency-over-time` 与 `RPS-over-time` PNG)。
+- **八种报告格式。** HTML、JSON、XML、CSV、JUnit XML、百分位摘要 JSON、供 CI 摘要页与 merge request 使用的 Markdown,再加上可选的 matplotlib **chart 报告**(通过 `[charts]` extra 生成 `latency-over-time` 与 `RPS-over-time` PNG)。
 - **四种实时 exporter。** Prometheus HTTP 端点、InfluxDB line-protocol UDP/HTTP sink、OpenTelemetry OTLP gRPC exporter、**Datadog DogStatsD UDP** sink — 全部延迟导入,并由对应的安装 extra 控制。
 - **实时 web dashboard。** `start_dashboard()` 提供响应式指标卡片、分开的延迟／RPS 百分位数带状图、SSE 连接状态与 per-name 表格。
 - **Slack + Teams 通知。** 以 build_summary 的输出为基础的 Block Kit + MessageCard 摘要投递器(`LD_post_slack_summary`、`LD_post_teams_summary`)。
@@ -404,7 +404,7 @@ from je_load_density import (
 | 类别 | 命令 |
 |-------|----------|
 | 核心 | `LD_start_test`、`LD_execute_action`、`LD_execute_files`、`LD_add_package_to_executor`、`LD_start_socket_server` |
-| 报告 | `LD_generate_html(_report)`、`LD_generate_json(_report)`、`LD_generate_xml(_report)`、`LD_generate_csv_report`、`LD_generate_junit_report`、`LD_generate_summary_report`、`LD_generate_chart_report`、`LD_summary` |
+| 报告 | `LD_generate_html(_report)`、`LD_generate_json(_report)`、`LD_generate_xml(_report)`、`LD_generate_csv_report`、`LD_generate_junit_report`、`LD_generate_summary_report`、`LD_generate_markdown_report`、`LD_generate_chart_report`、`LD_summary` |
 | 持久化 | `LD_persist_records`、`LD_list_runs`、`LD_fetch_run_records`、`LD_clear_records`、`LD_configure_records` |
 | 参数 | `LD_register_variable(s)`、`LD_register_csv_source(s)`、`LD_register_db_source(s)`、`LD_clear_resolver` |
 | 录制 | `LD_load_har`、`LD_har_to_*`、`LD_postman_to_*`、`LD_openapi_to_*`、`LD_curl_to_task`、`LD_k6_script_to_*`、`LD_jmeter_to_*` |
@@ -635,7 +635,7 @@ HTTP、FastHTTP 与 Locust HTTPX 用户各自保存独立的变量及 session。
 
 ## 报告
 
-六种格式,皆从 `test_record_instance` 取用:
+七种格式,皆从 `test_record_instance` 取用:
 
 ```python
 from je_load_density import (
@@ -659,6 +659,7 @@ generate_summary_report("report-sum")    # totals + per-name p50/p90/p95/p99
 | CSV | `<base>.csv` | single |
 | JUnit | `<base>-junit.xml`(CI 原生) | single |
 | Summary | `<base>.json`(per-name p50/p90/p95/p99) | single |
+| Markdown | `<base>.md`(总计、SLA 结果、各端点、归类后的错误) | single |
 
 由 [TestPioneer](https://github.com/Jeffrey-Automations/TestPioneer) 启动时（它会为启动的 runner 设置 `TEST_PIONEER_ARTIFACT_DIR`），以相对名称要求的报告会写到该目录底下，各生成器返回的路径就是实际写入的路径。绝对路径照原样使用；没有设置这个变量时，行为不变。
 
@@ -1032,6 +1033,13 @@ emit_github_annotations(title="LoadDensity")
 
 每条失败记录一行 `::error::`;reviewer 会在
 PR 的 *Files Changed* 视图中直接看到它们。
+
+要在 job 的摘要页显示易读的结果,可在动作文件最后生成 Markdown 报告。它会列出未通过的 SLA 规则,但不会让 job 失败;
+要让 job 失败请用 `LD_assert_sla`:
+
+```json
+["LD_generate_markdown_report", {"github_step_summary": true, "rules": [{"type": "latency_p95", "value": 500}]}]
+```
 
 ## 示例与本地实验环境
 
