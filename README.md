@@ -371,7 +371,7 @@ Short copy-paste snippets covering the most common needs. Each works as either a
 | **gRPC unary** | `grpc_user` with `stub_path` / `request_path` + metadata tuple list + per-call timeout. |
 | **MQTT pub/sub** | `mqtt_user` `connect → subscribe → publish → disconnect` against a local broker. |
 | **Raw TCP/UDP** | `socket_user` with `payload` (text or `hex:…`) and `expect_substring`. |
-| **Distributed run** | One `runner_mode="master"` + N `runner_mode="worker"` processes against the same action JSON. |
+| **Distributed run** | One master + N workers run the same action JSON: `LOAD_DENSITY_RUNNER_MODE=master` / `worker` in the environment gives each its role. |
 | **HAR replay** | `LD_load_har` → `LD_har_to_action_json` with regex include / exclude. |
 | **Metrics export** | `LD_start_prometheus_exporter`, `LD_start_influxdb_sink`, `LD_start_opentelemetry_exporter`. |
 | **Persist results** | `LD_persist_records` to SQLite with `label` + `metadata`, then `LD_list_runs` for trend. |
@@ -875,7 +875,7 @@ post_teams_summary("https://outlook.office.com/webhook/...")
 Canonical aggregation is opt-in: the master passes
 `run_context=DistributedRunContext()` from
 `je_load_density.utils.test_record.distributed_context`; each worker sets
-`distributed_records=True`.
+`distributed_records=True`. In an action file, `"distributed_records": true` on every machine does both.
 The master validates transport/run/worker identity and deduplicates record IDs;
 accepted records populate legacy reports once. `env.record_delivery.snapshot()`
 exposes queue/delivery diagnostics. Defaults are 100 records / 262,144 bytes per
@@ -1295,7 +1295,7 @@ Cloud launchers validate counts/resources before contacting providers. `cloud.Cl
 - **Chaos helpers**: `utils.chaos.toxiproxy` adds and removes latency or bandwidth toxics on a Toxiproxy instance (`install_latency`, `install_bandwidth`, `reset_all`); `utils.chaos.chaos_mesh` builds and applies Chaos Mesh manifests (`build_network_delay`, `apply_manifest`, `delete_manifest`).
 - **Stub server**: `utils.stub_server.start_stub_server` / `stop_stub_server` serve canned responses from a thread. If the test process has selected Locust, run the native asyncio client and server in fresh interpreters to avoid gevent scheduling changes.
 - **More report formats** next to the seven above: Allure, cost, CycloneDX, Excel, latency histogram, PDF (`pdf` extra), SARIF and a service map, one `generate_*_report.py` module each under `utils/generate_report/`.
-- **Deployment templates** in `deploy/`: a Helm chart, a Kubernetes operator (`k8s` extra), Terraform, a Grafana dashboard and CI templates.
+- **Deployment templates** in `deploy/`: an image to build, a Helm chart that runs a master and workers, a Kubernetes operator (`k8s` extra), Terraform, a Grafana dashboard and CI templates.
 
 ## Security
 

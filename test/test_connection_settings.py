@@ -6,6 +6,7 @@ import pytest
 
 from je_load_density.engine import entrypoints
 from je_load_density.engine.entrypoints import start_test
+from je_load_density.utils.executor.action_executor import executor
 from je_load_density.utils.parameterization import parameter_resolver, register_db_source, resolve
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.start_wrapper.locust_start import _user_classes
@@ -76,3 +77,34 @@ def test_database_source_takes_its_address_from_the_environment(monkeypatch, tmp
         assert resolve("${db.users.email}") == "a@example.com"
     finally:
         parameter_resolver.clear()
+
+
+def test_the_environment_gives_every_machine_its_role(monkeypatch, _started):
+    monkeypatch.setenv("LOAD_DENSITY_MASTER_PORT", "6000")
+    monkeypatch.setenv("LOAD_DENSITY_MASTER_HOST", "test-master")
+    monkeypatch.setenv("LOAD_DENSITY_EXPECTED_WORKERS", "3")
+    monkeypatch.setattr(entrypoints, "_start_native",
+                        lambda arguments, options: _started.append((arguments[5], options)) or {})
+    for role in ("master", "worker"):
+        monkeypatch.setenv("LOAD_DENSITY_RUNNER_MODE", role)
+        start_test({"user": "http_user"}, engine="asyncio", expected_workers=1)
+    assert _started == [
+        ("master", {"expected_workers": 3, "master_bind_host": "*", "master_bind_port": 6000}),
+        ("worker", {"expected_workers": 1, "master_host": "test-master", "master_port": 6000}),
+    ]
+
+
+def test_an_unknown_role_is_refused(monkeypatch):
+    monkeypatch.setenv("LOAD_DENSITY_RUNNER_MODE", "leader")
+    with pytest.raises(ValueError, match="LOAD_DENSITY_RUNNER_MODE"):
+        start_test({"user": "http_user"}, engine="asyncio")
+
+
+@pytest.mark.parametrize("role, commands", [("worker", ["before", "test"]), ("master", ["before", "test", "after"])])
+def test_a_worker_leaves_the_commands_after_the_test_to_the_master(monkeypatch, role, commands):
+    ran = []
+    monkeypatch.setitem(executor.event_dict, "LD_start_test", lambda: ran.append("test"))
+    monkeypatch.setitem(executor.event_dict, "LD_note", ran.append)
+    monkeypatch.setenv("LOAD_DENSITY_RUNNER_MODE", role)
+    executor.execute_action({"load_density": [["LD_note", ["before"]], ["LD_start_test"], ["LD_note", ["after"]]]})
+    assert ran == commands

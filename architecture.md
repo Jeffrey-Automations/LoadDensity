@@ -38,7 +38,7 @@ persistence all read from that record.
 | `je_load_density/tools/lint_files.py` | Pre-commit entry that lints action JSON files |
 | `je_load_density/gui/` | Optional PySide6 GUI (`gui` extra). `LoadDensityWidget` joins the form (`settings_panel.py`), the state and figures (`stats_panel.py`) and the tabs: timeline (`timeline_panel.py`, drawn by `plot.py`), requests, log and saved runs. `run_settings.py` and `timeline.py` hold the logic without Qt, `theme.py` the colours, `language_wrapper/` the five languages. A run is a child process (`run_worker.py`) that sends JSON frames (`run_protocol.py`) |
 | `editors/vscode/` | VS Code extension that starts the LSP; its action schema is committed under `schemas/`. `editors/chrome-extension/` and `editors/jetbrains/` hold the Chrome and JetBrains extensions. `.github/workflows/editors.yml` builds all three |
-| `deploy/` | Helm chart, k8s operator, Terraform, Grafana dashboard, CI templates |
+| `deploy/` | Image to build (none is published), Helm chart, k8s operator, Terraform, Grafana dashboard, CI templates. Chart and operator run one action file in a master Job and a worker Job and give each its role through the environment; `deploy-check.yml` runs both in a kind cluster |
 | `docker/`, `action.yml`, `.pre-commit-hooks.yaml`, `examples/` | docker-compose test stack, composite GitHub Action, pre-commit hook, sample actions and scripts |
 | `load_density_driver/` | Prebuilt driver (script plus Windows and Linux binaries) |
 | `scripts/dev_release.py` | Standard-library release helpers: both channels reuse PyPI-based next-version selection; the dev channel also checks changed wheels. Called by `ci-dev.yml` and `publish-pypi.yml` |

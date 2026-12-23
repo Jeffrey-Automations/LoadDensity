@@ -165,6 +165,13 @@ def create_env(
     shape_class = _resolve_shape(load_shape, shape_config)
     run_context = kwargs.pop("run_context", None)
     distributed_records = kwargs.pop("distributed_records", False)
+    if distributed_records is True and runner_mode != "worker" and run_context is None:
+        # Every node gets the same option: a master collects the records, a local run has them anyway.
+        run_context, distributed_records = _collecting_context(runner_mode), False
+    elif runner_mode == "master" and run_context is None:
+        load_density_logger.warning(
+            "this master collects no records, so its reports and SLA rules see no requests; "
+            "give distributed_records=True to the master and every worker")
     delivery = _delivery_options(runner_mode, run_context, distributed_records, kwargs)
     another_event = _request_events(another_event, run_context, distributed_records)
     options = None
@@ -201,6 +208,13 @@ def create_env(
         if not runner_created:
             cleanup_env(env)
     return env
+
+
+def _collecting_context(mode: str) -> Any:
+    if mode != "master":
+        return None
+    from je_load_density.utils.test_record.distributed_context import DistributedRunContext
+    return DistributedRunContext()
 
 
 def _delivery_options(mode, context, enabled, options):

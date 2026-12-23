@@ -359,7 +359,7 @@ python -m je_load_density run smoke.json
 | **gRPC unary** | `grpc_user` 配 `stub_path` / `request_path` + metadata tuple list + 每次调用的 timeout。 |
 | **MQTT pub/sub** | `mqtt_user` 的 `connect → subscribe → publish → disconnect`,对本地 broker。 |
 | **原生 TCP/UDP** | `socket_user` 带 `payload`(文本或 `hex:…`)与 `expect_substring`。 |
-| **分布式跑法** | 一个 `runner_mode="master"` + N 个 `runner_mode="worker"` 进程,对同一份动作 JSON。 |
+| **分布式跑法** | 一个 master + N 个 worker 执行同一份动作 JSON,由环境变量 `LOAD_DENSITY_RUNNER_MODE=master` / `worker` 指定角色。 |
 | **HAR replay** | `LD_load_har` → `LD_har_to_action_json`,含 regex include / exclude。 |
 | **导出指标** | `LD_start_prometheus_exporter`、`LD_start_influxdb_sink`、`LD_start_opentelemetry_exporter`。 |
 | **持久化结果** | `LD_persist_records` 带 `label` + `metadata` 存进 SQLite,再以 `LD_list_runs` 看趋势。 |
@@ -1230,7 +1230,7 @@ diagnostics。以 `npm install && npm run package` 构建,再安装
 - **Chaos 辅助工具**:`utils.chaos.toxiproxy` 在 Toxiproxy 实例上新增与移除 latency 或 bandwidth toxic(`install_latency`、`install_bandwidth`、`reset_all`);`utils.chaos.chaos_mesh` 构建并套用 Chaos Mesh manifest(`build_network_delay`、`apply_manifest`、`delete_manifest`)。
 - **Stub server**:`utils.stub_server.start_stub_server` / `stop_stub_server` 供应罐头响应，让场景能对假后端执行。它使用线程；若测试进程已选择 Locust，原生 asyncio client 与 server 请使用新进程，避免 gevent 调度影响。
 - **更多报告格式**,在上述七种之外:Allure、cost、CycloneDX、Excel、latency histogram、PDF(`pdf` extra)、SARIF 与一张 service map,各自对应 `utils/generate_report/` 下一个 `generate_*_report.py` 模块。
-- **部署模板** 位于 `deploy/`:一份 Helm chart、一个 Kubernetes operator(`k8s` extra)、Terraform、一张 Grafana dashboard 与 CI 模板。
+- **部署模板** 位于 `deploy/`:可自行构建的镜像、一份会启动 master 与 worker 的 Helm chart、一个 Kubernetes operator(`k8s` extra)、Terraform、一张 Grafana dashboard 与 CI 模板。
 
 ## 安全
 

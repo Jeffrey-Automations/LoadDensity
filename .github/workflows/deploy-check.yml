@@ -2,14 +2,21 @@ name: Deploy Check
 
 # Validates the non-Python trees under deploy/: the Helm chart renders and its manifests match the
 # Kubernetes schemas, the operator manifests are valid, the Terraform module is formatted and valid,
-# the operator image builds from its hash-locked requirements, and every CI template parses.
+# the images build, every CI template parses, and a test runs with a master and two workers in a kind
+# cluster, once through the chart and once through the operator.
 on:
   push:
     branches: [dev, main]
-    paths: ["deploy/**", ".github/workflows/deploy-check.yml"]
+    paths:
+      - "deploy/**"
+      - ".github/workflows/deploy-check.yml"
+      - "je_load_density/engine/entrypoints.py"
   pull_request:
     branches: [dev, main]
-    paths: ["deploy/**", ".github/workflows/deploy-check.yml"]
+    paths:
+      - "deploy/**"
+      - ".github/workflows/deploy-check.yml"
+      - "je_load_density/engine/entrypoints.py"
 
 permissions:
   contents: read
@@ -40,7 +47,8 @@ jobs:
         run: helm lint deploy/helm/loaddensity
       - name: Validate rendered chart and operator manifests
         run: |
-          helm template ci deploy/helm/loaddensity > rendered.yaml
+          helm template ci deploy/helm/loaddensity -f deploy/helm/loaddensity/ci/smoke-values.yaml \
+            --set-file action=deploy/helm/loaddensity/ci/smoke.json > rendered.yaml
           ./kubeconform -strict -summary -ignore-missing-schemas rendered.yaml deploy/k8s-operator/deployment.yaml
 
   terraform:
@@ -74,6 +82,68 @@ jobs:
           docker run --rm --entrypoint python loaddensity-operator:ci -c \
             "import importlib.util, os; s = importlib.util.spec_from_file_location('op', '/opt/operator.py'); \
           m = importlib.util.module_from_spec(s); s.loader.exec_module(m); assert os.getuid() != 0"
+
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build the images, with this checkout in place of the released package
+        run: |
+          python -m pip install --quiet --require-hashes --only-binary :all: -r .github/requirements/publish.txt
+          python -m build --wheel --no-isolation
+          docker build -t loaddensity:released deploy/image
+          docker run --rm loaddensity:released
+          docker build -t loaddensity:ci -f - dist <<'EOF'
+          FROM loaddensity:released
+          USER root
+          COPY *.whl /wheels/
+          RUN pip install --no-cache-dir --no-deps --force-reinstall /wheels/*.whl
+          USER 10001
+          EOF
+          docker build -t loaddensity-operator:ci deploy/k8s-operator
+      - name: Start a cluster with something to test
+        run: |
+          kind create cluster --wait 120s
+          kind load docker-image loaddensity:ci loaddensity-operator:ci
+          kubectl create deployment target --image=loaddensity:ci -- python -m http.server 8000 --directory /etc
+          kubectl expose deployment target --port=8000
+          kubectl rollout status deployment/target --timeout=120s
+          kubectl create secret generic smoke-environment --from-literal=TARGET=target:8000 \
+            --from-literal=LOAD_DENSITY_CLUSTER_TOKEN="$(openssl rand -hex 32)"
+      - name: Run a test through the Helm chart
+        run: >-
+          helm install smoke deploy/helm/loaddensity -f deploy/helm/loaddensity/ci/smoke-values.yaml
+          --set-file action=deploy/helm/loaddensity/ci/smoke.json --wait --wait-for-jobs --timeout 5m
+      - name: Run the same test through the operator, on Locust
+        run: |
+          sed 's#registry.example.com/loaddensity-operator:1#loaddensity-operator:ci#' \
+            deploy/k8s-operator/deployment.yaml > operator.yaml
+          kubectl apply -f deploy/k8s-operator/crd.yaml -f operator.yaml
+          kubectl rollout status deployment/loaddensity-operator -n loaddensity-system --timeout=120s
+          python - <<'PY' | kubectl apply -f -
+          import json, pathlib
+          action = pathlib.Path("deploy/helm/loaddensity/ci/smoke.json").read_text().replace('"asyncio"', '"locust"')
+          print(json.dumps({
+              "apiVersion": "integration.automation/v1", "kind": "LoadTest", "metadata": {"name": "operated"},
+              "spec": {"image": "loaddensity:ci", "imagePullPolicy": "Never", "workers": 2,
+                       "secret": "smoke-environment", "action": action}}))
+          PY
+          kubectl wait loadtest/operated --for=jsonpath='{.status.phase}'=Succeeded --timeout=300s
+          kubectl delete loadtest operated --wait
+          kubectl wait job/operated-master --for=delete --timeout=60s
+      - name: Show what happened
+        if: failure()
+        run: |
+          kubectl get all,loadtests -A
+          kubectl logs -l app.kubernetes.io/name=loaddensity --tail=60 --prefix || true
+          kubectl logs -l app=loaddensity --tail=60 --prefix || true
+          kubectl logs -n loaddensity-system deployment/loaddensity-operator --tail=60 || true
 
   templates:
     runs-on: ubuntu-latest

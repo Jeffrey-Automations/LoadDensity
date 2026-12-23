@@ -1,3 +1,4 @@
+import os
 from typing import Any
 
 from je_action_core import (
@@ -496,6 +497,18 @@ class Executor(ActionExecutor):
         }
 
         self.event_dict.update(safe_builtin_commands())
+
+    def _actions(self, action_list: Any) -> Any:
+        """Leave out what follows the last test when the environment makes this process a worker.
+
+        A master and its workers run the same action file, but only the master has all records for
+        the reports and rules at its end.
+        """
+        actions = super()._actions(action_list)
+        if not actions or os.environ.get("LOAD_DENSITY_RUNNER_MODE") != "worker":
+            return actions
+        tests = [index for index, action in enumerate(actions) if action and action[0] == "LD_start_test"]
+        return actions[:tests[-1] + 1] if tests else actions
 
     @staticmethod
     def set_allow_arbitrary_packages(enabled: bool) -> None:

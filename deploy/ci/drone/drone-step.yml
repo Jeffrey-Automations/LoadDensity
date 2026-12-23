@@ -4,8 +4,9 @@ name: loaddensity
 
 steps:
   - name: loaddensity-run
-    image: ghcr.io/integration-automation/loaddensity:latest
+    image: python:3.12-slim
     commands:
+      - pip install --quiet je_load_density
       - loaddensity run actions/smoke.json
     when:
       event:

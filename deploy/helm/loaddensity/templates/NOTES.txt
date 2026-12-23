@@ -1,0 +1,5 @@
+The test is running as revision {{ .Release.Revision }}.
+
+  Follow it:      kubectl logs --follow job/{{ .Release.Name }}-master-{{ .Release.Revision }} --namespace {{ .Release.Namespace }}
+  Its result:     kubectl get job/{{ .Release.Name }}-master-{{ .Release.Revision }} --namespace {{ .Release.Namespace }}
+  Run it again:   helm upgrade --reuse-values {{ .Release.Name }} <chart> --namespace {{ .Release.Namespace }}

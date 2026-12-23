@@ -1,148 +1,161 @@
 """
-LoadDensity Kubernetes operator (kopf, lazy import).
+LoadDensity Kubernetes operator (kopf).
 
-Watches ``LoadTest`` and ``LoadRun`` CRDs and reconciles them into the
-master + worker Pod/Job topology. Designed to be packaged as a
-container::
+A ``LoadTest`` resource holds an action file. For each one the operator creates a ConfigMap with the
+file, a Job for the master, a Job for the workers and the Service through which they find the master.
+All of them belong to the resource, so deleting it deletes them. ``status.phase`` follows the master.
 
-    docker build -t loaddensity-operator deploy/k8s-operator
-    kubectl apply -f deploy/k8s-operator/crd.yaml
-    kubectl apply -f deploy/k8s-operator/deployment.yaml
+Build the images, put their names into ``deployment.yaml`` and the resource, and install::
+
+    docker build -t registry.example.com/loaddensity:1 deploy/image
+    docker build -t registry.example.com/loaddensity-operator:1 deploy/k8s-operator
+    kubectl apply -f deploy/k8s-operator/crd.yaml -f deploy/k8s-operator/deployment.yaml
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, Mapping, Optional
 
-try:
-    import kopf  # type: ignore
-except ImportError as error:  # pragma: no cover - operator-only path
-    raise RuntimeError(
-        "kopf is required for the LoadDensity operator; "
-        "install with: pip install kopf kubernetes"
-    ) from error
+import kopf
+from kubernetes import client, config
 
-try:
-    from kubernetes import client, config  # type: ignore
-except ImportError as error:  # pragma: no cover
-    raise RuntimeError(
-        "kubernetes client is required for the LoadDensity operator; "
-        "install with: pip install kubernetes"
-    ) from error
+_GROUP, _VERSION, _PLURAL = "integration.automation", "v1", "loadtests"
+_LABELS = {"app": "loaddensity"}
+_PORT = 5557
+_ACTION_FILE = "/etc/loaddensity/action.json"
 
 
-_DEFAULT_IMAGE = "ghcr.io/integration-automation/loaddensity:latest"
-
-
-def _ensure_config() -> None:
+@kopf.on.startup()
+def connect(**_kwargs: Any) -> None:
+    """Use the service account of the operator's pod, or the local configuration outside a cluster."""
     try:
         config.load_incluster_config()
-    except config.config_exception.ConfigException:
+    except config.ConfigException:
         config.load_kube_config()
 
 
-def _master_pod_manifest(name: str, namespace: str, spec: Dict[str, Any]) -> Dict[str, Any]:
-    image = spec.get("image", _DEFAULT_IMAGE)
-    action_file = spec.get("actionFile", "/etc/loaddensity/action.json")
+def _labels(name: str, role: str) -> Dict[str, str]:
+    return {**_LABELS, "loadtest": name, "role": role}
+
+
+def _config_map(name: str, action: str) -> Dict[str, Any]:
     return {
         "apiVersion": "v1",
-        "kind": "Pod",
-        "metadata": {
-            "name": f"{name}-master",
-            "namespace": namespace,
-            "labels": {"app": "loaddensity", "role": "master", "loadtest": name},
-        },
-        "spec": {
-            "restartPolicy": "Never",
-            "containers": [{
-                "name": "master",
-                "image": image,
-                "args": ["python", "-m", "je_load_density", "run", action_file],
-                "ports": [{"containerPort": 5557}, {"containerPort": 8089}],
-            }],
-        },
+        "kind": "ConfigMap",
+        "metadata": {"name": f"{name}-action"},
+        "data": {"action.json": action},
     }
 
 
-def _worker_job_manifest(
-    name: str, namespace: str, spec: Dict[str, Any],
-) -> Dict[str, Any]:
-    image = spec.get("image", _DEFAULT_IMAGE)
-    parallelism = int(spec.get("workers", 1))
+def _service(name: str) -> Dict[str, Any]:
+    return {
+        "apiVersion": "v1",
+        "kind": "Service",
+        "metadata": {"name": f"{name}-master"},
+        "spec": {"selector": _labels(name, "master"), "ports": [{"name": "cluster", "port": _PORT}]},
+    }
+
+
+def _job(name: str, role: str, spec: Mapping[str, Any]) -> Dict[str, Any]:
+    """Build the Job of one role. Both run the same action file; the environment tells them apart."""
+    workers = int(spec.get("workers", 1))
+    pods = workers if role == "worker" else 1
+    environment = {
+        "HOME": "/tmp",  # nosec B108: an emptyDir of the pod
+        "LOAD_DENSITY_RUNNER_MODE": role,
+        "LOAD_DENSITY_MASTER_HOST": f"{name}-master",
+        "LOAD_DENSITY_MASTER_PORT": str(_PORT),
+        "LOAD_DENSITY_EXPECTED_WORKERS": str(workers),
+    }
+    container = {
+        "name": role,
+        "image": spec["image"],
+        "args": ["loaddensity", "run", _ACTION_FILE],
+        "workingDir": "/work",
+        "env": [{"name": key, "value": value} for key, value in environment.items()],
+        "securityContext": {
+            "runAsNonRoot": True,
+            "runAsUser": 10001,
+            "allowPrivilegeEscalation": False,
+            "readOnlyRootFilesystem": True,
+            "capabilities": {"drop": ["ALL"]},
+            "seccompProfile": {"type": "RuntimeDefault"},
+        },
+        "volumeMounts": [
+            {"name": "action", "mountPath": "/etc/loaddensity", "readOnly": True},
+            {"name": "work", "mountPath": "/work"},
+            {"name": "tmp", "mountPath": "/tmp"},  # nosec B108
+        ],
+    }
+    if spec.get("imagePullPolicy"):
+        container["imagePullPolicy"] = spec["imagePullPolicy"]
+    if spec.get("secret"):
+        container["envFrom"] = [{"secretRef": {"name": spec["secret"]}}]
     return {
         "apiVersion": "batch/v1",
         "kind": "Job",
-        "metadata": {
-            "name": f"{name}-workers",
-            "namespace": namespace,
-            "labels": {"app": "loaddensity", "role": "worker", "loadtest": name},
-        },
+        "metadata": {"name": f"{name}-{role}", "labels": _labels(name, role)},
         "spec": {
-            "parallelism": parallelism,
-            "completions": parallelism,
+            "parallelism": pods,
+            "completions": pods,
             "backoffLimit": 0,
             "template": {
-                "metadata": {
-                    "labels": {"app": "loaddensity", "role": "worker", "loadtest": name},
-                },
+                "metadata": {"labels": _labels(name, role)},
                 "spec": {
                     "restartPolicy": "Never",
-                    "containers": [{
-                        "name": "worker",
-                        "image": image,
-                        "args": [
-                            "python", "-m", "je_load_density", "run-str",
-                            "--runner-mode", "worker",
-                            "--master-host", f"{name}-master",
-                        ],
-                    }],
+                    "automountServiceAccountToken": False,
+                    "enableServiceLinks": False,
+                    "securityContext": {"fsGroup": 10001},
+                    "containers": [container],
+                    "volumes": [
+                        {"name": "action", "configMap": {"name": f"{name}-action"}},
+                        {"name": "work", "emptyDir": {}},
+                        {"name": "tmp", "emptyDir": {}},
+                    ],
                 },
             },
         },
     }
 
 
-@kopf.on.create("integration.automation", "v1", "loadtests")
-def on_create_loadtest(spec, name, namespace, logger, **_kwargs):
-    """Provision a master pod + worker job when a LoadTest CR is created."""
-    _ensure_config()
-    core = client.CoreV1Api()
-    batch = client.BatchV1Api()
-    namespace = namespace or "default"
-
-    master = _master_pod_manifest(name, namespace, spec)
-    worker = _worker_job_manifest(name, namespace, spec)
+def _create(create: Any, namespace: str, body: Dict[str, Any]) -> None:
+    """Create ``body`` as a part of the resource being handled; it may exist from an earlier attempt."""
+    kopf.adopt(body)
     try:
-        core.create_namespaced_pod(namespace=namespace, body=master)
-    except client.exceptions.ApiException as error:
+        create(namespace=namespace, body=body)
+    except client.ApiException as error:
         if error.status != 409:
             raise
+
+
+@kopf.on.create(_GROUP, _VERSION, _PLURAL)
+def start_load_test(spec: Mapping[str, Any], name: str, namespace: str, patch: Any, logger: Any,
+                    **_kwargs: Any) -> None:
+    """Create everything that the test of a new ``LoadTest`` needs."""
+    core, batch = client.CoreV1Api(), client.BatchV1Api()
+    _create(core.create_namespaced_config_map, namespace, _config_map(name, spec["action"]))
+    _create(core.create_namespaced_service, namespace, _service(name))
+    for role in ("master", "worker"):
+        _create(batch.create_namespaced_job, namespace, _job(name, role, spec))
+    patch.status["phase"] = "Running"
+    logger.info(f"LoadTest {namespace}/{name} started")
+
+
+def _phase(status: Mapping[str, Any]) -> Optional[str]:
+    """Return how the Job of a master ended, or ``None`` while it runs."""
+    if status.get("succeeded"):
+        return "Succeeded"
+    return "Failed" if status.get("failed") else None
+
+
+@kopf.on.event("batch", "v1", "jobs", labels={**_LABELS, "role": "master", "loadtest": kopf.PRESENT})
+def follow_master(event: Mapping[str, Any], labels: Mapping[str, str], status: Mapping[str, Any], namespace: str,
+                  **_kwargs: Any) -> None:
+    """Copy the result of a test to its ``LoadTest``."""
+    phase = _phase(status)
+    if phase is None or event.get("type") == "DELETED":
+        return
     try:
-        batch.create_namespaced_job(namespace=namespace, body=worker)
-    except client.exceptions.ApiException as error:
-        if error.status != 409:
+        client.CustomObjectsApi().patch_namespaced_custom_object(
+            _GROUP, _VERSION, namespace, _PLURAL, labels["loadtest"], {"status": {"phase": phase}})
+    except client.ApiException as error:
+        if error.status != 404:  # the resource was deleted, and its Job is about to be
             raise
-    logger.info(f"LoadDensity LoadTest {namespace}/{name} provisioned")
-    return {"phase": "Running"}
-
-
-@kopf.on.delete("integration.automation", "v1", "loadtests")
-def on_delete_loadtest(name, namespace, logger, **_kwargs):
-    """Tear down master + worker resources when the LoadTest CR is deleted."""
-    _ensure_config()
-    core = client.CoreV1Api()
-    batch = client.BatchV1Api()
-    namespace = namespace or "default"
-    for resource_name, deleter in (
-        (f"{name}-master", lambda r: core.delete_namespaced_pod(r, namespace)),
-        (
-            f"{name}-workers",
-            lambda r: batch.delete_namespaced_job(
-                r, namespace, propagation_policy="Foreground",
-            ),
-        ),
-    ):
-        try:
-            deleter(resource_name)
-        except client.exceptions.ApiException as error:
-            if error.status != 404:
-                raise
-    logger.info(f"LoadDensity LoadTest {namespace}/{name} deleted")

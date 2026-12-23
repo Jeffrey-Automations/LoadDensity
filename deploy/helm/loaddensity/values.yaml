@@ -1,9 +1,35 @@
+# The image is not published. Build it with deploy/image/Dockerfile and push it to a registry of your own.
 image:
-  repository: ghcr.io/integration-automation/loaddensity
+  repository: ""
   tag: latest
   pullPolicy: IfNotPresent
 
-actionFile: /etc/loaddensity/action.json
+# The action file: `--set-file action=smoke.json`. The master and the workers run the same file; the chart gives each its
+# role, and the commands after the test run on the master only.
+action: ""
+# The name of a ConfigMap that has the file under the key action.json, instead of `action`.
+existingConfigMap: ""
+
+# The name of a Secret. Its entries become environment variables of every pod, so the action file can use ${env.NAME}.
+# The asyncio engine needs one with LOAD_DENSITY_CLUSTER_TOKEN.
+secret: ""
+
+# The name of a PersistentVolumeClaim that keeps the reports. Without it they are lost with the pod of the master.
+reportsClaim: ""
+
+# Where the workers reach the master, inside the cluster.
+port: 5557
+
+master:
+  resources:
+    limits:
+      cpu: "1"
+      memory: 512Mi
+      ephemeral-storage: 1Gi
+    requests:
+      cpu: 250m
+      memory: 256Mi
+      ephemeral-storage: 256Mi
 
 workers:
   replicas: 2
@@ -16,39 +42,3 @@ workers:
       cpu: 250m
       memory: 256Mi
       ephemeral-storage: 256Mi
-
-master:
-  service:
-    type: ClusterIP
-    bindPort: 5557
-    webPort: 8089
-  resources:
-    limits:
-      cpu: "1"
-      memory: 512Mi
-      ephemeral-storage: 1Gi
-    requests:
-      cpu: 250m
-      memory: 256Mi
-      ephemeral-storage: 256Mi
-
-extras:
-  - metrics
-  - websocket
-  - grpc
-
-actionConfigMap:
-  enabled: true
-  data: |
-    {
-      "load_density": [
-        ["LD_start_test", {
-          "user_detail_dict": {"user": "fast_http_user"},
-          "user_count": 50, "spawn_rate": 10, "test_time": 60,
-          "runner_mode": "master",
-          "master_bind_host": "0.0.0.0",
-          "expected_workers": 2,
-          "tasks": [{"method": "get", "request_url": "https://httpbin.org/get"}]
-        }]
-      ]
-    }

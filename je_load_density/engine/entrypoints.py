@@ -1,6 +1,7 @@
 """Scheduler selection without importing or patching the unselected engine."""
 
 import asyncio
+import os
 from typing import Any, Dict, Mapping, Optional
 
 from je_load_density.utils.parameterization import get_resolver, register_variables, use_resolver
@@ -9,6 +10,14 @@ from je_load_density.utils.test_record.test_record_class import test_record_inst
 from je_load_density.wrapper.user_template.scenario_runner import _coerce_tasks_payload
 
 _CONNECTION_SETTINGS = frozenset({"host", "base_url", "connection"})
+_ROLE_VARIABLE = "LOAD_DENSITY_RUNNER_MODE"
+# What the environment sets for each role: the option, its variable, and the value without one.
+_ROLE_OPTIONS = {
+    "local": (),
+    "master": (("master_bind_host", None, "*"), ("master_bind_port", "LOAD_DENSITY_MASTER_PORT", None),
+               ("expected_workers", "LOAD_DENSITY_EXPECTED_WORKERS", None)),
+    "worker": (("master_host", "LOAD_DENSITY_MASTER_HOST", None), ("master_port", "LOAD_DENSITY_MASTER_PORT", None)),
+}
 
 
 def start_test(
@@ -30,7 +39,10 @@ def start_test(
     made afterwards cover this run only.
     ``host`` and ``connection`` may hold ``${env...}`` and ``${var...}`` placeholders, which are filled
     in once. The returned ``user_detail`` shows them as they were given.
+    ``LOAD_DENSITY_RUNNER_MODE`` in the environment decides ``runner_mode`` instead of the argument, so
+    that a master and its workers can run the same action file.
     """
+    runner_mode, kwargs = _role_from_environment(runner_mode, kwargs)
     engine = kwargs.pop("engine", "locust")
     if engine not in {"locust", "asyncio"}:
         raise ValueError(f"Unsupported engine: {engine!r}")
@@ -60,6 +72,21 @@ def start_test(
     else:
         result = _start_native(arguments, kwargs)
     return {**result, "user_detail": given_detail}
+
+
+def _role_from_environment(runner_mode: str, options: dict) -> tuple[str, dict]:
+    """Return the runner mode and the options of the role that the environment gives this process, if any."""
+    role = os.environ.get(_ROLE_VARIABLE)
+    if not role:
+        return runner_mode, options
+    if role not in _ROLE_OPTIONS:
+        raise ValueError(f"{_ROLE_VARIABLE} must be local, master or worker")
+    given = dict(options)
+    for option, variable, default in _ROLE_OPTIONS[role]:
+        value = os.environ.get(variable) if variable else default
+        if value:
+            given[option] = int(value) if option in {"master_bind_port", "master_port", "expected_workers"} else value
+    return role, given
 
 
 def _fill_connection_settings(detail: dict, options: dict) -> tuple[dict, dict]:
@@ -121,6 +148,7 @@ def _start_native(arguments: tuple, options: dict) -> dict:
     from je_load_density.engine.asyncio_engine import run_async_load
 
     tasks = options.pop("tasks", None)
+    options.pop("distributed_records", None)  # for Locust: here a master always collects the records
     if "users" in detail:
         options["user_mix"] = detail["users"]
     else:
