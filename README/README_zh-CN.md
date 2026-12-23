@@ -554,7 +554,7 @@ start_test(
 | 占位符 | 解析为 |
 |-------------|-------------|
 | `${var.NAME}` | 传给 `register_variable(s)` 的值 |
-| `${env.NAME}` | 环境变量 `NAME`。与 `${var.NAME}` 一样,也可用于 `host`、`connection` 与数据库来源的地址 |
+| `${env.NAME}` | 环境变量 `NAME`。与 `${var.NAME}` 一样,也可用于 `host`、`connection` 与数据库来源的地址,以及通知、指标导出、分享链接与 `LD_persist_records` 命令的参数 |
 | `${csv.SOURCE.COL}` | CSV 源 `SOURCE` 的下一行(默认循环) |
 | `${faker.METHOD}` | `Faker().METHOD()`(延迟导入) |
 | `${uuid()}` | 新的 UUID 4 字符串 |

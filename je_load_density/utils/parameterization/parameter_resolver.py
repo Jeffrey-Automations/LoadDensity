@@ -315,6 +315,18 @@ def resolve(value: Any) -> Any:
     return parameter_resolver.resolve(value)
 
 
+def unresolved_placeholder(value: Any) -> Optional[str]:
+    """Return the first placeholder left in ``value``, for example ``${env.TOKEN}``, or ``None``."""
+    if isinstance(value, str):
+        found = _PLACEHOLDER_PATTERN.search(value)
+        return found.group(0) if found else None
+    if isinstance(value, dict):
+        value = value.values()
+    elif not isinstance(value, (list, tuple)):
+        return None
+    return next(filter(None, map(unresolved_placeholder, value)), None)
+
+
 def register_variable(name: str, value: Any) -> None:
     """Register a variable in the selected resolver."""
     parameter_resolver.register_variable(name, value)

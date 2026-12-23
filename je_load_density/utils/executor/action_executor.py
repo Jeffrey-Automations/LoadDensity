@@ -28,14 +28,31 @@ from je_load_density.utils.parameterization import (
     register_db_sources,
     register_variable,
     register_variables,
+    unresolved_placeholder,
 )
 from je_load_density.utils.test_record.test_record_class import configure_records, test_record_instance
 
 
-def _lazy_command(module: str, attribute: str):
-    """Keep registry entries as functions while deferring their implementation import."""
+def _filled(value: Any) -> Any:
+    """Return ``value`` with its placeholders replaced, and refuse one that has no value."""
+    filled = parameter_resolver.resolve(value)
+    if missing := unresolved_placeholder(filled):
+        raise LoadDensityTestExecuteException(f"{missing} has no value")
+    return filled
+
+
+def _lazy_command(module: str, attribute: str, fill: bool = False):
+    """
+    Keep registry entries as functions while deferring their implementation import.
+
+    ``fill`` replaces placeholders such as ``${env.TOKEN}`` in the arguments, so that action files need not hold the
+    secrets of commands that call other services. Commands that receive tasks must not use it: their placeholders
+    are filled for each request.
+    """
 
     def command(*args, **kwargs):
+        if fill:
+            args, kwargs = _filled(args), _filled(kwargs)
         from importlib import import_module
 
         # Security audit: Private factory captures only module/attribute literals declared below, never action-file
@@ -162,7 +179,7 @@ install_failure_budget = _lazy_command("je_load_density.utils.reliability.failur
 install_network_conditioner = _lazy_command(
     "je_load_density.utils.reliability.network_conditioner", "install_network_conditioner"
 )
-issue_share_link = _lazy_command("je_load_density.utils.governance.share_link", "issue_share_link")
+issue_share_link = _lazy_command("je_load_density.utils.governance.share_link", "issue_share_link", fill=True)
 jmeter_to_action_json = _lazy_command(_MODULE_UTILS_RECORDING_JMETER_IMPORTER, "jmeter_to_action_json")
 jmeter_to_tasks = _lazy_command(_MODULE_UTILS_RECORDING_JMETER_IMPORTER, "jmeter_to_tasks")
 k6_script_to_action_json = _lazy_command(_MODULE_UTILS_RECORDING_K6_IMPORTER, "k6_script_to_action_json")
@@ -180,14 +197,14 @@ mutate_json = _lazy_command(_MODULE_UTILS_SECURITY_FUZZ, "mutate_json")
 mutate_string = _lazy_command(_MODULE_UTILS_SECURITY_FUZZ, "mutate_string")
 openapi_to_action_json = _lazy_command(_MODULE_UTILS_RECORDING_OPENAPI_IMPORTER, "openapi_to_action_json")
 openapi_to_tasks = _lazy_command(_MODULE_UTILS_RECORDING_OPENAPI_IMPORTER, "openapi_to_tasks")
-persist_records = _lazy_command(_MODULE_UTILS_TEST_RECORD_SQLITE_PERSISTENCE, "persist_records")
+persist_records = _lazy_command(_MODULE_UTILS_TEST_RECORD_SQLITE_PERSISTENCE, "persist_records", fill=True)
 pii_scrub = _lazy_command("je_load_density.utils.data.pii_anonymizer", "scrub")
 pii_scrub_string = _lazy_command("je_load_density.utils.data.pii_anonymizer", "scrub_string")
-post_gitlab_mr_summary = _lazy_command("je_load_density.utils.notifier.gitlab", "post_gitlab_mr_summary")
-post_opsgenie_alert = _lazy_command("je_load_density.utils.notifier.opsgenie", "post_opsgenie_alert")
-post_pagerduty_event = _lazy_command("je_load_density.utils.notifier.pagerduty", "post_pagerduty_event")
-post_slack_summary = _lazy_command("je_load_density.utils.notifier.slack", "post_slack_summary")
-post_teams_summary = _lazy_command("je_load_density.utils.notifier.teams", "post_teams_summary")
+post_gitlab_mr_summary = _lazy_command("je_load_density.utils.notifier.gitlab", "post_gitlab_mr_summary", fill=True)
+post_opsgenie_alert = _lazy_command("je_load_density.utils.notifier.opsgenie", "post_opsgenie_alert", fill=True)
+post_pagerduty_event = _lazy_command("je_load_density.utils.notifier.pagerduty", "post_pagerduty_event", fill=True)
+post_slack_summary = _lazy_command("je_load_density.utils.notifier.slack", "post_slack_summary", fill=True)
+post_teams_summary = _lazy_command("je_load_density.utils.notifier.teams", "post_teams_summary", fill=True)
 postman_to_action_json = _lazy_command(_MODULE_UTILS_RECORDING_POSTMAN_IMPORTER, "postman_to_action_json")
 postman_to_tasks = _lazy_command(_MODULE_UTILS_RECORDING_POSTMAN_IMPORTER, "postman_to_tasks")
 probe_rate_limit = _lazy_command("je_load_density.utils.security.rate_limit_probe", "probe_rate_limit")
@@ -204,19 +221,19 @@ search_runs_by_tag = _lazy_command(_MODULE_UTILS_GOVERNANCE_RUN_TAGGING, "search
 smuggling_attack_pack = _lazy_command(_MODULE_UTILS_SECURITY_SMUGGLING_CHECKS, "smuggling_attack_pack")
 start_dashboard = _lazy_command("je_load_density.utils.dashboard.live_dashboard", "start_dashboard")
 start_datadog_apm_exporter = _lazy_command(
-    "je_load_density.utils.metrics.datadog_apm_exporter", "start_datadog_apm_exporter"
+    "je_load_density.utils.metrics.datadog_apm_exporter", "start_datadog_apm_exporter", fill=True
 )
-start_influxdb_sink = _lazy_command("je_load_density.utils.metrics.influxdb_sink", "start_influxdb_sink")
+start_influxdb_sink = _lazy_command("je_load_density.utils.metrics.influxdb_sink", "start_influxdb_sink", fill=True)
 start_opentelemetry_exporter = _lazy_command(
-    "je_load_density.utils.metrics.opentelemetry_exporter", "start_opentelemetry_exporter"
+    "je_load_density.utils.metrics.opentelemetry_exporter", "start_opentelemetry_exporter", fill=True
 )
 start_opentelemetry_tracing_exporter = _lazy_command(
-    "je_load_density.utils.metrics.opentelemetry_tracing_exporter", "start_opentelemetry_tracing_exporter"
+    "je_load_density.utils.metrics.opentelemetry_tracing_exporter", "start_opentelemetry_tracing_exporter", fill=True
 )
 start_prometheus_exporter = _lazy_command(
-    "je_load_density.utils.metrics.prometheus_exporter", "start_prometheus_exporter"
+    "je_load_density.utils.metrics.prometheus_exporter", "start_prometheus_exporter", fill=True
 )
-start_statsd_sink = _lazy_command("je_load_density.utils.metrics.statsd_sink", "start_statsd_sink")
+start_statsd_sink = _lazy_command("je_load_density.utils.metrics.statsd_sink", "start_statsd_sink", fill=True)
 start_stub_server = _lazy_command("je_load_density.utils.stub_server.stub_server", "start_stub_server")
 start_test = _lazy_command("je_load_density.engine.entrypoints", "start_test")
 stop_dashboard = _lazy_command("je_load_density.utils.dashboard.live_dashboard", "stop_dashboard")
@@ -251,7 +268,7 @@ uninstall_sla_guard = _lazy_command("je_load_density.utils.sla.sla_guard", "unin
 uninstall_network_conditioner = _lazy_command(
     "je_load_density.utils.reliability.network_conditioner", "uninstall_network_conditioner"
 )
-verify_share_link = _lazy_command("je_load_density.utils.governance.share_link", "verify_share_link")
+verify_share_link = _lazy_command("je_load_density.utils.governance.share_link", "verify_share_link", fill=True)
 write_action_toml = _lazy_command("je_load_density.utils.json.json_file.toml_file", "write_action_toml")
 write_action_yaml = _lazy_command("je_load_density.utils.json.json_file.yaml_file", "write_action_yaml")
 

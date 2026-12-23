@@ -10,6 +10,7 @@ from je_load_density.utils.parameterization.parameter_resolver import (
     register_variable,
     register_variables,
     resolve,
+    unresolved_placeholder,
     use_resolver,
 )
 
@@ -26,4 +27,5 @@ __all__ = [
     "register_variable",
     "register_session_variable",
     "register_variables",
+    "unresolved_placeholder",
 ]

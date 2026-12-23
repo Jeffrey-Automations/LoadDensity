@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-30 | 2026-12-23 | Notifiers and exporters needed their secrets in the action file | #bugfix #security #executor | [2026-12](2026-12.md) |
 | U-20261223-29 | 2026-12-23 | Kubernetes deployments never formed a cluster, and a Locust master saw no records | #feature #bugfix #distributed #deploy #ci | [2026-12](2026-12.md) |
 | U-20261223-28 | 2026-12-23 | Throttle and network conditioner did not work per user, and the fast client retried 404 | #bugfix #scenario #engine | [2026-12](2026-12.md) |
 | U-20261223-27 | 2026-12-23 | Connection settings could not name the environment, and Locust ignored some of them | #bugfix #security #engine #protocols | [2026-12](2026-12.md) |
@@ -180,7 +181,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 31 |
+| [2026-12.md](2026-12.md) | 2026-12 | 32 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

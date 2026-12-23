@@ -568,7 +568,7 @@ Placeholders are expanded automatically on every task:
 |-------------|-------------|
 | `${var.NAME}` | Value passed to `register_variable(s)` |
 | `${session.NAME}` | Value extracted with `scope: "session"` in the current virtual user |
-| `${env.NAME}` | Environment variable `NAME`. Like `${var.NAME}` it also works in `host`, `connection` and the address of a database source |
+| `${env.NAME}` | Environment variable `NAME`. Like `${var.NAME}` it also works in `host`, `connection` and the address of a database source, and in the arguments of the notifier, metrics, share-link and `LD_persist_records` commands |
 | `${csv.SOURCE.COL}` | Next row from CSV source `SOURCE` (cycles by default) |
 | `${faker.METHOD}` | `Faker().METHOD()` (lazy import) |
 | `${uuid()}` | New UUID 4 string |

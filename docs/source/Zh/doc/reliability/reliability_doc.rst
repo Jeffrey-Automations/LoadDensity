@@ -1,166 +1,113 @@
-可靠度
-======
+提前停止與加壓
+==============
 
-概觀
-----
+這些設定可以停止已經沒有意義的測試，也可以刻意讓網路或伺服器的狀況變差。
 
-六項可靠度控制讓 LoadDensity 能在 CI 無人值守跑而不變成「flake 工廠」:
+先檢查伺服器
+------------
 
-* **自適應重試** — 指數退避 + 抖動 + per-error-class 預算;短暫抖動會
-  自動回復,真正的 bug 立刻暴露。
-* **失敗預算 / Circuit breaker** — 滑動視窗錯誤率;一旦回歸開始連鎖,
-  整次測試會自我中止。
-* **SLA guard** — 測試執行時每秒檢查 SLA 規則,持續破線就停止測試。
-* **啟動前檢查** — 使用者啟動前先確認每個目標都連得上。
-* **網路條件器** — per task 注入延遲 / 抖動 / 丟包,無需 kernel ``tc``
-  或外部 proxy。
-* **Process supervisor** — 殺死殭屍的 Locust / gevent worker,並對任意
-  callable 套上硬牆鐘超時。
-
-六者彼此獨立,任意搭配即可;皆位於
-``je_load_density.utils.reliability``。
-
-自適應重試
-----------
-
-``classify_error`` 將例外歸成三類:
-
-* ``transient`` — 連線失敗、timeout、remote disconnect(預設預算 5)
-* ``flaky`` — ``AssertionError``、``JSONDecodeError``(預設預算 2)
-* ``permanent`` — 其餘(預算 0,立即丟出)
-
-.. code-block:: python
-
-    from je_load_density import AdaptiveRetryPolicy, run_with_retry
-
-    policy = AdaptiveRetryPolicy(
-        transient_budget=5, flaky_budget=2,
-        base_delay=0.1, max_delay=2.0,
-        backoff_factor=2.0, jitter=0.25,
-    )
-    run_with_retry(lambda: do_request(), policy=policy)
-
-action JSON 內 per-task 宣告:
+``preflight`` 會在使用者啟動前先連線到每個伺服器一次。位址錯誤時，只會得到一個清楚的錯誤，而不是數千筆失敗的請求。
 
 .. code-block:: json
 
-    {"method": "post", "request_url": "${var.base}/x",
-     "retry": {"transient": 3, "flaky": 1, "base_delay": 0.2}}
+    ["LD_start_test", {
+      "user_detail_dict": {"user": "fast_http_user", "host": "https://api.example.com"},
+      "preflight": true,
+      "tasks": [{"method": "get", "request_url": "/products"}]
+    }]
 
-失敗預算
---------
+它會查詢名稱、建立連線，並在 HTTPS 上完成 TLS 交握，但不會送出請求。``PreflightError`` 會列出所有連不上的伺服器。
 
-.. code-block:: python
-
-    from je_load_density import install_failure_budget
-
-    budget = install_failure_budget(
-        threshold=0.05,        # 錯誤率 > 5%
-        window_seconds=30,     # ...近 30 秒內
-        min_samples=50,        # ...且至少 50 筆請求
-    )
-
-預算被觸發時會停止執行中的測試。``start_test`` 清理後拋出
-``CircuitOpenError``;之前的紀錄都會保留,所以動作檔照樣執行後面的報告
-動作,CLI 則以非零狀態結束。預算在每次測試開始時重新計算,並持續安裝到
-呼叫 ``uninstall_failure_budget()`` 為止。兩種引擎與所有 runner 模式都
-適用;在 Locust master 上依據 worker 每三秒送回的統計判斷。
-
-若傳入 ``runner_quit_callback``,每次測試只呼叫它一次,是否停止測試就由
-它決定。``current_budget()`` 傳回目前安裝的預算供檢視。
-
-SLA guard
----------
-
-.. code-block:: python
-
-    from je_load_density import install_sla_guard
-
-    install_sla_guard(
-        [{"type": "latency_p95", "value": 800},
-         {"type": "failure_rate", "value": 0.02}],
-        window_seconds=30,     # 判斷近 30 秒
-        min_samples=50,        # ...且至少 50 筆請求
-        grace_seconds=30,      # 忽略 ramp-up
-        breaches=3,            # 連續 3 次檢查失敗才停止
-    )
-
-規則格式與 ``evaluate_sla`` 相同。``requests`` 規則會被拒絕,因為總數在
-測試結束前無法判斷;``latency_mean`` 必須指定 ``name``,``failure_rate``
-則不可指定。規則持續破線時,``start_test`` 拋出 ``SlaBreachError``。以
-``uninstall_sla_guard()`` 移除。在 master 上,worker 的回報不會說明哪個
-延遲屬於失敗的請求,因此 per-name 百分位數是近似值。
-
-啟動前檢查
-----------
-
-``preflight`` 會在使用者啟動前先連線到每個目標一次,因此主機連不上時只會有
-一個錯誤,而不是整次測試都是連線被拒:
+來自 CSV 檔或先前回應的位址無法檢查。遇到這種情況，或使用其他協定時，請自行列出伺服器：
 
 .. code-block:: json
 
-    ["LD_start_test", {"user_detail_dict": {"user": "fast_http_user"},
-                       "preflight": true, "tasks": ["..."]}]
+    {"preflight": {"targets": ["tcp://broker.example.com:1883"], "timeout": 10}}
 
-它會查詢主機名稱、開啟 TCP 連線,HTTPS 再進行 TLS 交握。憑證與 proxy 的處理
-方式與所選 client 相同:Locust 的 ``fast_http_user`` 接受任何憑證且不使用
-proxy,``"verify": false`` 也會照做;client 不檢查憑證時略過 TLS 交握。過程不送出 HTTP 請求。失敗時拋出
-``PreflightError``,列出每個失敗的目標。
+``timeout`` 以每個伺服器計算，預設 5 秒。分散式測試由每個 worker 檢查，master 不檢查。
 
-主機來自 CSV、資料庫列或先前的回應時會略過。若沒有任何目標可檢查,
-``PreflightError`` 會要求明確指定目標;其他協定也以這種方式檢查:
+失敗過多時停止
+--------------
 
 .. code-block:: json
 
-    {"preflight": {"targets": ["tcp://broker.example:1883"], "timeout": 10}}
+    ["LD_install_failure_budget", {"threshold": 0.05, "window_seconds": 30, "min_samples": 50}]
 
-``timeout`` 是每個目標的秒數,預設 5。分散式測試由每個 worker 從自己的機器
-檢查,master 不檢查。
+請放在 ``LD_start_test`` 之前。最近 30 秒內至少有 50 筆請求，且失敗超過 5 % 時，測試會以 ``CircuitOpenError`` 結束。
 
-網路條件器
-----------
-
-per task 注入延遲 / 抖動 / 丟包;丟包以拋出 ``ConnectionError``
-模擬(因此會被 retry 視為 transient)。
-
-.. code-block:: python
-
-    from je_load_density import install_network_conditioner
-
-    install_network_conditioner(
-        latency_ms=50, jitter_ms=20, loss_rate=0.01,
-        name_filter="/checkout",   # 僅此 endpoint
-    )
-
-Process supervisor
+持續超出限制時停止
 ------------------
 
+.. code-block:: json
+
+    ["LD_install_sla_guard", {
+      "rules": [{"type": "latency_p95", "value": 800}, {"type": "failure_rate", "value": 0.02}],
+      "window_seconds": 30, "min_samples": 50, "grace_seconds": 60, "breaches": 3
+    }]
+
+這項防護每秒以最近 ``window_seconds`` 秒的資料檢查規則，連續 ``breaches`` 次不符合時，以 ``SlaBreachError`` 結束測試。
+``grace_seconds`` 可略過剛開始建立連線、快取還是空的階段。規則與 :doc:`../sla/sla_doc` 相同，但不包括只能在結束時判斷的
+``requests``。
+
+無論由哪一項停止，紀錄都會保留，因此動作檔中的報告命令仍會執行，命令列也會傳回錯誤碼。兩項防護在同一程序的後續測試中持續
+有效，直到執行 ``LD_uninstall_failure_budget`` 與 ``LD_uninstall_sla_guard``。在 Locust master 上，它們依據 worker 每三秒
+送出的數據判斷。
+
+較差的網路
+----------
+
+.. code-block:: json
+
+    ["LD_install_network_conditioner", {"latency_ms": 50, "jitter_ms": 20, "loss_rate": 0.01, "name_filter": "checkout"}]
+
+名稱包含 ``name_filter`` 的請求都會等待 50 毫秒，上下變動 20 毫秒，並有百分之一會遺失。沒有 ``name_filter`` 時套用到所有
+請求。
+
+* 延遲會減少每位使用者的請求數，但不計入回應時間。
+* 遺失的請求不會送出，會計為失敗；有 ``retry`` 設定時會重試。
+
+``LD_uninstall_network_conditioner`` 會結束這項設定。
+
+若要干擾自己的兩個服務之間的連線，可以使用以下工具：
+
+* `Toxiproxy <https://github.com/Shopify/toxiproxy>`_ 是在兩者之間執行的代理。``LD_toxiproxy_...`` 命令會在其中建立代理，
+  並讓它變慢或降低頻寬。預設位址是 ``http://127.0.0.1:8474``。
+* `Chaos Mesh <https://chaos-mesh.org>`_ 在 Kubernetes 內進行。``LD_chaos_network_delay`` 會傳回讓部分 pod 流量延遲的
+  manifest；``LD_chaos_apply_manifest`` 與 ``LD_chaos_delete_manifest`` 會將它交給 ``kubectl``。
+
+.. code-block:: json
+
+    {"load_density": [
+      ["LD_toxiproxy_create_proxy", {"name": "db", "listen": "127.0.0.1:15432", "upstream": "db.internal:5432"}],
+      ["LD_toxiproxy_install_latency", {"proxy_name": "db", "latency_ms": 200, "jitter_ms": 50}]
+    ]}
+
+替身伺服器
+----------
+
+stub 伺服器會回應固定內容，可用來試跑動作檔，或代替測試不應連線的服務。
+
+.. code-block:: json
+
+    ["LD_start_stub_server", {"port": 8900, "rules": [
+      {"method": "GET", "path": "/health", "json": {"ok": true}},
+      {"method": "POST", "path_regex": "^/orders", "status": 201, "json": {"id": 1}, "delay_ms": 40}
+    ]}]
+
+由第一個符合的規則回應，其他請求會得到 404。``body`` 可取代 ``json`` 傳送文字，``headers`` 可加入標頭。它與測試在同一個
+程序中執行，速度不快，請不要用它測量效能。
+
+無人看管時執行
+--------------
+
 .. code-block:: python
 
-    from je_load_density import ProcessSupervisor, with_watchdog
+    from je_load_density import execute_files, with_watchdog
 
-    killed = ProcessSupervisor().kill_orphans()   # 需 psutil 軟相依
+    with_watchdog(execute_files, ["load.json"], timeout_seconds=1800)
 
-    result = with_watchdog(
-        lambda: execute_action(action_json),
-        timeout_seconds=600,
-        on_timeout=lambda: print("dumping state…"),
-    )
+呼叫時間過長時，``with_watchdog`` 會引發 ``TimeoutError``。該呼叫仍會在背景繼續，直到程序結束，因此之後請結束程式。
 
-Action JSON 指令
-----------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 35 65
-
-   * - 指令
-     - 說明
-   * - ``LD_install_failure_budget``
-     - 訂閱 Locust request 事件,加入滑動視窗失敗預算
-   * - ``LD_uninstall_failure_budget``
-     - 卸除 listener
-   * - ``LD_install_network_conditioner``
-     - 設定全域延遲 / 抖動 / 丟包注入
-   * - ``LD_uninstall_network_conditioner``
-     - 卸除注入
+``ProcessSupervisor().kill_orphans()`` 會結束先前測試留下的程序，需要 ``psutil``。它會結束這台機器上名稱或命令列含有
+``locust`` 或 ``gevent`` 的\ **所有**\ 程序，包括其他人與其他專案的程序。請只在專用機器上使用，或指定自己的程序名稱：
+``ProcessSupervisor(name_substrings=("load-worker",))``。
