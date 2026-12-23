@@ -5,16 +5,6 @@ from typing import Any
 
 from je_load_density.engine.protocols.base import ProtocolSession
 
-_KEY = ("key",)
-
-
-def _import_redis():
-    try:
-        from redis import asyncio as redis
-    except ImportError as error:
-        raise RuntimeError("redis is required for redis_user; install je_load_density[redis]") from error
-    return redis
-
 
 class RedisSession(ProtocolSession):
     """One client per user; ``connection.url`` or the host names the server."""
@@ -22,16 +12,13 @@ class RedisSession(ProtocolSession):
     request_type = "REDIS"
     default_host = "redis://127.0.0.1:6379/0"
     fields = frozenset({"url", "key", "value", "expect"})
-    required = dict.fromkeys(("get", "set", "incr", "lpush", "rpop", "delete", "exists"), _KEY)
+    required = dict.fromkeys(("get", "set", "incr", "lpush", "rpop", "delete", "exists"), ("key",))
+    library = "redis.asyncio"
+    extra = "redis"
 
     def __init__(self, host: str = "", connection: Mapping[str, Any] | None = None) -> None:
         super().__init__(host, connection)
         self._client = None
-
-    @staticmethod
-    def check_installed() -> None:
-        """The client library is an extra."""
-        _import_redis()
 
     async def close(self) -> None:
         """Close the client's connections."""
@@ -41,7 +28,7 @@ class RedisSession(ProtocolSession):
 
     async def _run(self, step: Mapping[str, Any], command: str, *values: Any) -> int:
         if self._client is None:
-            self._client = _import_redis().Redis.from_url(step.get("url") or self.host)
+            self._client = self.load_library().Redis.from_url(step.get("url") or self.host)
         result = await getattr(self._client, command)(step["key"], *values)
         expected = step.get("expect")
         if expected is not None and str(expected) != (text := _text(result)):

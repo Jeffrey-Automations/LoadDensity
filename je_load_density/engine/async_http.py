@@ -60,6 +60,10 @@ class UserClientPool:
     async def __aexit__(self, *args):
         return await self.stack.__aexit__(*args)
 
+    def expand(self, task: dict) -> tuple[dict, ...]:
+        """Return the requests that one resolved task stands for: the task itself."""
+        return (task,)
+
     async def measure(self, task: dict) -> Attempt:
         """Perform one resolved task and record how long it took and how it ended."""
         return await measure(self, task, self.base_url)
@@ -176,9 +180,20 @@ def _classify_native_error(error: BaseException) -> str:
 
 
 async def execute_step(session, raw_task: dict, run) -> bool:
-    """Perform one task in a user's session, with its retries; return whether the last attempt passed."""
+    """Perform one task in a user's session, with its retries; return whether every request passed in the end."""
     # Resolve once, keeping CSV/DB rows and idempotency values stable across retries.
     task = parameter_resolver.resolve(raw_task)
+    passed = True
+    for request in session.expand(task):
+        passed = await _perform(session, request, run) and passed
+        if run.worker_stop_requested():
+            return passed
+    await asyncio.sleep(_think_time_seconds(task.get("think_time")))
+    return passed
+
+
+async def _perform(session, task: dict, run) -> bool:
+    """Send one request until it passes or its retry policy gives up; return whether it passed."""
     throttle = task.get("throttle")
     policy = retry_policy(task["retry"]) if "retry" in task else None
     attempt_number = 0
@@ -188,19 +203,15 @@ async def execute_step(session, raw_task: dict, run) -> bool:
             await run.throttle(throttle).acquire()
         async with run.semaphore:
             if run.worker_stop_requested():
-                return passed
+                break
             attempt = await session.measure(task)
         record_attempt(attempt, run)
         passed = attempt.error is None
-        if run.worker_stop_requested():
-            return passed
         attempt_number += 1
-        if attempt.error is None or policy is None:
+        if passed or policy is None or run.worker_stop_requested():
             break
         decision = policy.decide(attempt.error, attempt_number)
         if not decision.will_retry:
             break
         await asyncio.sleep(decision.delay_seconds)
-    if not run.worker_stop_requested():
-        await asyncio.sleep(_think_time_seconds(task.get("think_time")))
     return passed

@@ -141,10 +141,11 @@ Locust 會修改所處直譯器；之後執行原生 I/O 請用獨立行程，CL
 無效或未支援設定在請求前拒絕。``runner_mode`` 請見 :doc:`../distributed/distributed_doc`。
 數量、速率、期間須為正數且有限，數量須為整數。
 
-此引擎也能執行 ``consul_user``、``graphql_ws_user``、``grpc_user``、``redis_user``、
-``soap_user``、``socket_user``、``sse_user``、``vault_user`` 與 ``websocket_user``。
+此引擎也能執行 ``apns_user``、``consul_user``、``elasticsearch_user``、``etcd_user``、``fcm_user``、
+``fuzz_http_user``、``graphql_ws_user``、``grpc_user``、``redis_user``、``soap_user``、
+``socket_user``、``sse_user``、``vault_user``、``webpush_user`` 與 ``websocket_user``。
 task 欄位、``host`` 與 ``connection`` 的用法與 Locust 相同，每位虛擬使用者有自己的連線。
-缺少 client 函式庫時，會在測試開始前回報。``grpc_user`` 必須在沒有匯入過 Locust 的行程中執行，
+缺少 client 函式庫時，會在測試開始前回報。``fuzz_http_user`` 送出的每個變體各計為一次請求。``grpc_user`` 必須在沒有匯入過 Locust 的行程中執行，
 因為 gevent 會取代其函式庫輪詢用的執行緒；在這種行程中會直接拒絕執行。其他使用者類型需要 Locust。
 
 ``AsyncRunHandle`` 提供 awaitable ``start``／``wait`` 及 ``stop``／``snapshot``。

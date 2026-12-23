@@ -1,8 +1,10 @@
 """What every protocol session shares: checking tasks before a run and measuring requests in it."""
 
 import asyncio
+import importlib
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from types import ModuleType
 from typing import Any, ClassVar
 
 from je_load_density.engine.async_config import FLOW_FIELDS, number, validate_flow
@@ -22,7 +24,8 @@ class ProtocolSession:
 
     A subclass implements ``do_<method>(step)`` for every method that a task may name; it returns
     the number of bytes to record and raises when the request failed. ``connection`` holds default
-    fields for all steps.
+    fields for all steps. ``library`` is the module of a client library that the extra ``extra``
+    of this package installs.
     """
 
     request_type: ClassVar[str] = ""
@@ -31,6 +34,8 @@ class ProtocolSession:
     default_timeout: ClassVar[float] = 5.0
     fields: ClassVar[frozenset[str]] = frozenset()
     required: ClassVar[Mapping[str, tuple[str, ...]]] = {}
+    library: ClassVar[str] = ""
+    extra: ClassVar[str] = ""
 
     def __init__(self, host: str = "", connection: Mapping[str, Any] | None = None) -> None:
         self.host = host or self.default_host
@@ -45,9 +50,25 @@ class ProtocolSession:
     async def close(self) -> None:
         """Release the connection at the end of the user's run."""
 
-    @staticmethod
-    def check_installed() -> None:
-        """Raise ``RuntimeError`` naming the package to install when the client library is missing."""
+    @classmethod
+    def load_library(cls, module: str = "") -> ModuleType:
+        """Import ``module``, by default the client library; name the extra to install when it is missing."""
+        module = module or cls.library
+        try:
+            return importlib.import_module(module)
+        except ImportError as error:
+            raise RuntimeError(f"{module.split('.')[0]} is required for {cls.request_type} users; "
+                               f"install je_load_density[{cls.extra}]") from error
+
+    @classmethod
+    def check_installed(cls) -> None:
+        """Raise ``RuntimeError`` naming the extra to install when the client library is missing."""
+        if cls.library:
+            cls.load_library()
+
+    def expand(self, task: Mapping[str, Any]) -> Iterable[Mapping[str, Any]]:
+        """Return the requests that one resolved task stands for: usually the task itself."""
+        return (task,)
 
     @classmethod
     def method_of(cls, step: Mapping[str, Any]) -> str:

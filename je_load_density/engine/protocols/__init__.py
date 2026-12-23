@@ -4,7 +4,12 @@ import importlib
 
 # The module of a protocol is imported when a run uses it; its client library when the run starts.
 _SESSIONS = {
+    "apns_user": ("push_services", "ApnsSession"),
     "consul_user": ("http_services", "ConsulSession"),
+    "elasticsearch_user": ("store_services", "ElasticsearchSession"),
+    "etcd_user": ("store_services", "EtcdSession"),
+    "fcm_user": ("push_services", "FcmSession"),
+    "fuzz_http_user": ("fuzz_session", "FuzzHttpSession"),
     "graphql_ws_user": ("websocket_sessions", "GraphQLSession"),
     "grpc_user": ("grpc_session", "GrpcSession"),
     "redis_user": ("redis_session", "RedisSession"),
@@ -12,6 +17,7 @@ _SESSIONS = {
     "socket_user": ("socket_session", "SocketSession"),
     "sse_user": ("http_services", "SseSession"),
     "vault_user": ("http_services", "VaultSession"),
+    "webpush_user": ("push_services", "WebPushSession"),
     "websocket_user": ("websocket_sessions", "WebSocketSession"),
 }
 PROTOCOL_USERS = frozenset(_SESSIONS)

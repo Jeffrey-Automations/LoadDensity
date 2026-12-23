@@ -159,10 +159,14 @@ an SSLContext, configure its certificate directly and omit cert/client_cert.
 Malformed or unsupported options are rejected before requests. For
 ``runner_mode`` see :doc:`../distributed/distributed_doc`.
 
-The engine also runs ``consul_user``, ``graphql_ws_user``, ``grpc_user``, ``redis_user``, ``soap_user``, ``socket_user``, ``sse_user``, ``vault_user`` and ``websocket_user``.
+The engine also runs ``apns_user``, ``consul_user``, ``elasticsearch_user``,
+``etcd_user``, ``fcm_user``, ``fuzz_http_user``, ``graphql_ws_user``,
+``grpc_user``, ``redis_user``, ``soap_user``, ``socket_user``, ``sse_user``,
+``vault_user``, ``webpush_user`` and ``websocket_user``.
 Their tasks take the same fields as with Locust, and ``host`` and
 ``connection`` work the same way. Each virtual user has its own connection.
-A missing client library is reported before the run starts. ``grpc_user``
+A missing client library is reported before the run starts. Every variant that
+``fuzz_http_user`` sends counts as a request of its own. ``grpc_user``
 needs a process that has not imported Locust, because gevent replaces the
 thread its library polls with; the run is refused there. Every other user type
 needs Locust.

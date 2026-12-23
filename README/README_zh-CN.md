@@ -1218,7 +1218,7 @@ diagnostics。以 `npm install && npm run package` 构建,再安装
 
 于 2026-05 扩充加入。每一个都延迟导入,且只需要它自己的 extra。
 
-- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 与 `LD_start_test` 可选原生 HTTP 执行，默认仍是 Locust；现有 event loop 可用 `await run_async_load(...)`。支持请求参数、五种 HTTP 断言、提取、各用户独立 cookie／session、四种场景模式、重试、think time、token bucket、ramp 与 stages／spike／soak。HTTP 4xx／5xx 计为失败，除非明确的 status-code 断言通过。请求前拒绝不支持的协议与无效设置。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消会关闭 client 与 task，不计为目标失败。每次返回独立的 `summary` 可供 SLA 评估，现有全局报告记录与可选 canonical 格式仍保留。`requests` 仍表示成功次数，`summary.totals.requests` 是所有测量次数。除了 HTTP,也能执行 `consul_user`、`graphql_ws_user`、`grpc_user`、`redis_user`、`soap_user`、`socket_user`、`sse_user`、`vault_user` 与 `websocket_user`,task 字段与 Locust 版本相同,并可用 `users` 混合。其他用户类型需要 Locust;`grpc_user` 必须在没有导入过 Locust 的进程中执行。`bench` 子命令包装了它:
+- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 与 `LD_start_test` 可选原生 HTTP 执行，默认仍是 Locust；现有 event loop 可用 `await run_async_load(...)`。支持请求参数、五种 HTTP 断言、提取、各用户独立 cookie／session、四种场景模式、重试、think time、token bucket、ramp 与 stages／spike／soak。HTTP 4xx／5xx 计为失败，除非明确的 status-code 断言通过。请求前拒绝不支持的协议与无效设置。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消会关闭 client 与 task，不计为目标失败。每次返回独立的 `summary` 可供 SLA 评估，现有全局报告记录与可选 canonical 格式仍保留。`requests` 仍表示成功次数，`summary.totals.requests` 是所有测量次数。除了 HTTP,也能执行 `apns_user`、`consul_user`、`elasticsearch_user`、`etcd_user`、`fcm_user`、`fuzz_http_user`、`graphql_ws_user`、`grpc_user`、`redis_user`、`soap_user`、`socket_user`、`sse_user`、`vault_user`、`webpush_user` 与 `websocket_user`,task 字段与 Locust 版本相同,并可用 `users` 混合。其他用户类型需要 Locust;`grpc_user` 必须在没有导入过 Locust 的进程中执行。`bench` 子命令包装了它:
 
   ```bash
   python -m je_load_density bench https://api.example.com/health --users 10 --duration 10

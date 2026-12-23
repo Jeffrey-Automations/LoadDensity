@@ -3,7 +3,7 @@
 import json
 import urllib.parse
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 
@@ -14,8 +14,10 @@ from je_load_density.wrapper.user_template._common import SseEvents, payload_byt
 _BACKSTOP_SECONDS = 3600.0
 
 
-class _HttpSession(ProtocolSession):
+class HttpSession(ProtocolSession):
     """Keeps one HTTP client per user. The step's timeout covers the whole request."""
+
+    http2: ClassVar[bool] = False
 
     def __init__(self, host: str = "", connection: Mapping[str, Any] | None = None) -> None:
         super().__init__(host, connection)
@@ -27,19 +29,28 @@ class _HttpSession(ProtocolSession):
         if client is not None:
             await client.aclose()
 
+    async def do_close(self, _step: Mapping[str, Any]) -> int:
+        """Close the client's connections; the next step opens another."""
+        await self.close()
+        return 0
+
+    def refusal(self, response: httpx.Response) -> str:
+        """Describe an answer with an error status."""
+        return f"HTTP {response.status_code}"
+
     async def _send(self, method: str, url: str, content: bytes | None = None,
                     headers: Mapping[str, str] | None = None, stream: bool = False) -> httpx.Response:
         if self._client is None:
-            self._client = httpx.AsyncClient(timeout=_BACKSTOP_SECONDS, follow_redirects=True)
+            self._client = httpx.AsyncClient(timeout=_BACKSTOP_SECONDS, follow_redirects=True, http2=self.http2)
         request = self._client.build_request(method, url, content=content, headers=headers)
         response = await self._client.send(request, stream=stream)
         if response.status_code >= 400:
             await response.aclose()
-            raise RuntimeError(f"HTTP {response.status_code}")
+            raise RuntimeError(self.refusal(response))
         return response
 
 
-class SseSession(_HttpSession):
+class SseSession(HttpSession):
     """Steps ``open``, ``wait`` for an event whose data contains ``expect``, and ``close``."""
 
     request_type = "SSE"
@@ -105,7 +116,7 @@ class SseSession(_HttpSession):
         raise RuntimeError("SSE stream ended before expected event")
 
 
-class SoapSession(_HttpSession):
+class SoapSession(HttpSession):
     """Posts SOAP envelopes."""
 
     request_type = "SOAP"
@@ -130,7 +141,7 @@ class SoapSession(_HttpSession):
         return len(response.content)
 
 
-class ConsulSession(_HttpSession):
+class ConsulSession(HttpSession):
     """Consul's key-value store and service list."""
 
     request_type = "CONSUL"
@@ -168,7 +179,7 @@ class ConsulSession(_HttpSession):
         return len((await self._send("GET", self._url(step, "services"))).content)
 
 
-class VaultSession(_HttpSession):
+class VaultSession(HttpSession):
     """Vault's HTTP API."""
 
     request_type = "VAULT"
