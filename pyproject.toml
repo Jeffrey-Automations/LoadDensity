@@ -91,7 +91,7 @@ k8s = ["kopf>=1.37", "kubernetes>=29"]
 ldap = ["ldap3>=2.9"]
 snmp = ["pysnmp>=7.1"]
 modbus = ["pymodbus[serial]>=3.5"]
-opcua = ["asyncua>=1.0"]
+opcua = ["asyncua>=2.2.0"]
 zmq = ["pyzmq>=25.1", "tornado>=6.4; sys_platform == 'win32'"]
 thrift = ["thriftpy2>=0.4"]
 memcached = ["pymemcache>=4.0"]
@@ -146,7 +146,7 @@ all = [
     "ldap3>=2.9",
     "pysnmp>=7.1",
     "pymodbus[serial]>=3.5",
-    "asyncua>=1.0",
+    "asyncua>=2.2.0",
     "pyzmq>=25.1", "tornado>=6.4; sys_platform == 'win32'",
     "thriftpy2>=0.4",
     "pymemcache>=4.0",
