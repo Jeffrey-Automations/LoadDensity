@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+import je_load_density
 from je_load_density.__main__ import _build_parser
 from je_load_density.engine.arrivals import ArrivalPlan
 from je_load_density.engine.async_config import _HTTP_FIELDS, validate_shape, validate_tasks
@@ -54,6 +55,22 @@ def _blocks(path, *languages):
     return [textwrap.dedent(code).strip() for language, code in found if language in languages]
 
 
+def _defined_names(module):
+    """Return what a module of the package defines or imports, read from its source: the window needs PySide6."""
+    path = ROOT.joinpath(*module.split("."))
+    path = path / "__init__.py" if path.is_dir() else path.with_suffix(".py")
+    names = set()
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, (ast.ImportFrom, ast.Import)):
+            names.update(alias.asname or alias.name for alias in node.names)
+        elif isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            names.add(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names.update(target.id for target in targets if isinstance(target, ast.Name))
+    return names
+
+
 def _actions(value):
     """Yield every command with its arguments in a JSON example."""
     if isinstance(value, dict):
@@ -92,8 +109,11 @@ def test_python_examples_compile_and_import_what_exists(path):
     for code in _blocks(path, "python"):
         for node in ast.walk(ast.parse(code)):
             if isinstance(node, ast.ImportFrom) and node.module.split(".")[0] == "je_load_density":
-                module = importlib.import_module(node.module)
-                assert [alias.name for alias in node.names if not hasattr(module, alias.name)] == []
+                wanted = {alias.name for alias in node.names}
+                if node.module == "je_load_density":  # its names are loaded when they are used
+                    assert {name for name in wanted if not hasattr(je_load_density, name)} == set()
+                else:
+                    assert wanted <= _defined_names(node.module)
 
 
 @pytest.mark.parametrize("path", DOCUMENTS, ids=_name)
