@@ -50,6 +50,7 @@ Layout
 * **Start/Stop** — Launch or cancel a child supervised by a background ``QThread``.
 * **Live stats panel** — Total requests, current rate, average and p95
   latency, failure count, from child snapshots.
+  It also names the engine, target hosts, users, elapsed time and workers.
 * **Log panel** — Real-time framework log feed.
 * **Material Design theme** — ``dark_amber.xml`` from ``qt-material``.
 

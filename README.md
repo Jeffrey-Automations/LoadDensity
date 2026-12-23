@@ -833,6 +833,9 @@ start_dashboard(host="127.0.0.1", port=8765, refresh_seconds=1.0)
 # open http://127.0.0.1:8765 → /events streams JSON snapshots via SSE
 ```
 
+The page also shows the current run: its state, engine, target hosts, running and wanted users, elapsed time and, on a
+master, its workers. Snapshots carry the same under `run`; it keeps the last run after its end.
+
 ## Observability
 
 ```python

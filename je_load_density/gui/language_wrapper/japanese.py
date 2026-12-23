@@ -16,6 +16,7 @@ japanese_word_dict = {
     "request": "リクエスト",
     "latency": "遅延 (ms)",
     "result": "結果",
+    "workers": "ワーカー",
     "failure_rate": "失敗率",
     "invalid_input": "HTTP URL と正の負荷設定を入力してください。",
     # Main

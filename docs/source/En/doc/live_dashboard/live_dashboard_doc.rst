@@ -60,8 +60,20 @@ The snapshot payload looks like:
       "per_name": {"/checkout": {"count": 200, "p95_ms": 220, ...}},
       "rps": 41.3,
       "avg_ms": 51.2,
-      "ts": 1748256000.0
+      "ts": 1748256000.0,
+      "run": {"engine": "asyncio", "mode": "master", "state": "running",
+              "target": "https://shop.example", "users": 80, "target_users": 100,
+              "elapsed_seconds": 61.2, "planned_seconds": 600,
+              "workers": {"node-1": "running", "node-2": "lost"},
+              "health": "degraded", "reason": "fewer workers than expected are available"}
     }
+
+``run`` describes the run that started last in this process, on either engine,
+and keeps its final state. It is ``null`` before the first run. ``state`` is
+``starting``, ``running``, ``completed``, ``cancelled``, ``aborted`` (by a
+failure budget or SLA guard) or ``failed``. ``target`` names up to three hosts,
+without credentials and paths. ``workers``, ``health`` and ``reason`` come from
+the ``distributed_health`` of a master.
 
 Action JSON
 -----------

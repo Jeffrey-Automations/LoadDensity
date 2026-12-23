@@ -272,6 +272,8 @@ retiring workers retain explicit stop intent through transport cancellation scop
 including load-shape downsizing, retry and journey-step boundaries. The existing
 legacy record/report and canonical opt-in paths remain available. Unsupported user types and
 options are refused before the run.
+`utils/test_record/run_state.py` describes the current run for the web dashboard and the desktop worker. Both engines
+register there for the life of a run (`tracked_run`); a Locust run is described by `wrapper/run_view.py`.
 The desktop Qt supervisor communicates with a fresh engine interpreter through bounded
 JSON frames and a unique cancellation file; no worker mutates Qt objects. Existing PyBreeze
 LoadDensityWidget controls and tab attributes remain available.

@@ -61,6 +61,7 @@ def _check_entry(entry: Any) -> None:
 class Master:
     """The master's side of the run: the clock, the load shape, the results and the workers' health."""
 
+    mode = "master"
     outbox = None
 
     def __init__(self, run, settings: ClusterSettings) -> None:
@@ -70,7 +71,6 @@ class Master:
         self._assignment = Assignment([workload.weight for workload in run.workloads])
         self._members: dict[str, _Member] = {}
         self._connections: set[asyncio.Task] = set()
-        self._target = 0
         self._running = False
         self._closing = False
         self._missing = 0
@@ -87,7 +87,8 @@ class Master:
 
     @property
     def _healthy(self) -> dict[str, _Member]:
-        return {name: member for name, member in self._members.items() if member.healthy}
+        # The dashboard reads this from its own thread while workers come and go.
+        return {name: member for name, member in tuple(self._members.items()) if member.healthy}
 
     async def drive(self) -> str:
         """Run the test on the workers and return the state it ended in."""
@@ -138,11 +139,11 @@ class Master:
             healthy = self._healthy
             if not healthy:
                 raise ClusterError("all workers were lost")
-            self._target, available = step
+            run.target_users, available = step
             self._assignment.set_workers(healthy)
             # The users of a lost worker start again at the spawn rate, like any others.
             running = self._assignment.total
-            allowed = min(self._target, running + available)
+            allowed = min(run.target_users, running + available)
             self._assignment.resize(allowed)
             ramp.spend(max(0, allowed - running))
             self._tell(healthy)
@@ -290,9 +291,10 @@ class Master:
     def health(self) -> dict[str, Any]:
         """Describe the workers in the form of a Locust master's ``distributed_health``."""
         status, reason = self._status()
+        members = tuple(self._members.items())
         return {"status": status, "reason": reason,
-                "workers": {name: member.state.value for name, member in self._members.items()},
-                "target_users": self._target, "reported_users": self.users,
-                "affected_workers": sorted(name for name, member in self._members.items() if member.affected),
+                "workers": {name: member.state.value for name, member in members},
+                "target_users": self._run.target_users, "reported_users": self.users,
+                "affected_workers": sorted(name for name, member in members if member.affected),
                 "missing_records": self._missing,
                 "session_continuity": "not guaranteed", "request_replay": False}

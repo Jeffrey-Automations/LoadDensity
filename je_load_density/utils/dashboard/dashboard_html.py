@@ -9,6 +9,10 @@ main{max-width:1440px;margin:auto;padding:32px}header{display:flex;align-items:c
 h1{font-size:28px;letter-spacing:-1px;margin:0}h2{font-size:16px;margin:0 0 16px}p{color:var(--muted);margin:8px 0 24px}
 .eyebrow{color:var(--blue);font-size:11px;letter-spacing:2px;font-weight:700;margin-bottom:8px}
 .badge{padding:8px 12px;border:1px solid var(--line);border-radius:20px;color:var(--muted);white-space:nowrap}
+.run{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px 20px;margin:0;
+background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.run .wide{grid-column:span 2}.run dt{font-size:12px;color:var(--muted)}
+.run dd{margin:4px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#run-reason{margin:8px 0 0}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:24px 0}
 .card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
 .label{font-size:12px;color:var(--muted)}.value{font-size:30px;font-variant-numeric:tabular-nums;margin-top:8px;font-weight:650}
@@ -28,6 +32,12 @@ td:first-child{overflow-wrap:anywhere;max-width:650px}th:not(:first-child),td:no
 <header><div><div class="eyebrow">LOADDENSITY / OBSERVABILITY</div><h1>Live performance</h1></div>
 <span class="badge" id="connection" role="status">Connecting…</span></header>
 <p>Capacity, latency and failures from the current record stream.</p>
+<dl class="run" aria-label="Current run">
+<div><dt>State</dt><dd id="run-state">No run yet</dd></div><div><dt>Engine</dt><dd id="run-engine">–</dd></div>
+<div class="wide"><dt>Target</dt><dd id="run-target">–</dd></div>
+<div><dt>Users</dt><dd id="run-users">–</dd></div><div><dt>Elapsed</dt><dd id="run-elapsed">–</dd></div>
+<div><dt>Workers</dt><dd id="run-workers">–</dd></div></dl>
+<p class="danger" id="run-reason"></p>
 <section class="metrics" aria-label="Run metrics">
 <div class="card"><div class="label">Requests</div><div class="value" id="total">0</div></div>
 <div class="card"><div class="label">Recent throughput</div>
@@ -124,8 +134,21 @@ function groups(values) {
     tbody.appendChild(row);
   }
 }
+const count = (values, wanted) => values.filter(value => wanted.includes(value)).length;
+function runState(run) {
+  if (!run) return;
+  put('run-state', run.health === 'degraded' ? `${run.state} (degraded)` : run.state);
+  put('run-engine', run.mode === 'local' ? run.engine : `${run.engine} ${run.mode}`);
+  put('run-target', run.target || '–'); put('run-users', `${run.users} / ${run.target_users}`);
+  const planned = numeric(run.planned_seconds) ? ` / ${run.planned_seconds.toFixed(0)}` : '';
+  put('run-elapsed', `${run.elapsed_seconds.toFixed(0)}${planned} s`);
+  const workers = Object.values(run.workers);
+  put('run-workers', workers.length ? `${count(workers, ['ready','running'])} ready, ${count(workers, ['lost'])} lost` : '–');
+  put('run-reason', run.reason ?? '');
+}
 es.onmessage = event => {
   const data = JSON.parse(event.data);
+  runState(data.run);
   put('total', data.totals.requests); put('failures', data.totals.failures);
   put('failure-rate', (data.totals.failure_rate*100).toFixed(1) + '%'); put('rps', data.rps.toFixed(1));
   for (const key of ['p50','p95','p99']) put(key, data.latency_overall[key + '_ms'].toFixed(0));

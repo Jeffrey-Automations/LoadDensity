@@ -168,6 +168,7 @@ class LoadDensityWidget(QWidget):
         self.log_panel.clear()
         self.last_summary = {}
         self.stats_panel.set_snapshot({})
+        self.stats_panel.set_run(None)
         self.results_table.setRowCount(0)
         test_record_instance.clear_records()
         self.chart_panel.reset_history()
@@ -201,6 +202,7 @@ class LoadDensityWidget(QWidget):
     def _snapshot(self, snapshot: dict) -> None:
         self.last_summary = snapshot["summary"]
         self.stats_panel.set_snapshot(self.last_summary)
+        self.stats_panel.set_run(snapshot.get("run"))
         records = snapshot.get("records", [])[-200:]
         test_record_instance.replace_records([row for row in records if not row.get("failed")],
                                              [row for row in records if row.get("failed")])

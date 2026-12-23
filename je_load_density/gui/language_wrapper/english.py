@@ -16,6 +16,7 @@ english_word_dict = {
     "request": "Request",
     "latency": "Latency (ms)",
     "result": "Result",
+    "workers": "Workers",
     "failure_rate": "Failure rate",
     "invalid_input": "Enter an HTTP target and positive load settings.",
     # Main

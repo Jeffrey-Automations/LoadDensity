@@ -21,6 +21,8 @@ class Worker:
     because the master gives them to other workers, and joins again under the same id.
     """
 
+    mode = "worker"
+
     def __init__(self, run, settings: ClusterSettings) -> None:
         self._run = run
         self._settings = settings

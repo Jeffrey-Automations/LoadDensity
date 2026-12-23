@@ -64,6 +64,7 @@ Returns the dict served by ``/snapshot``:
 * ``rps``            — rolling RPS over ``window_seconds``
 * ``avg_ms``         — rolling mean latency
 * ``ts``             — Unix time of the snapshot
+* ``run``            — state, engine, target, users and workers of the current or last run
 
 Endpoints
 ---------

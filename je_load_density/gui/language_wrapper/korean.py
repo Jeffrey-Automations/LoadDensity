@@ -16,6 +16,7 @@ korean_word_dict = {
     "request": "요청",
     "latency": "지연 (ms)",
     "result": "결과",
+    "workers": "워커",
     "failure_rate": "실패율",
     "invalid_input": "HTTP 대상과 양수 부하 설정을 입력하세요.",
     # Main

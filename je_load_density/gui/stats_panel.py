@@ -1,4 +1,4 @@
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QGroupBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from je_load_density.gui.language_wrapper.multi_language_wrapper import language_wrapper
@@ -22,6 +22,10 @@ class StatsPanel(QWidget):
         self.latency_label = QLabel()
         self.failures_label = QLabel()
         self.capacity_label = QLabel()
+        self.run_label = QLabel()
+        # Host names come from the test, so they must not be read as markup.
+        self.run_label.setTextFormat(Qt.PlainText)
+        self.run_label.setWordWrap(True)
 
         group = QGroupBox(words.get("stats_panel", "Live Stats"))
         group_layout = QVBoxLayout()
@@ -32,6 +36,7 @@ class StatsPanel(QWidget):
         group_layout.addLayout(header)
         group_layout.addWidget(self.latency_label)
         group_layout.addWidget(self.failures_label)
+        group_layout.addWidget(self.run_label)
         group.setLayout(group_layout)
 
         layout.addWidget(group)
@@ -54,7 +59,23 @@ class StatsPanel(QWidget):
         self.latency_label.setText(percentiles)
         self.failures_label.setText(f"{words['stats_failures']}: {summary.get('failures', 0)}    "
                                     f"{words['failure_rate']}: {summary.get('failure_rate', 0):.1%}")
-        self.capacity_label.setText(f"{words['user_count']}: {summary.get('users', 0)}")
+        self.capacity_label.setText(f"{words['user_count']}{summary.get('users', 0)}")
+
+    def set_run(self, run: dict | None) -> None:
+        """Show where the test runs: engine, target, users, time and workers."""
+        if not run:
+            self.run_label.clear()
+            return
+        words = language_wrapper.language_word_dict
+        planned = f" / {run['planned_seconds']:.0f}" if run["planned_seconds"] else ""
+        parts = [run["engine"] if run["mode"] == "local" else f"{run['engine']} {run['mode']}",
+                 run["target"], f"{run['elapsed_seconds']:.0f}{planned} s"]
+        workers = list(run["workers"].values())
+        if workers:
+            ready = sum(state in ("ready", "running") for state in workers)
+            parts.append(f"{words['workers']}: {ready} / {len(workers)}")
+        self.run_label.setText("  ·  ".join(filter(None, [*parts, run["reason"]])))
+        self.capacity_label.setText(f"{words['user_count']}{run['users']} / {run['target_users']}")
 
     def refresh(self) -> None:
         summary = test_record_instance.live_summary()

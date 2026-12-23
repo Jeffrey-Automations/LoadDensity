@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-15 | 2026-12-23 | Dashboard and desktop window show the current run | #done #dashboard #gui #18 | [2026-12](2026-12.md) |
 | U-20261223-14 | 2026-12-23 | Master and workers on the asyncio engine | #done #engine #distributed #16 | [2026-12](2026-12.md) |
 | U-20261223-13 | 2026-12-23 | Nine more protocols and user mixes on the asyncio engine | #done #engine #protocols #16 | [2026-12](2026-12.md) |
 | U-20261223-12 | 2026-12-23 | Switching to asyncio after Locust no longer hangs | #done #engine #bug | [2026-12](2026-12.md) |
@@ -165,7 +166,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 16 |
+| [2026-12.md](2026-12.md) | 2026-12 | 17 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

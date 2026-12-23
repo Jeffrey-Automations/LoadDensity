@@ -20,7 +20,7 @@ async def send_measured(client, task):
 
     pool = SimpleNamespace(send=send, httpx=httpx)
     attempt = await measure(pool, task, "")
-    record_attempt(attempt, SimpleNamespace(successes=[], failures=[], events=EventPump()))
+    record_attempt(attempt, SimpleNamespace(successes=[], failures=[], outbox=None, events=EventPump()))
 
 
 @pytest.fixture(autouse=True)

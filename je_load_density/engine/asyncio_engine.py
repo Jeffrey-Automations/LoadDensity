@@ -26,6 +26,7 @@ from je_load_density.utils.parameterization import (
 from je_load_density.utils.reliability.run_control import RunControl, controlled_run
 from je_load_density.utils.scenario.fsm import FsmRunner, StepResult
 from je_load_density.utils.scenario.user_mix_rules import check_user_mix
+from je_load_density.utils.test_record.run_state import RunState, name_targets, tracked_run
 from je_load_density.wrapper.user_template.scenario_runner import _condition_passes, _pick_weighted
 
 _OPTIONS = frozenset(
@@ -115,6 +116,7 @@ class AsyncRunHandle:
         else:
             validate_shape(self.shape, self.shape_config)
         self.base_url = ", ".join(dict.fromkeys(filter(None, (load.users.host for load in self.workloads))))
+        self.target_users = 0
         for name in ("stop_requested", "on_environment"):
             if options.get(name) is not None and not callable(options[name]):
                 raise ValueError(f"{name} must be callable")
@@ -177,6 +179,26 @@ class AsyncRunHandle:
             **({} if master is None else {"distributed_health": master.health()}),
         }
 
+    def describe(self) -> RunState:
+        """Return what the dashboard shows of this run; cheap, and safe to call from another thread."""
+        master = self.cluster if isinstance(self.cluster, Master) else None
+        health = {} if master is None else master.health()
+        elapsed = 0.0 if self.started is None else (self.finished or time.monotonic()) - self.started
+        return {
+            "engine": "asyncio",
+            "mode": "local" if self.cluster is None else self.cluster.mode,
+            "state": "starting" if self.state == "created" else self.state,
+            "target": name_targets([(load.users.host, load.users.payload["tasks"]) for load in self.workloads],
+                                   self.resolver.resolve_static),
+            "users": self.active_users if master is None else master.users,
+            "target_users": self.target_users,
+            "elapsed_seconds": elapsed,
+            "planned_seconds": self.duration,
+            "workers": health.get("workers", {}),
+            "health": health.get("status"),
+            "reason": health.get("reason"),
+        }
+
     @property
     def active_users(self) -> int:
         """Virtual users that run in this process."""
@@ -200,7 +222,7 @@ class AsyncRunHandle:
     async def _execute(self) -> dict:
         # Only the master judges a distributed run, because a worker sees a part of the requests.
         control = nullcontext(RunControl()) if isinstance(self.cluster, Worker) else controlled_run()
-        with control as self._control, usable_name_lookup(self._loop):
+        with control as self._control, usable_name_lookup(self._loop), tracked_run(self.describe):
             try:
                 await self._run()
             finally:
@@ -308,6 +330,7 @@ class AsyncRunHandle:
             step = None if self.should_end(elapsed) else ramp.at(elapsed)
             if step is None:
                 return
+            self.target_users = step[0]
             await self._resize(*step)
             ramp.spend(self._spawned)
             await asyncio.sleep(min(0.02, max(0, self.duration - elapsed)))
@@ -327,6 +350,7 @@ class AsyncRunHandle:
         """Begin each journey when it is due; when all ``users`` are busy, count it as dropped."""
         queue = self.arrivals
         end = queue.plan.duration
+        self.target_users = self.users
         while True:
             self.check_users()
             elapsed = time.monotonic() - self.started
@@ -371,6 +395,7 @@ class AsyncRunHandle:
         """Run ``counts[i]`` users of the i-th kind, as the master of a distributed run asks."""
         if self.started is None and any(counts):
             self.mark_started()
+        self.target_users = sum(counts)
         excess = []
         for workload, count in zip(self.workloads, counts, strict=True):
             running = [task for task in self.workers if self._workload_of.get(task) is workload]

@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, Optional
 
 from je_load_density.utils.dashboard.dashboard_html import HTML
+from je_load_density.utils.test_record.run_state import run_state
 from je_load_density.utils.test_record.test_record_class import test_record_instance
 from je_load_density.utils.test_record.window_statistics import (
     finite_number,
@@ -56,6 +57,7 @@ def snapshot_metrics(window_seconds: float = 10.0) -> Dict[str, Any]:
         "rps": len(recent) / duration,
         "avg_ms": latency_mean(latencies),
         "ts": now,
+        "run": run_state(),
         "latency_windows": latency_windows(records, start=int(now) - _HISTORY_SECONDS, end=now,
                                            max_buckets=_HISTORY_SECONDS),
     }

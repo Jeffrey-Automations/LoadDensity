@@ -1,11 +1,9 @@
 """Host names resolve in a process where gevent replaced the threads of asyncio's pool."""
 
 import asyncio
-import json
 import os
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -21,21 +19,6 @@ tasks = [{"method": "get", "request_url": sys.argv[1]}]
 result = start_test({"user": "http_user"}, 1, 1, 3, tasks=tasks, engine="asyncio")
 print("successes", result["summary"]["totals"]["successes"] > 0)
 """
-
-
-@pytest.fixture
-def server_port(tmp_path):
-    """Serve from another process: other tests import Locust, which patches the threads of this one."""
-    ready = tmp_path / "ready.json"
-    process = subprocess.Popen([sys.executable, str(ROOT / "test" / "smoke" / "server.py"), str(ready)])
-    try:
-        deadline = time.monotonic() + 20
-        while not (ready.exists() and ready.read_text(encoding="utf-8")) and time.monotonic() < deadline:
-            time.sleep(0.05)
-        yield json.loads(ready.read_text(encoding="utf-8"))["port"]
-    finally:
-        process.kill()
-        process.wait(timeout=10)
 
 
 def test_asyncio_engine_reaches_a_host_name_after_locust_was_imported(server_port, tmp_path):

@@ -3,7 +3,10 @@
 import asyncio
 from typing import Any, Dict, Optional
 
+from je_load_density.utils.parameterization import get_resolver, register_variables, use_resolver
+from je_load_density.utils.test_record.run_state import name_targets, target_name
 from je_load_density.utils.test_record.test_record_class import test_record_instance
+from je_load_density.wrapper.user_template.scenario_runner import _coerce_tasks_payload
 
 
 def start_test(
@@ -46,8 +49,20 @@ def start_test(
     if engine == "locust":
         from je_load_density.wrapper.start_wrapper.locust_start import start_test as start_locust
 
-        return start_locust(*arguments, **kwargs)
+        with target_name(_locust_target(user_detail_dict, kwargs)):
+            return start_locust(*arguments, **kwargs)
     return _start_native(arguments, kwargs)
+
+
+def _locust_target(detail: dict, options: dict) -> str:
+    """Name the hosts of a Locust run, whose environment does not know the tasks of its users."""
+    from je_load_density.utils.reliability.preflight import describe_workloads
+
+    resolver = get_resolver().fork()
+    with use_resolver(resolver):
+        register_variables(options.get("variables") or {})
+    return name_targets(((workload.host, _coerce_tasks_payload(workload.tasks)["tasks"])
+                         for workload in describe_workloads(detail, options)), resolver.resolve_static)
 
 
 def _check_reachable(option: Any, detail: dict, engine: str, runner_mode: str, options: dict) -> None:

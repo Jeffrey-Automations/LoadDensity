@@ -3,8 +3,8 @@
 import json
 from itertools import chain
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
 
+from je_load_density.utils.test_record.run_state import RunState, safe_name
 from je_load_density.utils.test_record.window_statistics import (
     finite_number,
     latency_mean,
@@ -43,20 +43,6 @@ def encode_frame(kind: str, **fields: Any) -> str:
     return frame
 
 
-def safe_name(value: object) -> str:
-    """Remove URL credentials, query strings and fragments from display names."""
-    text = str(value or "request")
-    try:
-        parts = urlsplit(text)
-        if parts.netloc:
-            text = urlunsplit((parts.scheme, parts.netloc.rsplit("@", 1)[-1], parts.path, "", ""))
-        elif text.startswith(("/", "./", "../")):
-            text = parts.path
-    except ValueError:
-        return "request"
-    return text[:500]
-
-
 def _record(record: dict, failed: bool) -> dict:
     return {"name": safe_name(record.get("name") or record.get("test_url")), "failed": failed,
             "start_time": finite_number(record.get("start_time")),
@@ -65,11 +51,12 @@ def _record(record: dict, failed: bool) -> dict:
 
 def make_snapshot(success: list, failures: list, *, users: int = 0, elapsed: float = 1,
                   start_time: float | None = None, end_time: float | None = None,
-                  totals: dict | None = None) -> dict:
+                  totals: dict | None = None, run: RunState | None = None) -> dict:
     """Keep cumulative totals while bounding the transported, credential free request tail.
 
     ``totals`` is the record store's ``live_summary()``. With it, the cost of a snapshot no longer
     grows with the run, because ``success`` and ``failures`` are read for recent requests only.
+    ``run`` is passed on as it is.
     """
     if totals is None:
         summary = _summary(success, failures)
@@ -78,6 +65,8 @@ def make_snapshot(success: list, failures: list, *, users: int = 0, elapsed: flo
         summary = {"requests": totals["totals"]["requests"], "failures": totals["totals"]["failures"],
                    "failure_rate": totals["totals"]["failure_rate"],
                    **{key: latency[key] for key in ("mean_ms", "p50_ms", "p95_ms", "p99_ms")}}
+    if run is not None:
+        users = run["users"]
     summary.update(users=users, rps=summary["requests"] / max(elapsed, 0.001))
     if totals is not None and end_time is not None:
         since = max(start_time or 0, end_time - _WINDOWS - 1)
@@ -88,7 +77,7 @@ def make_snapshot(success: list, failures: list, *, users: int = 0, elapsed: flo
     records.extend(_record(row, True) for row in failures[-MAX_RECORDS:])
     records.sort(key=lambda row: row["start_time"] or 0)
     windows = latency_windows(timed, start=start_time, end=end_time, max_buckets=_WINDOWS)
-    return {"summary": summary, "records": records[-MAX_RECORDS:], "windows": windows}
+    return {"summary": summary, "records": records[-MAX_RECORDS:], "windows": windows, "run": run}
 
 
 def _summary(success: list, failures: list) -> dict:

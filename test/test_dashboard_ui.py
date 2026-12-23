@@ -42,7 +42,8 @@ source.onopen();
 source.onmessage({data:JSON.stringify(input.data)});
 console.log(JSON.stringify({name:nodes.tbody.children[0].children[0].textContent,
   bands:nodes.latency.children.filter(n=>n.attributes['data-band']).length,
-  status:nodes.connection.textContent, failure:nodes.failures.textContent}));
+  status:nodes.connection.textContent, failure:nodes.failures.textContent,
+  run:['state','engine','target','users','elapsed','workers','reason'].map(key=>nodes['run-'+key].textContent)}));
 """
     name = '<img src="x" onerror="throw Error(1)">'
     window = {"duration_seconds": 1, "count": 1, "rps": 1, "p50_ms": 10, "p95_ms": 20, "p99_ms": 30}
@@ -52,9 +53,15 @@ console.log(JSON.stringify({name:nodes.tbody.children[0].children[0].textContent
             "per_name": {name: {"count": 3, "mean_ms": 20, "p95_ms": 20}},
             "latency_windows": [{**window, "start_time": 0},
                                 {**window, "start_time": 1, "p50_ms": None, "p95_ms": None, "p99_ms": None},
-                                {**window, "start_time": 2}]}
+                                {**window, "start_time": 2}],
+            "run": {"engine": "asyncio", "mode": "master", "state": "running", "target": name, "users": 40,
+                    "target_users": 100, "elapsed_seconds": 35.4, "planned_seconds": 600,
+                    "workers": {"a": "running", "b": "ready", "c": "lost"}, "health": "degraded",
+                    "reason": "fewer workers"}}
     output = _run_node(node, harness, {"script": script, "data": data}, tmp_path)
-    assert output == {"name": name, "bands": 4, "status": "Connected", "failure": "1"}
+    assert output == {"name": name, "bands": 4, "status": "Connected", "failure": "1",
+                      "run": ["running (degraded)", "asyncio master", name, "40 / 100", "35 / 600 s",
+                              "2 ready, 1 lost", "fewer workers"]}
 
 
 def _run_node(node, harness, payload, tmp_path):

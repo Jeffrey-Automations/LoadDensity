@@ -54,8 +54,18 @@ Snapshot payload 範例:
       "per_name": {"/checkout": {"count": 200, "p95_ms": 220}},
       "rps": 41.3,
       "avg_ms": 51.2,
-      "ts": 1748256000.0
+      "ts": 1748256000.0,
+      "run": {"engine": "asyncio", "mode": "master", "state": "running",
+              "target": "https://shop.example", "users": 80, "target_users": 100,
+              "elapsed_seconds": 61.2, "planned_seconds": 600,
+              "workers": {"node-1": "running", "node-2": "lost"},
+              "health": "degraded", "reason": "fewer workers than expected are available"}
     }
+
+``run`` 描述此行程中最後開始的測試，兩個引擎都適用，結束後保留最終狀態；第一次測試之前為 ``null``。
+``state`` 為 ``starting``、``running``、``completed``、``cancelled``、``aborted``（由 failure budget 或 SLA guard 中止）
+或 ``failed``。``target`` 最多列出三個主機，不含帳密與路徑。``workers``、``health`` 與 ``reason`` 取自 master 的
+``distributed_health``。
 
 Action JSON
 -----------

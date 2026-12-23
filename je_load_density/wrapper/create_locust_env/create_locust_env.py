@@ -16,10 +16,12 @@ from locust.stats import stats_history, stats_printer
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.utils.reliability.run_control import RunControl, controlled_run, observe_worker_report
 from je_load_density.utils.reliability.worker_policy import DistributedConfig
+from je_load_density.utils.test_record.run_state import tracked_run
 from je_load_density.wrapper.distributed_config import NativeHeartbeatScope
 from je_load_density.wrapper.distributed_health import DistributedHealth
 from je_load_density.wrapper.event import publish_hook  # noqa: F401 - publish this engine's requests
 from je_load_density.wrapper.event.request_hook import request_hook
+from je_load_density.wrapper.run_view import describe_locust_run
 
 setup_logging("INFO", None)
 
@@ -73,14 +75,16 @@ def prepare_env(
                          master_host=master_host, master_port=master_port,
                          load_shape=load_shape, shape_config=shape_config, run_context=run_context,
                          **kwargs)
-        try:
-            if _prepare_start(env, runner_mode, config, _stop_condition(control, stop_requested), on_environment) and (
-                    runner_mode == "worker"
-                    or _start_controller_load(env, user_count, spawn_rate, web_ui_dict, test_time)):
-                env.runner.greenlet.join()
-                _raise_cancellation_error(env)
-        finally:
-            cleanup_env(env)
+        with tracked_run(partial(describe_locust_run, env, runner_mode, control, test_time)):
+            try:
+                if _prepare_start(env, runner_mode, config, _stop_condition(control, stop_requested),
+                                  on_environment) and (
+                        runner_mode == "worker"
+                        or _start_controller_load(env, user_count, spawn_rate, web_ui_dict, test_time)):
+                    env.runner.greenlet.join()
+                    _raise_cancellation_error(env)
+            finally:
+                cleanup_env(env)
     control.raise_if_aborted()
     return env
 

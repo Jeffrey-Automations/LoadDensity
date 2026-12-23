@@ -1130,6 +1130,8 @@ start_dashboard(host="127.0.0.1", port=8765, refresh_seconds=1.0)
 # open http://127.0.0.1:8765 → /events streams JSON snapshots via SSE
 ```
 
+頁面也會顯示目前的測試:狀態、引擎、目標主機、執行中與目標使用者數、經過時間,以及 master 的 worker。snapshot 的 `run` 提供相同資料,測試結束後保留最後一次的結果。
+
 ## Slack / Teams / StatsD
 
 ```python

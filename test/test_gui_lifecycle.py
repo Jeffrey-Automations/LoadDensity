@@ -104,6 +104,21 @@ def test_embedded_widget_has_readable_dark_palette(widget, application):
     assert "p99" in widget.stats_panel.latency_label.text()
 
 
+def test_run_context_is_shown_as_plain_text(widget):
+    run = {"engine": "asyncio", "mode": "master", "state": "running", "target": "<b>host</b>", "users": 4,
+           "target_users": 10, "elapsed_seconds": 3.2, "planned_seconds": 60, "health": "degraded",
+           "workers": {"a": "running", "b": "lost"}, "reason": "one worker is missing"}
+    widget.run_load_density()
+    widget.run_load_density_thread.snapshot_ready.emit({"summary": {"users": 4}, "records": [], "run": run})
+    text = widget.stats_panel.run_label.text()
+    for part in ("asyncio master", "<b>host</b>", "3 / 60 s", "1 / 2", "one worker is missing"):
+        assert part in text
+    assert widget.stats_panel.run_label.textFormat().name == "PlainText"
+    assert widget.stats_panel.capacity_label.text().endswith("4 / 10")
+    widget.stats_panel.set_run(None)
+    assert not widget.stats_panel.run_label.text()
+
+
 def test_failure_keeps_results_and_close_stops_worker(widget):
     widget.run_load_density()
     worker = widget.run_load_density_thread

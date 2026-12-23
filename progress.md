@@ -7,7 +7,6 @@ Cross-repo and workspace items live in `D:\Codes\progress.md` (relevant here: X-
 ## Open
 
 - **#16** Asyncio parity: 29 of the 41 user types still need Locust (`_USER_REGISTRY` minus `engine.user_types.ASYNC_USERS`). Add them as session classes in `engine/protocols/`, with an asyncio client rather than a blocking one in a thread. Until then the engine refuses them before the run.
-- **#18** Dashboard run-state views: expose engine, target, active users and lifecycle context through the live dashboard/SSE, connected to the same run handles used by the desktop supervisor. Design: `docs/superpowers/specs/2026-10-02-testing-platform-roadmap.md`.
 - **#30** One script for functional/load/synthetic modes: extend APITestka's existing `integrations/load_density*.py` bridge and WebRunner's `utils/synthetic_monitoring/monitor.py` so common request/assertion steps are authored once and execution profiles choose functional correctness, capacity/SLA or periodic monitoring. Unsupported conversions must fail preflight and failed checks must reach monitor transitions. Depends on async parity #16; preserve existing CLI/action/summary contracts.
 
 - **#31** `minimatch` in `editors/vscode/package-lock.json` (Dependabot GHSA-g3hv-75wg-m249, fixed in 11.0.1, and GHSA-c859-jr93-m5j4, fixed in 11.0.8; both moderate). Two copies: 5.1.9 ships in the extension through `vscode-languageclient` 9.0.1, and 12.0.0 (2026-11-27) is the first release on `minimatch` ^11.0.9, so upgrade it; 10.2.6 is a build tool's, through `@vscode/vsce` 4.1.1, and is fixed only in the 4.1.2 pre-releases.

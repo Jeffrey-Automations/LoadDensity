@@ -16,6 +16,7 @@ traditional_chinese_word_dict = {
     "request": "請求",
     "latency": "延遲 (ms)",
     "result": "結果",
+    "workers": "Worker",
     "failure_rate": "失敗率",
     "invalid_input": "請輸入 HTTP 目標及正整數負載設定。",
     # Main

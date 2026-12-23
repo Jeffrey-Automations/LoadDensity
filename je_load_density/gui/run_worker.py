@@ -52,7 +52,6 @@ class RunSession:
 
     def __init__(self, config: dict, control: Path, protocol: Protocol) -> None:
         self.config, self.control, self.protocol = config, control, protocol
-        self.environment = None
         self.failed_actions = 0
         self.started = time.monotonic()
         self.started_epoch = math.floor(time.time())
@@ -63,24 +62,17 @@ class RunSession:
         """Each run has its own cancellation file; engine callbacks never touch Qt."""
         return self.control.exists()
 
-    def on_environment(self, environment: object) -> None:
-        """Capture the engine handle for user count updates."""
-        self.environment = environment
-
     def sample(self) -> None:
         """Emit cumulative metrics and a bounded sanitized request tail."""
         from je_load_density.gui.run_protocol import make_snapshot
+        from je_load_density.utils.test_record.run_state import run_state
         from je_load_density.utils.test_record.test_record_class import test_record_instance
 
-        runner = getattr(self.environment, "runner", None)
-        users = getattr(runner, "user_count", self.config.get("users", 0))
-        if self.config["engine"] == "asyncio" and self.environment is not None:
-            users = self.environment.snapshot()["users"]
         self.snapshot = make_snapshot(test_record_instance.test_record_list,
                                       test_record_instance.error_record_list,
-                                      users=users, elapsed=time.monotonic() - self.started,
+                                      users=self.config.get("users", 0), elapsed=time.monotonic() - self.started,
                                       start_time=self.started_epoch, end_time=time.time(),
-                                      totals=test_record_instance.live_summary())
+                                      totals=test_record_instance.live_summary(), run=run_state())
         self.protocol.emit("snapshot", data=self.snapshot)
 
     def pump(self, sleep: Callable[[float], object]) -> None:
@@ -93,8 +85,7 @@ class RunSession:
         """Override engine and lifecycle callbacks, preserving scripted load parameters."""
         from je_load_density.engine.entrypoints import start_test
 
-        kwargs.update(engine=self.config["engine"], stop_requested=self.stop_requested,
-                      on_environment=self.on_environment)
+        kwargs.update(engine=self.config["engine"], stop_requested=self.stop_requested)
         return start_test(*args, **kwargs)
 
     def execute(self) -> None:

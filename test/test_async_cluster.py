@@ -3,6 +3,7 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from uuid import uuid4
 
 import pytest
 
@@ -15,6 +16,7 @@ from je_load_density.utils.reliability.failure_budget import CircuitOpenError, F
 from je_load_density.utils.reliability.run_control import install_guard, remove_guard
 
 _FAST = {"worker_heartbeat_interval": 0.2, "worker_lost_timeout": 0.6, "worker_startup_timeout": 5}
+_TOKEN = uuid4().hex
 _ENTRY = {"Method": "GET", "test_url": "http://a/", "name": "a", "status_code": "200", "start_time": 1.0,
           "response_time_ms": 2.0, "response_length": 3, "error": None}
 
@@ -186,16 +188,16 @@ def test_startup_policy_decides_about_missing_workers(policy, joined, error):
 def test_only_workers_with_the_token_and_the_same_users_are_let_in():
     async def run():
         async with _target() as url:
-            master = await _master(_tasks(url), users=1, seconds=0.3, cluster_token="right")
-            wrong = await _worker(master, _tasks(url), "wrong", cluster_token="other")
+            master = await _master(_tasks(url), users=1, seconds=0.3, cluster_token=_TOKEN)
+            wrong = await _worker(master, _tasks(url), "wrong", cluster_token=uuid4().hex)
             with pytest.raises(wire.RefusedError, match="the tokens differ"):
                 await wrong.wait()
-            other = await _worker(master, [{"payload": "x"}], "other", cluster_token="right",
+            other = await _worker(master, [{"payload": "x"}], "other", cluster_token=_TOKEN,
                                   user="socket_user", base_url="127.0.0.1:1")
             with pytest.raises(wire.RefusedError, match="other user types"):
                 await other.wait()
             assert master.snapshot()["distributed_health"]["workers"] == {}
-            good = await _worker(master, _tasks(url), "good", cluster_token="right")
+            good = await _worker(master, _tasks(url), "good", cluster_token=_TOKEN)
             await good.wait()
             return await master.wait()
 
@@ -211,7 +213,7 @@ def test_worker_does_not_follow_a_master_without_the_token():
 
     async def run():
         server = await asyncio.start_server(impostor, "127.0.0.1", 0)
-        handle = AsyncRunHandle(_tasks("http://127.0.0.1:1"), 1, 1, runner_mode="worker", cluster_token="right",
+        handle = AsyncRunHandle(_tasks("http://127.0.0.1:1"), 1, 1, runner_mode="worker", cluster_token=_TOKEN,
                                 master_port=server.sockets[0].getsockname()[1])
         await handle.start()
         try:
@@ -399,7 +401,7 @@ def test_outbox_is_bounded_and_sends_unconfirmed_batches_again():
 
 @pytest.mark.parametrize("options, message", [
     ({"runner_mode": "swarm"}, "runner_mode"),
-    ({"runner_mode": "master", "master_bind_host": "0.0.0.0"}, "needs a cluster_token"),
+    ({"runner_mode": "master", "master_bind_host": "192.0.2.1"}, "needs a cluster_token"),
     ({"runner_mode": "master", "master_bind_port": 70000}, "port"),
     ({"runner_mode": "worker", "worker_id": 5}, "worker_id"),
     ({"runner_mode": "worker", "cluster_token": 5}, "cluster_token"),
