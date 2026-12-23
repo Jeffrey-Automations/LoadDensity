@@ -249,6 +249,15 @@ def test_modbus_user_reads_and_writes_registers():
     assert "exception_code=2" in errors(attempts)[2]
 
 
+def _run_with_a_server(scenario):
+    """Run a scenario that starts a server itself: its address lookup needs a pool even if Locust was imported."""
+    async def run():
+        with usable_thread_pool(asyncio.get_running_loop()):
+            return await scenario()
+
+    return asyncio.run(run())
+
+
 def test_opcua_user_reads_writes_and_browses():
     asyncua = pytest.importorskip("asyncua")
 
@@ -268,11 +277,7 @@ def test_opcua_user_reads_writes_and_browses():
                 {"method": "read", "node_id": "ns=2;i=999"}, {"method": "disconnect"},
             ], host=f"opc.tcp://127.0.0.1:{port}/plant")
 
-    async def run_with_a_usable_pool():
-        with usable_thread_pool(asyncio.get_running_loop()):
-            return await run()
-
-    attempts = asyncio.run(run_with_a_usable_pool())
+    attempts = _run_with_a_server(run)
     assert errors(attempts)[:4] == [None] * 4
     assert sizes(attempts)[:3] == [1, 2, 2]
     assert sizes(attempts)[3] > 0
@@ -312,7 +317,7 @@ def test_coap_user_fails_on_an_error_code():
         finally:
             await server.shutdown()
 
-    attempts = asyncio.run(run())
+    attempts = _run_with_a_server(run)
     assert errors(attempts) == [None, None, "CoAP 4.04 Not Found"]
     assert sizes(attempts) == [4, 8, 0]
 
