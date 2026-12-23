@@ -23,5 +23,6 @@ def test_sessions_with_threads_work_in_a_process_without_locust():
 def test_sessions_with_threads_refuse_a_process_with_locust():
     pytest.importorskip("ldap3")
     pytest.importorskip("locust")
+    session = session_class("ldap_user")
     with pytest.raises(RuntimeError, match="in a process of its own"):
-        session_class("ldap_user").check_installed()
+        session.check_installed()

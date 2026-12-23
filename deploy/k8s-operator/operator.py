@@ -7,7 +7,7 @@ All of them belong to the resource, so deleting it deletes them. ``status.phase`
 
 Build the images, put their names into ``deployment.yaml`` and the resource, and install::
 
-    docker build -t registry.example.com/loaddensity:1 deploy/image
+    docker build -t registry.example.com/loaddensity:1 -f deploy/image/Dockerfile .
     docker build -t registry.example.com/loaddensity-operator:1 deploy/k8s-operator
     kubectl apply -f deploy/k8s-operator/crd.yaml -f deploy/k8s-operator/deployment.yaml
 """
@@ -59,7 +59,8 @@ def _job(name: str, role: str, spec: Mapping[str, Any]) -> Dict[str, Any]:
     workers = int(spec.get("workers", 1))
     pods = workers if role == "worker" else 1
     environment = {
-        "HOME": "/tmp",  # nosec B108: an emptyDir of the pod
+        "HOME": "/work",  # the root file system is read-only
+        "TMPDIR": "/work",
         "LOAD_DENSITY_RUNNER_MODE": role,
         "LOAD_DENSITY_MASTER_HOST": f"{name}-master",
         "LOAD_DENSITY_MASTER_PORT": str(_PORT),
@@ -82,7 +83,6 @@ def _job(name: str, role: str, spec: Mapping[str, Any]) -> Dict[str, Any]:
         "volumeMounts": [
             {"name": "action", "mountPath": "/etc/loaddensity", "readOnly": True},
             {"name": "work", "mountPath": "/work"},
-            {"name": "tmp", "mountPath": "/tmp"},  # nosec B108
         ],
     }
     if spec.get("imagePullPolicy"):
@@ -108,7 +108,6 @@ def _job(name: str, role: str, spec: Mapping[str, Any]) -> Dict[str, Any]:
                     "volumes": [
                         {"name": "action", "configMap": {"name": f"{name}-action"}},
                         {"name": "work", "emptyDir": {}},
-                        {"name": "tmp", "emptyDir": {}},
                     ],
                 },
             },

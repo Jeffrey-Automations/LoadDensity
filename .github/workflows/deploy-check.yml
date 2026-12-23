@@ -10,13 +10,15 @@ on:
     paths:
       - "deploy/**"
       - ".github/workflows/deploy-check.yml"
-      - "je_load_density/engine/entrypoints.py"
+      - "je_load_density/engine/**"
+      - "uv.lock"
   pull_request:
     branches: [dev, main]
     paths:
       - "deploy/**"
       - ".github/workflows/deploy-check.yml"
-      - "je_load_density/engine/entrypoints.py"
+      - "je_load_density/engine/**"
+      - "uv.lock"
 
 permissions:
   contents: read
@@ -90,22 +92,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Build the images, with this checkout in place of the released package
+      - name: Build the images
         run: |
-          python -m pip install --quiet --require-hashes --only-binary :all: -r .github/requirements/publish.txt
-          python -m build --wheel --no-isolation
-          docker build -t loaddensity:released deploy/image
-          docker run --rm loaddensity:released
-          docker build -t loaddensity:ci -f - dist <<'EOF'
-          FROM loaddensity:released
-          USER root
-          COPY *.whl /wheels/
-          RUN pip install --no-cache-dir --no-deps --force-reinstall /wheels/*.whl
-          USER 10001
-          EOF
+          docker build -t loaddensity:ci --build-arg EXTRAS=metrics,redis -f deploy/image/Dockerfile .
+          docker run --rm loaddensity:ci
           docker build -t loaddensity-operator:ci deploy/k8s-operator
       - name: Start a cluster with something to test
         run: |
@@ -126,7 +116,7 @@ jobs:
             deploy/k8s-operator/deployment.yaml > operator.yaml
           kubectl apply -f deploy/k8s-operator/crd.yaml -f operator.yaml
           kubectl rollout status deployment/loaddensity-operator -n loaddensity-system --timeout=120s
-          python - <<'PY' | kubectl apply -f -
+          python3 - <<'PY' | kubectl apply -f -
           import json, pathlib
           action = pathlib.Path("deploy/helm/loaddensity/ci/smoke.json").read_text().replace('"asyncio"', '"locust"')
           print(json.dumps({

@@ -36,8 +36,11 @@ spec:
           args: ["loaddensity", "run", "/etc/loaddensity/action.json"]
           workingDir: /work
           env:
+            # The root file system is read-only.
             - name: HOME
-              value: /tmp
+              value: /work
+            - name: TMPDIR
+              value: /work
             - name: LOAD_DENSITY_RUNNER_MODE
               value: {{ .role }}
             - name: LOAD_DENSITY_MASTER_HOST
@@ -67,8 +70,6 @@ spec:
               readOnly: true
             - name: work
               mountPath: /work
-            - name: tmp
-              mountPath: /tmp
       volumes:
         - name: action
           configMap:
@@ -80,6 +81,4 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
-        - name: tmp
-          emptyDir: {}
 {{- end }}

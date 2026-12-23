@@ -112,7 +112,8 @@ No image is published, so build one with the extras you need:
 
 .. code-block:: bash
 
-    docker build -t registry.example.com/loaddensity:1 --build-arg EXTRAS=redis,metrics deploy/image
+    docker build -t registry.example.com/loaddensity:1 --build-arg EXTRAS=redis,metrics \
+        -f deploy/image/Dockerfile .
     docker push registry.example.com/loaddensity:1
     kubectl create secret generic load-environment \
         --from-literal=LOAD_DENSITY_CLUSTER_TOKEN="$(openssl rand -hex 32)"

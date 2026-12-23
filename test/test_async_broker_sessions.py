@@ -367,8 +367,9 @@ def test_pulsar_delivers_what_arrives_after_a_consume_gave_up(monkeypatch):
 
 def test_pulsar_without_asyncio_consumers_names_the_upgrade(monkeypatch):
     _library(monkeypatch, "pulsar.asyncio", Client=_Pulsar)
+    session = session_class("pulsar_user")
     with pytest.raises(RuntimeError, match=r"too old .*je_load_density\[pulsar\]"):
-        session_class("pulsar_user").check_installed()
+        session.check_installed()
 
 
 class _CouchbaseCluster:
