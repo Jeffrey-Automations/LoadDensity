@@ -24,9 +24,9 @@ Load & Stress Automation Framework built on top of Locust.
 - `editors/` - VS Code, Chrome and JetBrains extensions
 - `deploy/` - Helm chart, k8s operator, Terraform, Grafana dashboard, CI templates
 - `load_density_driver/` - prebuilt driver
-- `scripts/` - `dev_release.py`, the release helper CI runs for the dev channel (standard library only)
+- `scripts/` - `dev_release.py`, the release helper CI runs (standard library only); `docs_reference.py`, which writes the reference pages of the manual from the code; `extras_matrix.py`, the matrix of the extras workflow
 - `test/` - pytest test suite; `test/test_doc_counts.py` fails when a count quoted in `README.md`, `CLAUDE.md` or `architecture.md` no longer matches the code
-- `docs/` - Sphinx documentation (`docs/updates/` is the update log, not built)
+- `docs/` - Sphinx documentation in `docs/source/`; `docs/reference/` holds the texts of its generated reference pages, `docs/updates/` is the update log (not built)
 
 ## Development Commands
 
@@ -154,7 +154,8 @@ Code must pass static analysis with no new issues introduced. Follow these rules
 
 - **README parity.** This repository ships `README.md` (English) alongside the translated `README/README_zh-CN.md` and `README/README_zh-TW.md`. All three must stay current with the code.
 - When a change alters anything user-facing — features, commands, CLI flags, install/setup steps, configuration, or requirements — update `README.md`, **both translated READMEs (`README/README_zh-CN.md`, `README/README_zh-TW.md`), and the Sphinx docs under `docs/source/`, all in the same commit**, keeping their section structure and content aligned. Each translation must reflect the English README's actual content, not merely share its headings.
-- Never update one language or `README.md` alone and leave the other languages or the docs stale. `test/test_doc_counts.py` catches counts in `README.md` that drift from the code, but it does not check the translations or the docs — keep the language variants and `docs/source/` in sync by hand.
+- Never update one language or `README.md` alone and leave the other languages or the docs stale. `test/test_doc_counts.py` catches counts in `README.md` that drift from the code. `test/test_docs_reference.py` checks that all languages have the same chapters, sections and code blocks, and that the commands, imports, examples and links in them work; whether the prose of a translation says the same is still checked by hand.
+- The command, user type and Python API reference pages are generated. Change their texts in `docs/reference/*.toml` and run `python scripts/docs_reference.py`; do not edit the pages.
 
 ## Stage commits, `progress.md`, `docs/updates/` and `architecture.md`
 

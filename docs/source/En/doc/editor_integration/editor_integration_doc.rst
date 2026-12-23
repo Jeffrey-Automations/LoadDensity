@@ -1,85 +1,110 @@
-Editor & CI Integration
-=======================
+Editors and CI
+==============
 
-Overview
---------
+LoadDensity checks action files while you write them, before you commit them, and in the CI job that runs them.
 
-LoadDensity ships a stack of small integrations so action JSON authors
-get the same feedback loop as application developers:
+GitHub Actions
+--------------
 
-* **Action JSON linter** — 5 rules (unknown LD_*, hardcoded URLs,
-  missing tasks, oversize bodies, invalid shape).
-* **JSON Schema export** — Draft 2020-12 schema enumerating every
-  registered ``LD_*`` command.
-* **LSP server** — completion + diagnostics over stdio.
-* **VS Code extension skeleton** — wraps the LSP for VS Code 1.91+.
-* **Composite GitHub Action** — install, lint, run, annotate.
-* **pre-commit hook** — lint every action JSON before commit.
+.. code-block:: yaml
 
-Linter
-------
+    name: load test
+    on: [workflow_dispatch]
+    jobs:
+      smoke:
+        runs-on: ubuntu-latest
+        steps:
+          - uses: actions/checkout@v7
+          - uses: Jeffrey-Automations/LoadDensity@v0.0.86
+            with:
+              action-file: load_tests/smoke.json
+              extras: http2
 
-.. code-block:: python
-
-    from je_load_density import lint_action, lint_action_file
-
-    findings = lint_action({"load_density": [["LD_typo"]]})
-    # [{'rule': 'unknown-command', 'severity': 'error', 'message': ...}]
-
-    file_findings = lint_action_file("actions/smoke.json")
-
-Rules:
+It installs Python and LoadDensity, checks the file, runs it, and marks failed requests on the job.
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 25 20 55
 
-   * - Rule
-     - Description
-   * - ``unknown-command``
-     - ``LD_*`` name not registered in the executor.
-   * - ``hardcoded-url``
-     - Bare ``http(s)://`` URL without a ``${...}`` placeholder.
-   * - ``missing-tasks``
-     - ``LD_start_test`` without a ``tasks`` key.
-   * - ``oversize-body``
-     - Request body > 1 MiB (likely a fixture mistake).
-   * - ``invalid-shape``
-     - Action document is not a list / ``{load_density: [...]}``.
+   * - Input
+     - Default
+     - Meaning
+   * - ``action-file``
+     - required
+     - The file to run
+   * - ``extras``
+     - none
+     - Extras to install, separated by commas
+   * - ``fail-on-error``
+     - ``true``
+     - Fail the job as soon as one request failed. With ``false`` only failed commands count, such as ``LD_assert_sla``.
+   * - ``python-version``
+     - 3.11
+     - Python to use
+   * - ``pip-install-extra``
+     - none
+     - More packages to install
 
-JSON Schema
------------
+Other CI systems
+----------------
 
-.. code-block:: python
-
-    from je_load_density import action_json_schema, export_schema
-
-    schema = action_json_schema()
-    export_schema("docs/reference/loaddensity-action-schema.json")
-
-Drop the resulting file into your IDE's JSON Schema configuration to
-get hover docs + auto-completion for ``LD_*`` command names.
-
-LSP server
-----------
+Everywhere else three lines do the same, and the exit code decides:
 
 .. code-block:: bash
 
-    python -m je_load_density.action_lsp   # or: loaddensity-lsp
+    pip install je_load_density
+    python -m je_load_density.tools.lint_files load_tests/smoke.json
+    loaddensity run load_tests/smoke.json
 
-Implements the LSP 3.17 subset needed for VS Code, JetBrains LSP, and
-Neovim:
+``LD_generate_junit_report`` writes results that Jenkins and GitLab show. ``deploy/ci`` holds templates for Argo,
+Buildkite, Drone, Spinnaker and Tekton.
 
-* ``initialize`` / ``initialized`` / ``shutdown`` / ``exit``
-* ``textDocument/didOpen`` / ``didChange`` (full document sync)
-* ``textDocument/publishDiagnostics`` (linter on every change)
-* ``textDocument/completion`` (every registered ``LD_*`` command)
+Before a commit
+---------------
 
-VS Code extension
------------------
+.. code-block:: yaml
 
-``editors/vscode/`` contains a minimal extension that launches the LSP
-over stdio.
+    # .pre-commit-config.yaml
+    repos:
+      - repo: https://github.com/Jeffrey-Automations/LoadDensity
+        rev: v0.0.86
+        hooks:
+          - id: loaddensity-lint
+            files: ^load_tests/.*\.json$
+
+What the check finds
+--------------------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 15 60
+
+   * - Rule
+     - Severity
+     - Finds
+   * - ``invalid-shape``
+     - error
+     - Files that are not a list of commands
+   * - ``unknown-command``
+     - error
+     - ``LD_...`` names that do not exist
+   * - ``missing-tasks``
+     - error
+     - ``LD_start_test`` without ``tasks``
+   * - ``hardcoded-url``
+     - warning
+     - Addresses written out in a task. Put the server into ``host`` or a variable, so that the file runs elsewhere too.
+   * - ``oversize-body``
+     - warning
+     - Request bodies over 1 MiB
+
+``lint_action_file("smoke.json")`` returns the same list in Python, and ``LD_format_action_file`` formats a file.
+
+Visual Studio Code
+------------------
+
+The extension in ``editors/vscode`` completes command names and shows the findings while you type. It is not in the
+marketplace, so build it once:
 
 .. code-block:: bash
 
@@ -88,47 +113,16 @@ over stdio.
     npm run package
     code --install-extension loaddensity-0.1.0.vsix
 
-Configuration keys:
+When LoadDensity is installed in a virtual environment, set ``loaddensity.python`` to the Python of that environment.
 
-* ``loaddensity.python`` — Python interpreter to launch the LSP.
-* ``loaddensity.lspArgs`` — args passed to the interpreter.
+JetBrains and others
+--------------------
 
-GitHub Action
--------------
+``editors/jetbrains`` holds a plugin with an entry that runs the open action file. Any editor that supports the Language
+Server Protocol can start ``loaddensity-lsp``.
 
-``action.yml`` at the repo root is a composite Action:
+For editors that know JSON Schema, write the schema to a file and assign it to your action files:
 
-.. code-block:: yaml
+.. code-block:: json
 
-    - uses: ./   # or: Integration-Automation/LoadDensity@v1
-      with:
-        action-file: actions/smoke.json
-        python-version: "3.11"
-        extras: "metrics,websocket"
-        fail-on-error: "true"
-
-Steps:
-
-#. Install the requested Python.
-#. ``pip install je_load_density[extras]``.
-#. Lint the action JSON; ``::error::`` lines on file path.
-#. Run the action JSON via the CLI.
-#. Emit per-failure GitHub annotations; fail the job when any failure
-   exists (if ``fail-on-error`` is ``true``).
-
-pre-commit hook
----------------
-
-``.pre-commit-hooks.yaml`` ships the ``loaddensity-lint`` hook:
-
-.. code-block:: yaml
-
-    - repo: https://github.com/Integration-Automation/LoadDensity
-      rev: v1.0.0
-      hooks:
-        - id: loaddensity-lint
-          files: '\.(json|action\.json)$'
-
-The hook calls ``python -m je_load_density.tools.lint_files`` against
-every staged path; missing files are silently skipped, error-severity
-findings fail the commit.
+    ["LD_export_schema", ["loaddensity-schema.json"]]

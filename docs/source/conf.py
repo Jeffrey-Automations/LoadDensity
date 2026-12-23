@@ -1,71 +1,44 @@
-# Configuration file for the Sphinx documentation builder.
-#
-# For the full list of built-in configuration values, see the documentation:
-# https://www.sphinx-doc.org/en/master/usage/configuration.html
+"""Settings for building the manual with Sphinx: https://www.sphinx-doc.org/en/master/usage/configuration.html"""
 
-import os
+import re
 import sys
+import tomllib
+from pathlib import Path
 
-sys.path.insert(0, os.path.abspath('.'))
-# Reach the repo root so ``import je_load_density`` works inside autodoc.
-sys.path.insert(0, os.path.abspath(os.path.join(os.pardir, os.pardir)))
+from docutils import nodes
 
-# -- Project information -----------------------------------------------------
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
-project = 'LoadDensity'
-project_copyright = '2022 ~ 2025, JE-Chen'
-author = 'JE-Chen'
-release = '0.0.65'
+project = "LoadDensity"
+author = "JE-Chen"
+project_copyright = "2021, JE-Chen"
+with (ROOT / "pyproject.toml").open("rb") as file:
+    release = tomllib.load(file)["project"]["version"]
 
-# -- General configuration ---------------------------------------------------
+extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon", "sphinxcontrib.mermaid"]
+autodoc_typehints_format = "short"
+# Locust patches the standard library when it is imported, which Sphinx does not need.
+autodoc_mock_imports = ["locust", "gevent"]
 
-extensions = [
-    "sphinx.ext.autodoc",
-    "sphinx.ext.autosummary",
-    "sphinx.ext.autosectionlabel",
-    "sphinx.ext.napoleon",
-    "sphinxcontrib.mermaid",
-]
+html_theme = "sphinx_rtd_theme"
+html_static_path = ["_static"]
+html_css_files = ["manual.css"]
+html_theme_options = {"navigation_depth": 2}
+# The HTML theme is always light, also for readers whose system is dark.
+mermaid_light_theme = mermaid_dark_theme = "neutral"
+mermaid_height = "auto"
 
-# Autosummary writes per-module reference pages on every build.
-autosummary_generate = True
-# autosectionlabel collides on common section titles repeated across
-# language manuals; prefix every label with the document path so
-# duplicates become unique.
-autosectionlabel_prefix_document = True
-autodoc_default_options = {
-    "members": True,
-    "undoc-members": False,
-    "show-inheritance": True,
-}
-# Autodoc imports the modules it documents; some carry soft deps
-# that aren't installed in the docs build environment, so silence them.
-autodoc_mock_imports = [
-    "locust",
-    "gevent",
-    "PySide6",
-    "defusedxml",
-    "websocket",
-    "grpc",
-    "paho",
-    "prometheus_client",
-    "opentelemetry",
-    "faker",
-    "mcp",
-]
+_CHINESE_LINE_BREAK = re.compile(r"(?<=[\u3000-\u9fff\uff00-\uffef])\n(?=[\u3000-\u9fff\uff00-\uffef])")
 
-mermaid_version = "10.9.0"
 
-templates_path = ['_templates']
-exclude_patterns = []
+def _join_chinese_lines(_app, doctree):
+    """Drop line breaks inside Chinese sentences, which browsers would show as spaces."""
+    for text in list(doctree.findall(nodes.Text)):
+        joined = _CHINESE_LINE_BREAK.sub("", text)
+        if joined != text and not isinstance(text.parent, nodes.FixedTextElement):
+            text.parent.replace(text, nodes.Text(joined))
 
-# -- Options for HTML output -------------------------------------------------
 
-html_theme = 'sphinx_rtd_theme'
-html_static_path = ['_static']
-
-html_theme_options = {
-    'navigation_depth': 4,
-    'collapse_navigation': False,
-    'titles_only': False,
-}
+def setup(app):
+    app.connect("doctree-read", _join_chinese_lines)

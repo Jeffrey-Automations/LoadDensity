@@ -1,81 +1,76 @@
-Assertions & Extractors
-=======================
+Assertions and extraction
+=========================
 
-Overview
---------
+``assertions`` check a response, and ``extract`` stores parts of it for later tasks. Both belong to HTTP tasks. The
+other user types have ``expect...`` fields, see :doc:`../user_types/user_type_reference`.
 
-HTTP and FastHttp tasks accept ``assertions`` and ``extract`` blocks
-that run under Locust's ``catch_response``. Failed assertions mark the
-request as a Locust failure and surface in every report.
+.. code-block:: json
+
+    {
+      "method": "post",
+      "request_url": "/login",
+      "json": {"email": "${csv.users.email}", "password": "${csv.users.password}"},
+      "assertions": [
+        {"type": "status_code", "value": 200},
+        {"type": "json_path", "path": "user.role", "value": "customer"}
+      ],
+      "extract": [
+        {"var": "token", "from": "json_path", "path": "data.token", "required": true}
+      ]
+    }
 
 Assertions
 ----------
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 20 30 50
 
    * - ``type``
-     - Behaviour
+     - Other fields
+     - Holds when
    * - ``status_code``
-     - ``int(response.status_code) == int(value)``.
+     - ``value``
+     - the status is ``value``
    * - ``contains``
-     - ``str(value) in response.text``.
+     - ``value``
+     - the body contains the text
    * - ``not_contains``
-     - ``str(value) not in response.text``.
+     - ``value``
+     - the body does not contain the text
    * - ``json_path``
-     - Resolves ``response.json()`` along ``path`` (dot-separated; list
-       indices supported) and compares to ``value``.
+     - ``path``, ``value``
+     - the value at ``path`` equals ``value``, including its type: ``1`` is not ``"1"``
    * - ``header``
-     - ``response.headers[name] == value``.
+     - ``name``, ``value``
+     - the header has exactly this value
 
-Example
-~~~~~~~
+A request fails at the first assertion that does not hold, and the report shows its message. Without a ``status_code``
+assertion, a status of 400 or more fails the request as well. To expect an error, name it:
+``{"type": "status_code", "value": 404}``.
 
-.. code-block:: json
+A ``path`` is a list of keys and positions with dots between them, such as ``data.items.0.id``. It is not JSONPath:
+wildcards and filters do not exist.
 
-    {
-      "method": "get",
-      "request_url": "${var.base}/health",
-      "assertions": [
-        {"type": "status_code", "value": 200},
-        {"type": "json_path", "path": "status", "value": "ok"},
-        {"type": "header", "name": "X-Service", "value": "checkout"}
-      ]
-    }
-
-Extractors
+Extraction
 ----------
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 20 80
 
+   * - Field
+     - Meaning
+   * - ``var``
+     - Name of the variable; later tasks use it as ``${var.name}``
    * - ``from``
-     - Source
-   * - ``json_path``
-     - Same dotted path syntax as the ``json_path`` assertion.
-   * - ``header``
-     - ``response.headers[name]``.
-   * - ``status_code``
-     - ``response.status_code``.
+     - ``json_path`` (default) with ``path``, ``header`` with ``name``, or ``status_code``
+   * - ``required``
+     - ``true`` fails the request when the response has no such value. Without it the variable keeps its old value.
+   * - ``scope``
+     - ``session`` stores a separate variable, ``${session.name}``. Default ``var``.
 
-Extracted values are written into the parameter resolver under the
-chosen ``var`` name; subsequent tasks reference them as ``${var.NAME}``.
+Use ``required`` for everything that later tasks depend on. Otherwise a login that stops returning a token shows up only
+as failures further down.
 
-A value the response does not hold leaves the variable as it was. With
-``"required": true`` on the extractor the request fails instead, on both engines.
-
-.. code-block:: json
-
-    {
-      "method": "post",
-      "request_url": "${var.base}/login",
-      "json": {"email": "u@example.com", "password": "secret"},
-      "extract": [
-        {"var": "auth_token", "from": "json_path", "path": "data.token"},
-        {"var": "request_id", "from": "header",    "name": "X-Request-Id"}
-      ]
-    }
-
-A status of 400 or more fails the request unless a ``status_code`` assertion expects it, on both engines.
+Limits for the whole test, such as "95 % within 500 ms", are :doc:`SLA rules <../sla/sla_doc>`.

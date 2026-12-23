@@ -1,32 +1,41 @@
-例外
+錯誤
 ====
 
-階層
-----
+在動作檔中，錯誤只會中止發生錯誤的那個命令。訊息會顯示出來，下一個命令繼續執行，最後命令列傳回錯誤碼。在 Python 中，函式會
+引發以下例外：
 
-::
+.. code-block:: text
 
-    Exception
-    └── LocustNotFoundException
-    └── LoadDensityTestException
-        ├── LoadDensityTestJsonException
-        ├── LoadDensityGenerateJsonReportException
-        ├── LoadDensityTestExecuteException
-        ├── LoadDensityAssertException
-        ├── LoadDensityHTMLException
-        ├── LoadDensityAddCommandException
-        ├── XMLException
-        │   └── XMLTypeException
-        └── CallbackExecutorException
+    LoadDensityTestException
+    ├── PreflightError                          a server cannot be reached before the test
+    ├── RunAbortedError                         the test was stopped
+    │   ├── CircuitOpenError                    ... by the failure budget
+    │   └── SlaBreachError                      ... by the SLA guard
+    ├── LoadDensityAssertException              assert_sla found a broken rule
+    ├── LoadDensityTestExecuteException         wrong action file or unknown command
+    ├── LoadDensityTestJsonException            the file is not valid JSON
+    ├── LoadDensityAddCommandException          add_command_to_executor got something that is not a function
+    ├── LoadDensityHTMLException                report without records
+    ├── LoadDensityGenerateJsonReportException  report without records
+    ├── XMLException, XMLTypeException          the XML helpers got wrong data
+    └── CallbackExecutorException               wrong use of the callback executor
 
-何時該攔截何者
---------------
+這些例外位於 ``je_load_density.utils.exception.exceptions``；``PreflightError``、``RunAbortedError`` 及其兩個子類別則可以從
+``je_load_density`` 匯入。
 
-* ``LoadDensityTestExecuteException`` — 動作 JSON 結構錯誤，或引用不存在的指令。攔截以呈現使用者輸入錯誤，不致掩蓋內部錯誤。
-* ``LoadDensityHTMLException`` / ``LoadDensityGenerateJsonReportException`` — 在沒有紀錄時呼叫報告產生器（記憶體 store 為空）。
-* ``LoadDensityAssertException`` — 預留給斷言層；目前 HTTP 斷言會經由 Locust 將 request 標為 fail 而非拋出。
-* ``XMLException`` / ``XMLTypeException`` — XML 格式錯誤或未預期 payload 結構。
-* ``CallbackExecutorException`` — callback executor 收到錯誤的 trigger 或 function。
-* ``LoadDensityAddCommandException`` — ``add_command_to_executor`` 收到非 callable。
+.. code-block:: python
 
-所有自訂例外皆繼承自 ``LoadDensityTestException``，攔截該類別即可達成全面錯誤處理。
+    from je_load_density import PreflightError, RunAbortedError, start_test
+
+    try:
+        start_test({"user": "http_user", "host": "https://api.example.com"}, preflight=True,
+                   tasks=[{"method": "get", "request_url": "/products"}])
+    except PreflightError as error:
+        print("not started:", error)
+    except RunAbortedError as error:
+        print("stopped early:", error)
+
+``CloudLaunchError`` 與 ``ClusterError`` 屬於 :doc:`../distributed/distributed_doc`。缺少額外套件時，錯誤訊息會提供
+``pip install`` 指令。
+
+請求失敗不是例外。它會記錄為失敗，使用者則繼續執行。

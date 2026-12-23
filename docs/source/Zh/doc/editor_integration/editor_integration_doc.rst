@@ -1,79 +1,109 @@
-編輯器與 CI 整合
-================
+編輯器與 CI
+===========
 
-概觀
-----
+LoadDensity 可以在撰寫時、提交前，以及執行測試的 CI 工作中檢查動作檔。
 
-LoadDensity 附帶一組整合工具,讓寫 action JSON 的人享有與 app 開發者
-同等的迴授:
+GitHub Actions
+--------------
 
-* **Action JSON linter** — 5 條規則(unknown LD_*、hardcoded URL、
-  missing tasks、oversize body、invalid shape)
-* **JSON Schema 匯出** — Draft 2020-12,列舉所有 ``LD_*`` 指令
-* **LSP server** — stdio 上的 completion + diagnostics
-* **VS Code 擴充套件骨架** — 包裝 LSP,VS Code 1.91+
-* **Composite GitHub Action** — install、lint、run、annotate
-* **pre-commit hook** — commit 前 lint 每個 action JSON
+.. code-block:: yaml
 
-Linter
-------
+    name: load test
+    on: [workflow_dispatch]
+    jobs:
+      smoke:
+        runs-on: ubuntu-latest
+        steps:
+          - uses: actions/checkout@v7
+          - uses: Jeffrey-Automations/LoadDensity@v0.0.86
+            with:
+              action-file: load_tests/smoke.json
+              extras: http2
 
-.. code-block:: python
-
-    from je_load_density import lint_action, lint_action_file
-
-    findings = lint_action({"load_density": [["LD_typo"]]})
-
-規則:
+它會安裝 Python 與 LoadDensity、檢查並執行檔案，並在工作上標示失敗的請求。
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 25 20 55
 
-   * - 規則
-     - 說明
-   * - ``unknown-command``
-     - ``LD_*`` 名稱未在 executor 註冊
-   * - ``hardcoded-url``
-     - 裸 ``http(s)://`` URL,未帶 ``${...}`` 佔位符
-   * - ``missing-tasks``
-     - ``LD_start_test`` 缺 ``tasks``
-   * - ``oversize-body``
-     - 請求 body > 1 MiB(通常是 fixture 弄錯)
-   * - ``invalid-shape``
-     - 動作文件非 list 或 ``{load_density: [...]}``
+   * - 輸入
+     - 預設
+     - 意義
+   * - ``action-file``
+     - 必填
+     - 要執行的檔案
+   * - ``extras``
+     - 無
+     - 要安裝的額外套件，以逗號分隔
+   * - ``fail-on-error``
+     - ``true``
+     - 只要有一筆請求失敗，工作就失敗。設為 ``false`` 時只計算失敗的命令，例如 ``LD_assert_sla``。
+   * - ``python-version``
+     - 3.11
+     - 使用的 Python 版本
+   * - ``pip-install-extra``
+     - 無
+     - 其他要安裝的套件
 
-JSON Schema
------------
+其他 CI 系統
+------------
 
-.. code-block:: python
-
-    from je_load_density import action_json_schema, export_schema
-
-    schema = action_json_schema()
-    export_schema("docs/reference/loaddensity-action-schema.json")
-
-把產出的檔案放到 IDE 的 JSON Schema 設定即可獲得 ``LD_*`` 指令名稱的
-hover 文件與自動補完。
-
-LSP server
-----------
+在其他系統上，以下三行就能達到相同效果，並以結束代碼判斷結果：
 
 .. code-block:: bash
 
-    python -m je_load_density.action_lsp   # 或: loaddensity-lsp
+    pip install je_load_density
+    python -m je_load_density.tools.lint_files load_tests/smoke.json
+    loaddensity run load_tests/smoke.json
 
-實作 LSP 3.17 子集,VS Code、JetBrains LSP、Neovim 皆可使用:
+``LD_generate_junit_report`` 會產生 Jenkins 與 GitLab 能顯示的結果。``deploy/ci`` 提供 Argo、Buildkite、Drone、Spinnaker
+與 Tekton 的範本。
 
-* ``initialize`` / ``initialized`` / ``shutdown`` / ``exit``
-* ``textDocument/didOpen`` / ``didChange``(整檔同步)
-* ``textDocument/publishDiagnostics``(每次變更跑 linter)
-* ``textDocument/completion``(所有 ``LD_*`` 指令)
+提交之前
+--------
 
-VS Code 擴充套件
-----------------
+.. code-block:: yaml
 
-``editors/vscode/`` 內含最小擴充套件,以 stdio 啟動 LSP:
+    # .pre-commit-config.yaml
+    repos:
+      - repo: https://github.com/Jeffrey-Automations/LoadDensity
+        rev: v0.0.86
+        hooks:
+          - id: loaddensity-lint
+            files: ^load_tests/.*\.json$
+
+檢查的內容
+----------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 15 60
+
+   * - 規則
+     - 嚴重程度
+     - 找出的問題
+   * - ``invalid-shape``
+     - 錯誤
+     - 內容不是命令清單的檔案
+   * - ``unknown-command``
+     - 錯誤
+     - 不存在的 ``LD_...`` 名稱
+   * - ``missing-tasks``
+     - 錯誤
+     - 沒有 ``tasks`` 的 ``LD_start_test``
+   * - ``hardcoded-url``
+     - 警告
+     - 直接寫在任務中的位址。請將伺服器放在 ``host`` 或變數中，讓檔案也能用在其他環境。
+   * - ``oversize-body``
+     - 警告
+     - 超過 1 MiB 的請求內容
+
+在 Python 中，``lint_action_file("smoke.json")`` 會傳回相同的清單；``LD_format_action_file`` 則可格式化檔案。
+
+Visual Studio Code
+------------------
+
+``editors/vscode`` 的擴充功能會補全命令名稱，並在輸入時顯示檢查結果。它沒有上架到市集，請自行建置一次：
 
 .. code-block:: bash
 
@@ -82,46 +112,16 @@ VS Code 擴充套件
     npm run package
     code --install-extension loaddensity-0.1.0.vsix
 
-設定鍵:
+LoadDensity 安裝在虛擬環境時，請將 ``loaddensity.python`` 設為該環境的 Python。
 
-* ``loaddensity.python`` — 啟動 LSP 的 Python 直譯器
-* ``loaddensity.lspArgs`` — 傳給直譯器的引數
+JetBrains 與其他編輯器
+----------------------
 
-GitHub Action
--------------
+``editors/jetbrains`` 提供外掛，可以執行目前開啟的動作檔。任何支援 Language Server Protocol 的編輯器都能啟動
+``loaddensity-lsp``。
 
-repo 根目錄的 ``action.yml`` 是 composite Action:
+支援 JSON Schema 的編輯器，可以將 schema 寫成檔案並套用到動作檔：
 
-.. code-block:: yaml
+.. code-block:: json
 
-    - uses: ./   # 或: Integration-Automation/LoadDensity@v1
-      with:
-        action-file: actions/smoke.json
-        python-version: "3.11"
-        extras: "metrics,websocket"
-        fail-on-error: "true"
-
-執行步驟:
-
-#. 安裝指定的 Python
-#. ``pip install je_load_density[extras]``
-#. lint action JSON,失敗以檔案路徑帶 ``::error::``
-#. 用 CLI 執行 action JSON
-#. 對每個失敗紀錄輸出 GitHub annotation;``fail-on-error=true``
-   時整個 job 視為失敗
-
-pre-commit hook
----------------
-
-``.pre-commit-hooks.yaml`` 提供 ``loaddensity-lint`` hook:
-
-.. code-block:: yaml
-
-    - repo: https://github.com/Integration-Automation/LoadDensity
-      rev: v1.0.0
-      hooks:
-        - id: loaddensity-lint
-          files: '\.(json|action\.json)$'
-
-hook 會對每個 staged 路徑呼叫 ``python -m je_load_density.tools.lint_files``;
-不存在的檔案會被靜默跳過,error 嚴重度的 finding 會讓 commit 失敗。
+    ["LD_export_schema", ["loaddensity-schema.json"]]

@@ -1,0 +1,54 @@
+# The groups of the Python API page. "areas" are packages below je_load_density; a public name belongs to the first
+# group that has its area. scripts/docs_reference.py writes the page from the names that je_load_density exports.
+
+[[groups]]
+title = "Running tests"
+areas = ["engine", "wrapper", "utils.executor", "utils.load_shapes", "utils.scenario", "utils.throttle"]
+
+[[groups]]
+title = "Test data and variables"
+areas = ["utils.parameterization", "utils.data"]
+
+[[groups]]
+title = "Logging in"
+areas = ["utils.auth"]
+
+[[groups]]
+title = "Records and saved runs"
+areas = ["utils.test_record", "utils.governance"]
+
+[[groups]]
+title = "Reports"
+areas = ["utils.generate_report", "utils.ci_annotations"]
+
+[[groups]]
+title = "Rules and comparisons"
+areas = ["utils.sla", "utils.regression", "utils.ai"]
+
+[[groups]]
+title = "Stopping and stressing"
+areas = ["utils.reliability", "utils.chaos", "utils.stub_server"]
+
+[[groups]]
+title = "Live page, metrics and notifications"
+areas = ["utils.dashboard", "utils.metrics", "utils.notifier"]
+
+[[groups]]
+title = "Import and record"
+areas = ["utils.recording", "utils.action_generator", "utils.graphql"]
+
+[[groups]]
+title = "Action files"
+areas = ["utils.json", "utils.linter", "utils.schema", "utils.file_process", "utils.project", "utils.callback"]
+
+[[groups]]
+title = "Several machines"
+areas = ["cloud", "utils.socket_server"]
+
+[[groups]]
+title = "Security checks"
+areas = ["utils.security"]
+
+[[groups]]
+title = "Looking into LoadDensity"
+areas = ["utils.dx"]

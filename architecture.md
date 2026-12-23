@@ -1,7 +1,7 @@
 # LoadDensity Architecture
 
 > Short overview for people and agents.
-> Last verified: 2026-10-11 against the reviewed dev-to-main release working tree.
+> Last verified: 2026-12-23 against `feat/expansion-2026-12`.
 
 ## 1. Purpose
 
@@ -42,7 +42,8 @@ persistence all read from that record.
 | `docker/`, `action.yml`, `.pre-commit-hooks.yaml`, `examples/` | docker-compose test stack, composite GitHub Action, pre-commit hook, sample actions and scripts |
 | `load_density_driver/` | Prebuilt driver (script plus Windows and Linux binaries) |
 | `scripts/dev_release.py` | Standard-library release helpers: both channels reuse PyPI-based next-version selection; the dev channel also checks changed wheels. Called by `ci-dev.yml` and `publish-pypi.yml` |
-| `test/`, `docs/source/` | pytest suite; Sphinx docs (`En/`, `Zh/`, `api/`) |
+| `scripts/docs_reference.py`, `docs/reference/` | Writes the reference pages of the manual (commands, user types, Python API) from the code and the TOML texts in `docs/reference/`. `--check` fails when a page is out of date |
+| `test/`, `docs/source/` | pytest suite; Sphinx manual with the same chapters in `En/` and `Zh/`, and the generated `api/python_api.rst`. `test/test_docs_reference.py` checks commands, imports, examples and links of the manual and the READMEs against the code |
 
 ## 3. Entry points and public interfaces
 
@@ -236,7 +237,7 @@ published APITestka next to this checkout's wheel and compares both projects' re
   the assertion types `json_path` (`path`), `header` (`name`), `contains` and `not_contains`, extractors with `var`,
   `from`, `scope: "session"` and `required: true`, and the placeholder `${session.NAME}`.
   Renaming any of these breaks APITestka silently; change its bridge in the same round.
-- **ActionCore (this repo depends on it)**: `je_action_core` (Integration-Automation/ActionCore) holds the executor,
+- **ActionCore (this repo depends on it)**: `je_action_core` (Jeffrey-Automations/ActionCore) holds the executor,
   registry, package manager, callback executor and action-file reading and writing. LoadDensity configures them as
   follows:
   - **executor**: document key `load_density`, `executor_list_error` for every bad list, `LegacyActionParser` with
@@ -319,4 +320,5 @@ implementation to locust_start.py while preserving the original registry/import 
   the record → report path, or a §6 contract (PyBreeze/TestPioneer invocation, `LoadDensityWidget`,
   monkey-patch handling, builtins policy) changes.
 - A CLAUDE.md section referenced in §7 is renamed or its rule changes.
+- A command, a user type or a name exported by `je_load_density` is added or changes: run `scripts/docs_reference.py`.
 - Refresh the "Last verified" line whenever this file is re-checked against HEAD.

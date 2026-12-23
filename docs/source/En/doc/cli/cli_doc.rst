@@ -1,112 +1,79 @@
-CLI (Command Line Interface)
-============================
+Command line
+============
 
-LoadDensity ships a subcommand-style CLI. Run
-``python -m je_load_density --help`` for the full surface.
+``pip install je_load_density`` adds the command ``loaddensity``. ``python -m je_load_density`` does the same.
 
-Subcommands
------------
+.. code-block:: bash
+
+    loaddensity run smoke.json
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 30 70
 
-   * - Subcommand
-     - Purpose
+   * - Command
+     - What it does
    * - ``run FILE``
-     - Execute one action JSON file.
-   * - ``run-dir DIR``
-     - Execute every ``.json`` in a directory.
-   * - ``run-str JSON``
-     - Execute an inline JSON string (Windows double-encoding handled
-       transparently).
-   * - ``init PATH``
-     - Scaffold a new project skeleton.
+     - Runs an action file in JSON
+   * - ``run-dir FOLDER``
+     - Runs all ``.json`` files of a folder, one after the other
+   * - ``run-str TEXT``
+     - Runs JSON given as text
+   * - ``init FOLDER``
+     - Creates a folder with an example to start from
+   * - ``bench URL``
+     - Measures one address without an action file
+   * - ``shell``
+     - Opens a Python prompt with the package loaded as ``ld``
    * - ``serve``
-     - Start the hardened TCP control socket server.
+     - Waits for action files sent over the network, see :doc:`../socket_server/socket_server_doc`
 
-``run``
--------
+``loaddensity COMMAND --help`` lists the options. Two more programs are installed: ``loaddensity-mcp``
+(:doc:`../mcp_claude/mcp_claude_doc`) and ``loaddensity-lsp`` (:doc:`../editor_integration/editor_integration_doc`).
 
-.. code-block:: bash
+Exit codes
+----------
 
-    python -m je_load_density run smoke.json
+``run``, ``run-dir`` and ``run-str`` end with 0 when every command of the file succeeded, and with another number when one
+failed. The commands after a failed one still run, so reports are written.
 
-Where ``smoke.json`` is::
+Failed requests alone do not count as a failure. Add ``LD_assert_sla`` to say how many are too many:
 
-    {"load_density": [
-      ["LD_start_test", {
-        "user_detail_dict": {"user": "fast_http_user"},
-        "user_count": 20, "spawn_rate": 10, "test_time": 30,
-        "tasks": [{"method": "get", "request_url": "https://httpbin.org/get"}]
-      }],
-      ["LD_generate_summary_report", {"report_name": "smoke"}]
-    ]}
+.. code-block:: json
 
-``run-dir``
------------
+    ["LD_assert_sla", {"rules": [{"type": "failure_rate", "value": 0.01}]}]
 
-Run every ``.json`` action file in a directory tree::
-
-    python -m je_load_density run-dir ./scenarios
-
-``run-str``
------------
-
-Inline JSON (handy for CI scripts)::
-
-    python -m je_load_density run-str '{"load_density":[["LD_summary",{}]]}'
-
-``init``
---------
-
-Scaffold a project at PATH::
-
-    python -m je_load_density init ./my_load_test
-
-``bench``
----------
-
-Benchmark one URL with the asyncio engine, without Locust::
-
-    python -m je_load_density bench https://api.example.com/health --users 10 --duration 10
-
-``--rps 100`` starts that many requests per second, however slowly the
-target answers. ``--users`` is then the most that may be busy at once, by
-default enough for answers that take one second; requests that found every
-user busy are reported on stderr and in ``arrivals.dropped``.
-
-It prints the summary as JSON. The target is checked first (host name,
-TCP, TLS); ``--no-preflight`` starts without that check. The exit code is
-1 when the target is unreachable or no request succeeded.
-
-``serve``
----------
-
-Start the control socket server. See
-:doc:`../socket_server/socket_server_doc` for protocol details.
+Measure one address
+-------------------
 
 .. code-block:: bash
 
-    python -m je_load_density serve \
-        --host 0.0.0.0 --port 9940 \
-        --framed --token "$LOAD_DENSITY_SOCKET_TOKEN" \
-        --tls-cert /etc/loaddensity/server.crt \
-        --tls-key /etc/loaddensity/server.key
+    loaddensity bench https://api.example.com/health --users 20 --duration 30
 
-Legacy flags
-------------
+The summary is printed as JSON. The exit code is 1 when the server cannot be reached or no request succeeded.
 
-The flat ``-e/-d/-c/--execute_str`` flags from previous releases are
-still accepted (suppressed in ``--help``) for backwards compatibility
-with tools such as PyBreeze. New scripts should use the subcommands.
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
 
-Smoke tests and failure exit codes
-----------------------------------
+   * - Option
+     - Meaning
+   * - ``--users``, ``--duration``
+     - How many users send requests, and for how many seconds
+   * - ``--rps``
+     - Start this many requests per second, however long the answers take. ``--users`` is then the most that may run at
+       once.
+   * - ``--method``, ``--body``
+     - HTTP method and request body
+   * - ``--http2``
+     - Use HTTP/2; needs the extra ``http2``
+   * - ``--max-in-flight``
+     - The most requests under way at once
+   * - ``--no-preflight``
+     - Start without checking first that the server can be reached
 
-``run``, ``run-dir``, ``run-str`` and legacy execute flags return a nonzero exit code when an action (including an SLA gate) fails. Actions in a file still run in order and produce their usual reports. The Python executor return format is preserved. Base installation includes httpx for the native async benchmark; HTTP/2 needs the ``http2`` extra.
+Log
+---
 
-Run ``python -m unittest discover -s test/smoke -p "test_*.py"`` from a checkout. The stdlib harness starts a separate local HTTP server and subprocesses to verify real Locust/async requests, summary/JSON/JUnit files, SQLite, SLA failures, dashboard JSON/SSE and MCP initialization. Docker runs the same harness outside the source tree against an installed wheel.
-
-
-The reusable extras workflow tests an installed checkout wheel in Docker: every declared extra on Python 3.12 and base on 3.11/3.14 for pull requests; all supported Python minors for scheduled runs. Missing capabilities fail rather than skip. Separate Compose health checks exercise Redis/MQTT adapters and a local SQLite query. The etcd extra uses etcd3gw without downgrading protobuf; existing step formats and legacy etcd3 installations remain supported.
+Warnings appear on the screen. Everything else goes to ``~/.je_load_density/logs/LoadDensity.log``; set
+``LOAD_DENSITY_LOG_FILE`` for another place. Passwords and tokens are masked.

@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-32 | 2026-12-23 | Rebuild the manual and the READMEs | #docs #test #done | [2026-12](2026-12.md) |
 | U-20261223-31 | 2026-12-23 | The GitHub Action annotated nothing, and the browser recorder saved unusable bodies | #bugfix #ci #recording | [2026-12](2026-12.md) |
 | U-20261223-30 | 2026-12-23 | Notifiers and exporters needed their secrets in the action file | #bugfix #security #executor | [2026-12](2026-12.md) |
 | U-20261223-29 | 2026-12-23 | Kubernetes deployments never formed a cluster, and a Locust master saw no records | #feature #bugfix #distributed #deploy #ci | [2026-12](2026-12.md) |
@@ -182,7 +183,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 33 |
+| [2026-12.md](2026-12.md) | 2026-12 | 34 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

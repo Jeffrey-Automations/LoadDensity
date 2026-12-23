@@ -363,7 +363,7 @@ grpc_user
    * - ``metadata``
      - 中繼資料，可為對應或成對清單。
    * - ``rpc``
-     - 哪一端使用串流：``unary``（預設）、``server_stream``、``client_stream`` 或 ``bidi_stream``。
+     - 哪一端使用串流：``unary``\ （預設）、``server_stream``、``client_stream`` 或 ``bidi_stream``。
 
 .. code-block:: json
 
@@ -743,7 +743,7 @@ zmq_user
    * - ``endpoint``
      - 位址，例如 ``tcp://127.0.0.1:5555``。
    * - ``socket_type``
-     - ``REQ``（預設）、``PUSH``、``SUB`` 等。
+     - ``REQ``\ （預設）、``PUSH``、``SUB`` 等。
    * - ``bind``
      - 改為繫結而不是連線。
    * - ``payload``
@@ -1991,7 +1991,7 @@ socket_user
    * - 欄位
      - 說明
    * - ``protocol``
-     - ``tcp``（預設）或 ``udp``，取代 ``method``。
+     - ``tcp``\ （預設）或 ``udp``，取代 ``method``。
    * - ``target``
      - 伺服器的 ``host:port``。
    * - ``host``

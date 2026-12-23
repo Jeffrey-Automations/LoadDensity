@@ -1,7 +1,7 @@
 """Write the reference pages of the manual from the code and the texts in ``docs/reference``.
 
-The code says which user types, methods, fields and commands exist, what is required and what the defaults
-are. The TOML files say what they mean, in English and in Traditional Chinese. A text without a counterpart
+The code says which user types, methods, fields, commands and Python names exist, what is required and what the
+defaults are. The TOML files say what they mean, in English and in Traditional Chinese. A text without a counterpart
 in the code, or the other way round, ends the script with an error.
 
     python scripts/docs_reference.py            write the pages
@@ -293,8 +293,57 @@ def _parameter(parameter: inspect.Parameter) -> str:
     return f"``{parameter.name}={parameter.default!r}``"
 
 
+class ApiPage:
+    """The Python names that ``je_load_density`` exports; Sphinx adds their signatures and docstrings."""
+
+    path = ROOT / "docs" / "source" / "api" / "python_api.rst"
+
+    def __init__(self) -> None:
+        import je_load_density
+
+        self._package = je_load_density
+        self.groups = _load("python_api.toml")["groups"]
+        self.names: dict[str, list[str]] = {group["title"]: [] for group in self.groups}
+        for name in sorted(je_load_density.__all__, key=str.lower):
+            module = _module_of(getattr(je_load_density, name), name)
+            if module.startswith("je_load_density."):  # TaskSet and task are Locust's
+                self.names[self._group_of(module)].append(name)
+
+    def _group_of(self, module: str) -> str:
+        area = module.removeprefix("je_load_density.") + "."
+        for group in self.groups:
+            if any(area.startswith(f"{prefix}.") for prefix in group["areas"]):
+                return group["title"]
+        raise TextMismatchError(f"python_api.toml has no group for {module}")
+
+    def render(self) -> str:
+        """Return the page."""
+        lines = [_GENERATED, "", *_heading("Python API", "="),
+                 "Everything here can be imported from ``je_load_density``. ``TaskSet``, ``SequentialTaskSet`` and "
+                 "``task`` can too; they are Locust's.", "", ".. currentmodule:: je_load_density", ""]
+        for title, names in self.names.items():
+            lines += _heading(title, "-")
+            for name in names:
+                value = getattr(self._package, name)
+                if inspect.isclass(value):
+                    lines += [f".. autoclass:: {name}", "   :members:", ""]
+                else:
+                    lines += [f".. {'autofunction' if inspect.isroutine(value) else 'autodata'}:: {name}", ""]
+        return "\n".join(lines).rstrip() + "\n"
+
+
+def _module_of(value: Any, name: str) -> str:
+    """Return the module that defines an exported name; an object such as ``executor`` has the one of its class."""
+    module = getattr(value, "__module__", None) or type(value).__module__
+    if not isinstance(module, str):
+        raise TextMismatchError(f"{name} has no module")
+    return module
+
+
 def pages() -> Iterator[tuple[Path, str]]:
     """Yield the path and the content of every reference page."""
+    api = ApiPage()
+    yield api.path, api.render()
     for page in (UserTypePage(), CommandPage()):
         for number, language in enumerate(LANGUAGES):
             yield ROOT / "docs" / "source" / language / "doc" / page.path, page.render(number)

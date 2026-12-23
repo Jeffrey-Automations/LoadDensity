@@ -1,80 +1,62 @@
-MCP Server (for Claude)
-=======================
+AI assistants (MCP)
+===================
 
-Overview
---------
-
-LoadDensity ships a `Model Context Protocol
-<https://modelcontextprotocol.io/>`_ server that exposes the framework
-as a set of MCP tools. With it, Claude (Desktop, Code, or any MCP
-client) can drive load tests, generate reports, import HAR files, and
-inspect persisted runs without leaving the chat.
-
-Install
--------
+LoadDensity is also a server for the `Model Context Protocol <https://modelcontextprotocol.io/>`_. Claude and other
+assistants that speak it can then write and run tests and read the results. No extra package is needed.
 
 .. code-block:: bash
 
-    pip install je_load_density
+    claude mcp add loaddensity -- loaddensity-mcp
 
-The server speaks MCP (JSON-RPC 2.0, one message per line) over stdio
-itself, so it needs no ``mcp`` SDK. The ``[mcp]`` extra is empty and only
-kept so old install commands still work.
-
-Run the server
---------------
-
-.. code-block:: bash
-
-    python -m je_load_density.mcp_server
-
-The server speaks MCP over stdio. Wire it into the client of your
-choice (Claude Desktop ``claude_desktop_config.json``, Claude Code,
-etc.):
+That is the command for Claude Code. Other programs take a configuration such as this one:
 
 .. code-block:: json
 
     {
       "mcpServers": {
         "loaddensity": {
-          "command": "python",
-          "args": ["-m", "je_load_density.mcp_server"]
+          "command": "loaddensity-mcp",
+          "env": {"JE_LOAD_DENSITY_MCP_ROOT": "/home/me/load-tests"}
         }
       }
     }
 
-Exposed tools
--------------
+Then ask, for example: "Run 20 users against https://staging.example.com/health for 30 seconds and show me the slowest
+requests."
+
+Which files it may use
+----------------------
+
+The server reads and writes files only below ``JE_LOAD_DENSITY_MCP_ROOT``, or below the folder it was started in. Action
+files that the assistant runs are ordinary action files, and their commands are not limited to that folder. Have your
+program ask before it calls ``run_test`` and ``run_action_json``, because they send real load.
+
+Tools
+-----
+
+All names start with ``load_density.``.
 
 .. list-table::
    :header-rows: 1
    :widths: 35 65
 
    * - Tool
-     - Purpose
-   * - ``load_density.run_test``
-     - Run a Locust-backed load test (HTTP / WS / gRPC / MQTT / Socket).
-   * - ``load_density.run_action_json``
-     - Execute an action JSON document.
-   * - ``load_density.create_project``
-     - Scaffold a project skeleton at PATH.
-   * - ``load_density.list_executor_commands``
-     - List every ``LD_*`` command registered in the executor.
-   * - ``load_density.import_har``
-     - Convert a HAR file into a runnable action JSON.
-   * - ``load_density.generate_reports``
-     - Emit any combination of HTML / JSON / XML / CSV / JUnit / summary.
-   * - ``load_density.summary``
-     - Return aggregated stats (totals, per-name p50/p90/p95/p99).
-   * - ``load_density.persist_records``
-     - Save the current records into a SQLite database.
-   * - ``load_density.list_runs``
-     - List recent persisted runs.
-   * - ``load_density.fetch_run``
-     - Fetch records belonging to a saved run.
-   * - ``load_density.clear_records``
-     - Drop in-memory records before a new run.
-   * - ``load_density.generate_from_openapi``
-     - Build a runnable action JSON from an OpenAPI spec.
-   * - ``load_density.generate_from_curls``
-     - Build a runnable action JSON from a list of cURL commands.
+     - What it does
+   * - ``run_test``
+     - Runs one test
+   * - ``run_action_json``
+     - Runs an action file given as JSON
+   * - ``list_executor_commands``
+     - Lists all ``LD_...`` commands
+   * - ``create_project``
+     - Creates a folder with an example
+   * - ``import_har``, ``generate_from_openapi``, ``generate_from_curls``
+     - Turn a recording, an OpenAPI file or curl commands into an action file
+   * - ``summary``
+     - Returns totals and percentiles of the last test
+   * - ``generate_reports``
+     - Writes reports
+   * - ``persist_records``, ``list_runs``, ``fetch_run``
+     - Save a run and read saved runs
+   * - ``clear_records``
+     - Forgets the records before a new test

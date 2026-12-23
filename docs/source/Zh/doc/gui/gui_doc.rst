@@ -76,7 +76,7 @@
 
     from je_load_density.gui.main_widget import LoadDensityWidget
 
-    widget = LoadDensityWidget()            # 深色，除非使用者選過佈景主題
+    widget = LoadDensityWidget()            # dark, unless the user picked a theme
     widget = LoadDensityWidget(default_theme="light")
 
 外層視窗關閉前，請呼叫 ``widget.shutdown()``。它會取消進行中的測試並等待行程結束；
