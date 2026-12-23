@@ -163,7 +163,7 @@ direct `create_env` callers own `cleanup_env`. Lifecycle callbacks are
 or canonical worker-record aggregation are exposed.
 
 CLI execution retains legacy flags and Python executor return shapes, but now returns a nonzero process exit code after failed actions/SLA gates. `test/smoke` runs real HTTP/report/dashboard/MCP checks in subprocesses against source or an installed wheel. Native async HTTP benchmarking requires base httpx; the `http2` extra adds HTTP/2 support.
-CI derives its Docker installation matrix from declared extras, runs isolated installed-wheel capabilities and smoke checks, and gates publishing on the reusable extras workflow. Compose probes measure Redis/MQTT adapter calls after health checks, and run the asyncio engine's sessions against real brokers and stores (`test/smoke/async_service_probe.py`). The etcd adapter prefers etcd3gw (v3 HTTP gateway) while retaining legacy etcd3 support; this avoids incompatible generated protobuf code in the old extra.
+CI derives its Docker installation matrix from declared extras, runs isolated installed-wheel capabilities and smoke checks, and gates publishing on the reusable extras workflow. Compose probes measure Redis, MQTT, SQLite and Couchbase adapter calls after health checks, and run the asyncio engine's sessions against real brokers and stores (`test/smoke/async_service_probe.py`). The etcd adapter prefers etcd3gw (v3 HTTP gateway) while retaining legacy etcd3 support; this avoids incompatible generated protobuf code in the old extra.
 
 Canonical persistence exports `persist_canonical_records(database_path, context)` and `fetch_canonical_records(database_path, run_id)` from `utils.test_record.sqlite_persistence`. Versioned tables are separate from legacy runs; transaction rollback, run-scoped JSON-aware retry conflicts and read-time schema/identity validation preserve the shared contract.
 
@@ -188,6 +188,8 @@ Locust. `utils/reliability/worker_policy.py` holds the worker options and states
 A process in which Locust was imported has greenlets for threads, so asyncio's thread pool never runs there.
 The asyncio engine then does the pool's work, such as host name lookups, inline (`engine/thread_pool.py`) and calls
 exporters in place. Client libraries with Python threads of their own are refused there (`needs_threads`).
+Load Locust through `load_locust()` (`utils/load_shapes/locust_loader.py`), never with a first `import locust`: gevent
+replaces `ssl.SSLContext` then, and modules such as urllib3 that already hold the old class have to be given the new one.
 
 Exporters and run guards subscribe to `utils/metrics/request_events.py`, not to `locust.events`.
 `publish_hook.py` forwards every Locust environment's requests to it and the asyncio engine publishes through

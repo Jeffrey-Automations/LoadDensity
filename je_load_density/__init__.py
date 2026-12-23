@@ -313,6 +313,8 @@ _MODULE_UTILS_PARAMETERIZATION = "je_load_density.utils.parameterization"
 _MODULE_UTILS_DASHBOARD_LIVE_DASHBOARD = "je_load_density.utils.dashboard.live_dashboard"
 _MODULE_UTILS_METRICS = "je_load_density.utils.metrics"
 _MODULE_UTILS_CHAOS_TOXIPROXY = "je_load_density.utils.chaos.toxiproxy"
+_MODULE_CREATE_LOCUST_ENV = "je_load_density.wrapper.create_locust_env.create_locust_env"
+_MODULE_REQUEST_HOOK = "je_load_density.wrapper.event.request_hook"
 
 _EXPORTS = {
     "AsyncRunHandle": ("je_load_density.engine.asyncio_engine", "AsyncRunHandle"),
@@ -382,7 +384,7 @@ _EXPORTS = {
     "craft_expired_token": (_MODULE_UTILS_SECURITY_JWT_ATTACKS, "craft_expired_token"),
     "craft_jwt_attack_pack": (_MODULE_UTILS_SECURITY_JWT_ATTACKS, "craft_attack_pack"),
     "craft_kid_traversal_token": (_MODULE_UTILS_SECURITY_JWT_ATTACKS, "craft_kid_traversal_token"),
-    "create_env": ("je_load_density.wrapper.create_locust_env.create_locust_env", "create_env"),
+    "create_env": (_MODULE_CREATE_LOCUST_ENV, "create_env"),
     "create_project_dir": ("je_load_density.utils.project.create_project_structure", "create_project_dir"),
     "curl_to_task": ("je_load_density.utils.recording.curl_importer", "curl_to_task"),
     "decode_jwt": ("je_load_density.utils.auth.jwt_signer", "decode_jwt"),
@@ -490,7 +492,7 @@ _EXPORTS = {
     "post_teams_summary": ("je_load_density.utils.notifier.teams", "post_teams_summary"),
     "postman_to_action_json": (_MODULE_UTILS_RECORDING_POSTMAN_IMPORTER, "postman_to_action_json"),
     "postman_to_tasks": (_MODULE_UTILS_RECORDING_POSTMAN_IMPORTER, "postman_to_tasks"),
-    "prepare_env": ("je_load_density.wrapper.create_locust_env.create_locust_env", "prepare_env"),
+    "prepare_env": (_MODULE_CREATE_LOCUST_ENV, "prepare_env"),
     "probe_rate_limit": ("je_load_density.utils.security.rate_limit_probe", "probe_rate_limit"),
     "profile_call": ("je_load_density.utils.dx.profiler", "profile_call"),
     "read_action_json": ("je_load_density.utils.json.json_file.json_file", "read_action_json"),
@@ -509,7 +511,7 @@ _EXPORTS = {
     "register_variables": (_MODULE_UTILS_PARAMETERIZATION, "register_variables"),
     "render_prompt_text": ("je_load_density.utils.ai.root_cause", "render_prompt_text"),
     "render_ssrf_tasks": (_MODULE_UTILS_SECURITY_SSRF_CHECKS, "render_ssrf_tasks"),
-    "request_hook": ("je_load_density.wrapper.event.request_hook", "request_hook"),
+    "request_hook": (_MODULE_REQUEST_HOOK, "request_hook"),
     "reset_all_jars": (_MODULE_UTILS_SCENARIO_COOKIE_JAR, "reset_all_jars"),
     "reset_throttles": (_MODULE_UTILS_THROTTLE_RPS_THROTTLE, "reset_throttles"),
     "reset_user_jar": (_MODULE_UTILS_SCENARIO_COOKIE_JAR, "reset_user_jar"),
@@ -847,16 +849,26 @@ __all__ = [
 ]
 
 
+# The modules above that import Locust.
+_LOCUST_MODULES = frozenset({
+    "locust",
+    _MODULE_CREATE_LOCUST_ENV,
+    _MODULE_REQUEST_HOOK,
+})
+
+
 def __getattr__(name: str):
     target = _EXPORTS.get(name)
     if target is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     module, attribute = target
+    if module in _LOCUST_MODULES:
+        importlib.import_module("je_load_density.utils.load_shapes.locust_loader").load_locust()
     # Security audit: Only targets from the fixed _EXPORTS map reach this import; unknown names raise before import.
     # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import
     value = getattr(importlib.import_module(module), attribute)
     if module == "locust":
-        importlib.import_module("je_load_density.wrapper.event.request_hook")
+        importlib.import_module(_MODULE_REQUEST_HOOK)
     globals()[name] = value
     return value
 

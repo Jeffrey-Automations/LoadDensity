@@ -57,6 +57,14 @@ CHECKS = [
         ({"method": "produce", "topic": "probe", "payload": "three"}, 5),
         ({"method": "consume", "topic": "probe", "max_messages": 2, "timeout_ms": 5000}, 8),
     ]),
+    ("couchbase_user", "couchbase://couchbase", {"user": "probe", "password": "probe-password", "timeout": 20}, [
+        ({"method": "upsert", "key": "async", "value": {"x": 1}}, 8),
+        ({"method": "get", "key": "async"}, 8),
+        ({"method": "remove", "key": "async"}, 0),
+        ({"method": "get", "key": "async"}, FAILS),
+        ({"method": "upsert", "key": "async", "value": {"x": 12}}, 9),  # a missing document does not end the session
+        ({"method": "connect", "password": "wrong-password", "timeout": 5}, FAILS),
+    ]),
 ]
 
 
