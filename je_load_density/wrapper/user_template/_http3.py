@@ -54,7 +54,16 @@ class _H3Client:
         super().__init__(*args, **kwargs)
         self._http = self.aioquic.H3Connection(self._quic)
         self._responses: Dict[int, H3Response] = {}
-        self.lost = False
+        self._terminated = False
+
+    @property
+    def lost(self) -> bool:
+        """Tell whether the connection takes no more requests.
+
+        aioquic reports the end only after a pause in which late packets may arrive, so ask it as well
+        (``is_closing`` exists since aioquic 1.10).
+        """
+        return self._terminated or getattr(self._quic, "is_closing", lambda: False)()
 
     async def request(self, headers: List[Tuple[bytes, bytes]], body: bytes) -> H3Response:
         """Send one request and wait until its response stream ends."""
@@ -76,7 +85,7 @@ class _H3Client:
     def quic_event_received(self, event: Any) -> None:
         """Hand the event to the responses that wait for it."""
         if isinstance(event, self.aioquic.ConnectionTerminated):
-            self.lost = True
+            self._terminated = True
             for response in self._responses.values():
                 response.fail(f"the HTTP/3 connection ended: {event.reason_phrase or event.error_code}")
         elif isinstance(event, self.aioquic.StreamReset) and event.stream_id in self._responses:

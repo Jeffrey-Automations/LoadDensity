@@ -287,7 +287,9 @@ def test_http3_keeps_its_connection_until_the_server_ends_it(tmp_path):
                     {"request_url": "/three", "headers": {"x-status": 503}, "expect_status": 200})]
                 assert len(connections) == 1
                 connections[0].close()
-                await asyncio.sleep(0.1)
+                client = next(iter(session._client.values()))[1]
+                while not client.lost:
+                    await asyncio.sleep(0.01)
                 attempts.append(await session.measure({"request_url": "/four"}))
             return attempts, await measure("http3_user", [{"request_url": "/one"}], host=host)
         finally:
