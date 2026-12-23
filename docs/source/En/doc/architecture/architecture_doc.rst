@@ -114,7 +114,7 @@ User dispatch
       KEY -- "sql_user" --> SQ["SqlUserWrapper"]
       KEY -- "redis_user" --> R["RedisUserWrapper"]
       KEY -- "mongo_user" --> MO["MongoUserWrapper"]
-      FH & H & AH & WS & SS & G & M & K & S & SQ & R & MO --> SC["scenario_runner<br/>(sequence / weighted / conditional)"]
+      FH & H & AH & WS & SS & G & M & K & S & SQ & R & MO --> SC["scenario_runner<br/>(sequence / weighted / conditional / fsm)"]
       SC --> RX["request_executor.execute_task"]
 
 Module map

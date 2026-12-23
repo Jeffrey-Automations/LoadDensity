@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261223-08 | 2026-12-23 | Scenario state machine, and one scenario driver for all users | #done #scenarios #reliability #14 | [2026-12](2026-12.md) |
 | U-20261223-07 | 2026-12-23 | Mix several kinds of users in one test | #done #users #locust #17 | [2026-12](2026-12.md) |
 | U-20261223-06 | 2026-12-23 | Arrival-rate load and bench --rps | #done #engine #cli #36 | [2026-12](2026-12.md) |
 | U-20261223-05 | 2026-12-23 | Check targets before a test starts | #done #reliability #cli #20 | [2026-12](2026-12.md) |
@@ -158,7 +159,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 9 |
+| [2026-12.md](2026-12.md) | 2026-12 | 10 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

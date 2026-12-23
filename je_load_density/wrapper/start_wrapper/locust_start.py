@@ -120,6 +120,7 @@ from je_load_density.wrapper.user_template.redis_user_template import (
     RedisUserWrapper,
     set_wrapper_redis_user,
 )
+from je_load_density.wrapper.user_template.scenario_runner import check_scenario
 from je_load_density.wrapper.user_template.sftp_user_template import (
     SftpUserWrapper,
     set_wrapper_sftp_user,
@@ -263,6 +264,7 @@ def _user_classes(user_detail: Dict[str, Any], options: Dict[str, Any]) -> List[
     user = _USER_REGISTRY.get(user_type)
     if user is None:
         raise ValueError(f"Unsupported user type: {user_type}")
+    check_scenario(options.get("tasks"))
     host = user_detail.get("host") or user_detail.get("base_url")
     user["init"](user_detail, **({"host": host, **options} if host else options))
     return [user["actually_user"]]

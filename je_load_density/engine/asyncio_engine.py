@@ -19,6 +19,7 @@ from je_load_density.utils.parameterization import (
     use_resolver,
 )
 from je_load_density.utils.reliability.run_control import controlled_run
+from je_load_density.utils.scenario.fsm import FsmRunner, StepResult
 from je_load_density.wrapper.user_template.scenario_runner import _condition_passes, _pick_weighted
 
 _OPTIONS = frozenset(
@@ -342,14 +343,23 @@ class AsyncRunHandle:
 
     async def _journey(self, pool) -> None:
         tasks = self.payload["tasks"]
+        if self.payload["mode"] == "fsm":
+            walk = FsmRunner(tasks).begin(self.payload["max_steps"])
+            while walk.task is not None and not self.worker_stop_requested():
+                walk.advance((await self._step(pool, walk.task)).value)
+            return
         if self.payload["mode"] == "weighted":
             chosen = _pick_weighted(tasks)
             tasks = [] if chosen is None else [chosen]
         for task in tasks:
             if self.worker_stop_requested():
                 return
-            if _condition_passes(task):
-                await execute_step(pool, task, self)
+            await self._step(pool, task)
+
+    async def _step(self, pool, task: dict) -> StepResult:
+        if not _condition_passes(task):
+            return StepResult.SKIPPED
+        return StepResult.SUCCESS if await execute_step(pool, task, self) else StepResult.FAILURE
 
 
 async def run_async_load(

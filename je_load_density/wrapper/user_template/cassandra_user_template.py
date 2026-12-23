@@ -22,7 +22,7 @@ from je_load_density.utils.parameterization import (
     register_variables,
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
-from je_load_density.wrapper.user_template._common import fire_request_event
+from je_load_density.wrapper.user_template._common import fire_request_event, run_template_tasks
 
 
 def set_wrapper_cassandra_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
@@ -105,14 +105,4 @@ class CassandraUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.get_user("cassandra_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("cassandra_user", self._do_step)

@@ -10,9 +10,11 @@ import asyncio
 import json
 import socket
 import time
-from typing import Any, Coroutine, Dict, Optional, TypeVar
+from typing import Any, Callable, Coroutine, Dict, Optional, TypeVar
 
+from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
+from je_load_density.wrapper.user_template.scenario_runner import run_steps
 
 T = TypeVar("T")
 
@@ -86,6 +88,19 @@ def fire_request_event(
         response=None,
         start_time=request_start_epoch(start),
     )
+
+
+def run_template_tasks(proxy_key: str, execute: Callable[[Dict[str, Any]], None]) -> None:
+    """Run one pass of the scenario configured for a user type; ``execute`` performs one task."""
+    proxy_user = locust_wrapper_proxy.get_user(proxy_key)
+    if not proxy_user or not proxy_user.tasks:
+        return
+    raw_tasks = proxy_user.tasks
+    listed = raw_tasks.get("tasks") if isinstance(raw_tasks, dict) else raw_tasks
+    if not isinstance(listed, list):
+        load_density_logger.warning(f"{proxy_key}.tasks must be a list")
+        return
+    run_steps(raw_tasks, execute)
 
 
 def default_host(proxy_key: str, fallback: Any) -> Any:

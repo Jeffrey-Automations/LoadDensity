@@ -134,7 +134,7 @@ Master 在開始 ramp 前會等待 ``expected_workers`` 個 worker 註冊完成�
 Locust 會修改所處直譯器；之後執行原生 I/O 請用獨立行程，CLI bench
 及桌面 supervisor 均提供此隔離。
 支援請求參數、body、header、cookie、auth、redirect、五種 HTTP 斷言、
-三種擷取、獨立使用者 session、sequence／weighted／conditional、重試、
+三種擷取、獨立使用者 session、四種情境模式、重試、
 非同步 think time／token bucket、ramp 及 stages／spike／soak。
 每位使用者重用 TLS／proxy client，憑證不修改其他使用者的 trust context。
 自訂 SSLContext 請直接配置憑證並省略 cert／client_cert。

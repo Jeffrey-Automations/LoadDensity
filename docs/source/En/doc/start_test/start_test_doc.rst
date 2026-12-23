@@ -152,7 +152,7 @@ the desktop supervisor provide this isolation.
 
 Native HTTP supports request parameters/body/headers/cookies/auth/redirects,
 all five HTTP assertions and three extractor kinds, independent user sessions,
-sequence/weighted/conditional scenarios, retry, asynchronous think time/token
+all four scenario modes, retry, asynchronous think time/token
 buckets, ramp and stages/spike/soak shapes. Client TLS/proxy settings are reused
 per user. Certificates never modify another user's trust context. If supplying
 an SSLContext, configure its certificate directly and omit cert/client_cert.

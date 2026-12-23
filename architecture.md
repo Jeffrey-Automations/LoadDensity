@@ -123,7 +123,8 @@ MCP `load_density.list_executor_commands` tool all read the `LD_*` names from `e
   1. `wrapper/proxy/user/<proto>_user_proxy.py` with a proxy class exposing `configure(user_detail_dict, tasks=…, **kwargs)`.
   2. Register it in `LocustUserProxy.user_dict` (`wrapper/proxy/proxy_user.py`).
   3. `wrapper/user_template/<proto>_user_template.py` with `set_wrapper_<proto>_user` and `<Proto>UserWrapper`.
-     Import the client library lazily. Fire events through `_common.fire_request_event` or subclass
+     Import the client library lazily. Run the tasks with `_common.run_template_tasks`, which applies
+     scenario modes, pacing and retries. Fire events through `_common.fire_request_event` or subclass
      `_protocol_base.ProtocolUserBase`. `host` and `connection` given to the setter are defaults for
      the steps, and a value named in the step wins: read them with `_common.default_host` and
      `_common.with_connection_defaults` (`ProtocolUserBase` already merges `connection`). A template
@@ -164,6 +165,11 @@ CLI execution retains legacy flags and Python executor return shapes, but now re
 CI derives its Docker installation matrix from declared extras, runs isolated installed-wheel capabilities and smoke checks, and gates publishing on the reusable extras workflow. Compose probes measure Redis/MQTT adapter calls after health checks. The etcd adapter prefers etcd3gw (v3 HTTP gateway) while retaining legacy etcd3 support; this avoids incompatible generated protobuf code in the old extra.
 
 Canonical persistence exports `persist_canonical_records(database_path, context)` and `fetch_canonical_records(database_path, run_id)` from `utils.test_record.sqlite_persistence`. Versioned tables are separate from legacy runs; transaction rollback, run-scoped JSON-aware retry conflicts and read-time schema/identity validation preserve the shared contract.
+
+`run_steps` (`wrapper/user_template/scenario_runner.py`) runs one pass of a scenario for every Locust user type; the
+asyncio engine has its own awaiting version in `asyncio_engine._journey`. Both use `utils/scenario/fsm.py`. Locust
+clients report failures instead of raising, so `run_steps` learns a step's outcome from the request event, through
+`wrapper/event/step_outcome.py`.
 
 Exporters and run guards subscribe to `utils/metrics/request_events.py`, not to `locust.events`.
 `publish_hook.py` forwards every Locust environment's requests to it and the asyncio engine publishes through

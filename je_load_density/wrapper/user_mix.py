@@ -7,6 +7,7 @@ from locust import User
 
 from je_load_density.utils.parameterization import register_csv_sources, register_db_sources, register_variables
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
+from je_load_density.wrapper.user_template.scenario_runner import check_scenario
 
 _SHARED_ONLY = frozenset({"variables", "csv_sources", "db_sources"})
 
@@ -46,6 +47,7 @@ def _user_class(index: int, entry: Mapping[str, Any], registry: Mapping[str, Map
     user_type = entry["user"]
     settings = type(locust_wrapper_proxy.user_dict[user_type])()
     options = {key: value for key, value in entry.items() if key not in {"user", "weight"}}
+    check_scenario(options.get("tasks", defaults.get("tasks")))
     with locust_wrapper_proxy.select(user_type, settings):
         base = registry[user_type]["init"]({"user": user_type}, **{**defaults, **options})
 

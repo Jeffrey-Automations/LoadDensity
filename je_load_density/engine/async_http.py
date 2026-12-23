@@ -167,22 +167,25 @@ def _classify_native_error(error: BaseException) -> str:
     return classify_error(error)
 
 
-async def execute_step(pool: UserClientPool, raw_task: dict, run) -> None:
+async def execute_step(pool: UserClientPool, raw_task: dict, run) -> bool:
+    """Send one task's request, with its retries, and return whether the last attempt passed."""
     # Resolve once, keeping CSV/DB rows and idempotency values stable across retries.
     task = parameter_resolver.resolve(raw_task)
     throttle = task.get("throttle")
     policy = retry_policy(task["retry"]) if "retry" in task else None
     attempt_number = 0
+    passed = False
     while not run.worker_stop_requested():
         if throttle:
             await run.throttle(throttle).acquire()
         async with run.semaphore:
             if run.worker_stop_requested():
-                return
+                return passed
             attempt = await measure(pool, task, run.base_url)
         record_attempt(attempt, run)
+        passed = attempt.error is None
         if run.worker_stop_requested():
-            return
+            return passed
         attempt_number += 1
         if attempt.error is None or policy is None:
             break
@@ -192,3 +195,4 @@ async def execute_step(pool: UserClientPool, raw_task: dict, run) -> None:
         await asyncio.sleep(decision.delay_seconds)
     if not run.worker_stop_requested():
         await asyncio.sleep(_think_time_seconds(task.get("think_time")))
+    return passed

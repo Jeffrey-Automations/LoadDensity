@@ -80,7 +80,7 @@ LoadDensity(`je_load_density`)從 Locust 封裝起家,逐步成長為完整的�
 - **一個 executor,41 種 user type。** HTTP、FastHttp、**Async HTTP/2 (httpx)**、HTTP/3、WebSocket、SSE、gRPC(unary 與 server/client/bidi 串流)、MQTT、原生 TCP/UDP、SQL(SQLAlchemy)、Redis、Kafka、**MongoDB**,以及更多協定(AMQP、NATS、Pulsar、Cassandra、Elasticsearch、Modbus、OPC-UA、LDAP、SNMP、SMTP/IMAP、FTP/SFTP 等)— 全部透過同一個 `LD_start_test` 指令,以 `user_detail_dict["user"]` 這個 key 派發。
 - **動作 JSON 即契約。** 每個指令都經由 `Executor.event_dict` 解析;不論是手寫、由 HAR 匯入產生、透過控制 socket 傳送,還是由 MCP 工具驅動,動作列表都是同一套。
 - **參數解析器處處可用。** `${var.NAME}`、`${env.NAME}`、`${csv.SOURCE.COL}`、`${db.SOURCE.COL}`、`${faker.method}`,以及內建的 `${uuid()}`、`${now()}`、`${randint(min,max)}` 輔助函式;從某個回應擷取的值,可以餵給下一個 task 的 URL、header、body 或斷言。
-- **無需 Python 的情境流程。** 把 task 宣告成 `sequence`(預設)、`weighted` 或帶 `run_if` / `skip_if` 判斷式的 `conditional`;per-task 的 `think_time`、`throttle.rps` 與 `retry`(`{transient, flaky, permanent}` 預算)不必寫等待迴圈就能控制節奏與韌性。
+- **無需 Python 的情境流程。** 把 task 宣告成 `sequence`(預設)、`weighted`、帶 `run_if` / `skip_if` 判斷式的 `conditional`,或狀態機 `fsm`;per-task 的 `think_time`、`throttle.rps` 與 `retry`(`{transient, flaky, permanent}` 預算)不必寫等待迴圈就能控制節奏與韌性。
 - **內建 load shapes。** `load_shape="stages"|"spike"|"soak"` 搭配 JSON `shape_config` — 不需要 Locust subclass。`"arrival_rate"` 在目標變慢時仍維持請求速率(asyncio 引擎)。
 - **生產等級的可靠度。** 自適應重試(指數退避 + 抖動 + 每種錯誤類別各自的預算)、會停止失敗測試的滑動視窗失敗預算 / circuit breaker 與執行中 SLA guard、帶硬性逾時 watchdog 的 process supervisor、in-process 網路條件模擬(latency / jitter / loss)。
 - **SLA gate + 回歸 diff。** 當 latency / failure-rate / request-count 規則破線時,`LD_assert_sla` 會讓 CI 失敗;`LD_diff_runs` 比對兩個持久化到 SQLite 的 run,並標出超過容忍範圍的 per-name 回歸。
@@ -239,7 +239,7 @@ flowchart TB
   KEY -- "grpc_user" --> G["GrpcUserWrapper<br/>(grpcio + importlib lookup)"]
   KEY -- "mqtt_user" --> M["MqttUserWrapper<br/>(paho-mqtt)"]
   KEY -- "socket_user" --> S["SocketUserWrapper<br/>(stdlib TCP / UDP)"]
-  FH & H & WS & G & M & S --> SC["scenario_runner<br/>(sequence / weighted / conditional)"]
+  FH & H & WS & G & M & S --> SC["scenario_runner<br/>(sequence / weighted / conditional / fsm)"]
   SC --> RX["request_executor.execute_task"]
 ```
 
@@ -592,8 +592,24 @@ HTTP、FastHTTP 與 Locust HTTPX 使用者各自保存獨立的變數及 session
 | `sequence` | 每個 tick 依序執行每個 task(預設) |
 | `weighted` | 每個 tick 依 `weight` 挑一個 task |
 | `conditional` | 使用對參數解析器求值的 `run_if` / `skip_if` 判斷式 |
+| `fsm` | 依每一步的結果,沿著 `transitions` 在狀態間移動 |
 
 判斷式:`bool`、`"${var.x}"`、`{"equals": [a,b]}`、`{"not_equals": [a,b]}`、`{"in": [needle, haystack]}`、`{"truthy": value}`。
+
+狀態機從第一個 task 開始。每一步的結果(`success`、`failure`,或因判斷式未執行的 `skipped`,都沒有對應時用
+`default`)決定下一個狀態,也可以是同一個狀態。遇到沒有對應轉移的狀態、某狀態已造訪 `max_visits` 次,或執行了
+`max_steps`(預設 100)步時,流程結束:
+
+```json
+{"mode": "fsm", "max_steps": 50, "tasks": [
+  {"state": "login", "method": "post", "request_url": "/login", "max_visits": 3,
+   "transitions": {"success": "browse", "failure": "login"}},
+  {"state": "browse", "method": "get", "request_url": "/products",
+   "transitions": {"success": "checkout"}},
+  {"state": "checkout", "method": "post", "request_url": "/checkout"}]}
+```
+
+模式、判斷式、`think_time`、`throttle` 與 `retry` 適用於每種使用者類型與兩種引擎。
 
 ## 斷言與擷取
 
@@ -1167,7 +1183,7 @@ diagnostics。以 `npm install && npm run package` 建置,再安裝
 
 於 2026-05 擴充加入。每一個都延遲匯入,且只需要它自己的 extra。
 
-- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 與 `LD_start_test` 可選原生 HTTP 執行，預設仍是 Locust；現有 event loop 可用 `await run_async_load(...)`。支援請求參數、五種 HTTP 斷言、擷取、各使用者獨立 cookie／session、sequence／weighted／conditional、重試、think time、token bucket、ramp 與 stages／spike／soak。HTTP 4xx／5xx 計為失敗，除非明確的 status-code 斷言通過。請求前拒絕不支援的協定、分散式模式與無效設定。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消會關閉 client 與 task，不計為目標失敗。每次回傳獨立的 `summary` 可供 SLA 評估，既有全域報告紀錄與選用 canonical 格式仍保留。`requests` 仍表示成功次數，`summary.totals.requests` 是所有量測次數。完整協定與分散式對等仍列待辦。`bench` 子指令包裝了它:
+- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 與 `LD_start_test` 可選原生 HTTP 執行，預設仍是 Locust；現有 event loop 可用 `await run_async_load(...)`。支援請求參數、五種 HTTP 斷言、擷取、各使用者獨立 cookie／session、四種情境模式、重試、think time、token bucket、ramp 與 stages／spike／soak。HTTP 4xx／5xx 計為失敗，除非明確的 status-code 斷言通過。請求前拒絕不支援的協定、分散式模式與無效設定。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消會關閉 client 與 task，不計為目標失敗。每次回傳獨立的 `summary` 可供 SLA 評估，既有全域報告紀錄與選用 canonical 格式仍保留。`requests` 仍表示成功次數，`summary.totals.requests` 是所有量測次數。完整協定與分散式對等仍列待辦。`bench` 子指令包裝了它:
 
   ```bash
   python -m je_load_density bench https://api.example.com/health --users 10 --duration 10

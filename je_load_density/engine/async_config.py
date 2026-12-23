@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from je_load_density.utils.load_shapes.shapes import _soak_tick, _spike_tick, _stages_tick
-from je_load_density.wrapper.user_template.scenario_runner import _coerce_tasks_payload
+from je_load_density.wrapper.user_template.scenario_runner import _coerce_tasks_payload, check_scenario
 
 _TASK_FIELDS = frozenset(
     {
@@ -37,6 +37,9 @@ _TASK_FIELDS = frozenset(
         "throttle",
         "step_id",
         "scenario_id",
+        "state",
+        "transitions",
+        "max_visits",
     }
 )
 _ASSERTIONS = frozenset({"status_code", "contains", "not_contains", "json_path", "header"})
@@ -174,14 +177,13 @@ def validate_tasks(raw_tasks: Any) -> dict:
     if not isinstance(raw_tasks, (list, dict)):
         raise ValueError("tasks must be a list or scenario mapping")
     if isinstance(raw_tasks, dict) and "tasks" in raw_tasks:
-        if set(raw_tasks) - {"mode", "tasks"}:
+        if set(raw_tasks) - {"mode", "tasks", "max_steps"}:
             raise ValueError("Unsupported scenario configuration")
         _validate_task_items(raw_tasks["tasks"])
     else:
         _validate_task_items(raw_tasks)
+    check_scenario(raw_tasks)
     payload = _coerce_tasks_payload(raw_tasks)
-    if payload["mode"] not in {"sequence", "weighted", "conditional"}:
-        raise ValueError("Native scenarios support sequence, weighted and conditional")
     if not payload["tasks"]:
         raise ValueError("At least one HTTP task is required")
     for task in payload["tasks"]:

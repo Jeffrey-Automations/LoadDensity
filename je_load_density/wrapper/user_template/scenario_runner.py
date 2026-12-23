@@ -1,14 +1,19 @@
 import secrets
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.utils.parameterization import parameter_resolver
+from je_load_density.utils.scenario.fsm import DEFAULT_MAX_STEPS, FsmRunner, StepResult, check_fsm
 from je_load_density.utils.throttle.rps_throttle import get_throttle
+from je_load_density.wrapper.event.step_outcome import StepOutcome, watch_step
 from je_load_density.wrapper.user_template.request_executor import (
     _normalise_tasks,
     execute_task,
 )
+
+
+SCENARIO_MODES = frozenset({"sequence", "weighted", "conditional", "fsm"})
 
 
 def _think_time_seconds(value: Any) -> float:
@@ -53,13 +58,13 @@ def _apply_think_time(task: Dict[str, Any]) -> None:
 def _coerce_tasks_payload(raw_tasks: Any) -> Dict[str, Any]:
     """
     Accept the new dict form with mode and tasks, or a bare list/dict.
-    Returns {"mode": "sequence|weighted|conditional", "tasks": [...]}.
+    Returns {"mode": "sequence|weighted|conditional|fsm", "tasks": [...], "max_steps": int}.
     """
     if isinstance(raw_tasks, dict) and "tasks" in raw_tasks and isinstance(raw_tasks.get("tasks"), (list, dict)):
         mode = str(raw_tasks.get("mode", "sequence")).lower()
         tasks = _normalise_tasks(raw_tasks.get("tasks"))
-        return {"mode": mode, "tasks": tasks}
-    return {"mode": "sequence", "tasks": _normalise_tasks(raw_tasks)}
+        return {"mode": mode, "tasks": tasks, "max_steps": raw_tasks.get("max_steps", DEFAULT_MAX_STEPS)}
+    return {"mode": "sequence", "tasks": _normalise_tasks(raw_tasks), "max_steps": DEFAULT_MAX_STEPS}
 
 
 def _condition_passes(task: Dict[str, Any]) -> bool:
@@ -142,23 +147,36 @@ def _pick_weighted(tasks: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     return tasks[-1]
 
 
-def run_scenario(method_map: Dict[str, Any], raw_tasks: Any) -> None:
+def check_scenario(raw_tasks: Any) -> None:
+    """Raise ``ValueError`` for a scenario that could not run as written."""
+    if not isinstance(raw_tasks, dict) or "tasks" not in raw_tasks:
+        return
     payload = _coerce_tasks_payload(raw_tasks)
-    mode = payload["mode"]
+    if payload["mode"] not in SCENARIO_MODES:
+        raise ValueError(f"Unknown scenario mode {payload['mode']!r}; choose from {', '.join(sorted(SCENARIO_MODES))}")
+    if payload["mode"] == "fsm":
+        check_fsm(payload["tasks"], payload["max_steps"])
+
+
+def run_scenario(method_map: Dict[str, Any], raw_tasks: Any) -> None:
+    """Run one pass of a scenario of HTTP tasks."""
+    run_steps(raw_tasks, lambda task: execute_task(method_map, task))
+
+
+def run_steps(raw_tasks: Any, execute: Callable[[Dict[str, Any]], Any]) -> None:
+    """Run one pass of a scenario; ``execute`` performs a task and fires its request event."""
+    payload = _coerce_tasks_payload(raw_tasks)
     tasks = payload["tasks"]
-    if not tasks:
+    if payload["mode"] == "fsm":
+        journey = FsmRunner(tasks).begin(payload["max_steps"])
+        while journey.task is not None:
+            journey.advance(_run_step(execute, journey.task).value)
         return
-
-    if mode == "weighted":
+    if payload["mode"] == "weighted" and tasks:
         chosen = _pick_weighted(tasks)
-        if chosen and _condition_passes(chosen):
-            _safe_execute(method_map, chosen)
-        return
-
+        tasks = [] if chosen is None else [chosen]
     for task in tasks:
-        if not _condition_passes(task):
-            continue
-        _safe_execute(method_map, task)
+        _run_step(execute, task)
 
 
 def _apply_network_conditioner(task: Dict[str, Any]) -> None:
@@ -170,10 +188,19 @@ def _apply_network_conditioner(task: Dict[str, Any]) -> None:
         conditioner.apply(task)
 
 
-def _execute_with_optional_retry(method_map: Dict[str, Any], task: Dict[str, Any]) -> None:
+def _attempt(execute: Callable[[Dict[str, Any]], Any], task: Dict[str, Any], step: StepOutcome) -> None:
+    """Execute a task once and raise the error its request reported."""
+    step.error = None
+    execute(task)
+    if step.error is not None:
+        raise step.error
+
+
+def _execute_with_optional_retry(execute: Callable[[Dict[str, Any]], Any], task: Dict[str, Any],
+                                 step: StepOutcome) -> None:
     policy_config = task.get("retry")
     if not isinstance(policy_config, dict):
-        execute_task(method_map, task)
+        _attempt(execute, task, step)
         return
     from je_load_density.utils.reliability.adaptive_retry import (
         AdaptiveRetryPolicy,
@@ -188,14 +215,22 @@ def _execute_with_optional_retry(method_map: Dict[str, Any], task: Dict[str, Any
         backoff_factor=float(policy_config.get("backoff_factor", 2.0)),
         jitter=float(policy_config.get("jitter", 0.25)),
     )
-    run_with_retry(lambda: execute_task(method_map, task), policy=policy)
+    # Resolve once: a retry repeats the same request instead of moving on to the next CSV row.
+    resolved = parameter_resolver.resolve(task)
+    run_with_retry(lambda: _attempt(execute, resolved, step), policy=policy)
 
 
-def _safe_execute(method_map: Dict[str, Any], task: Dict[str, Any]) -> None:
+def _run_step(execute: Callable[[Dict[str, Any]], Any], task: Dict[str, Any]) -> StepResult:
+    if not _condition_passes(task):
+        return StepResult.SKIPPED
     _apply_throttle(task)
-    try:
-        _apply_network_conditioner(task)
-        _execute_with_optional_retry(method_map, task)
-    except Exception as error:
-        load_density_logger.error(f"scenario step failed: {error!r}")
+    with watch_step() as step:
+        try:
+            _apply_network_conditioner(task)
+            _execute_with_optional_retry(execute, task, step)
+        except Exception as error:
+            if error is not step.error:
+                load_density_logger.error(f"scenario step failed: {error!r}")
+                step.error = error
     _apply_think_time(task)
+    return StepResult.SUCCESS if step.error is None else StepResult.FAILURE

@@ -24,7 +24,7 @@ from je_load_density.utils.parameterization import (
     use_resolver,
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
-from je_load_density.wrapper.user_template._common import request_start_epoch
+from je_load_density.wrapper.user_template._common import request_start_epoch, run_template_tasks
 from je_load_density.wrapper.user_template.request_executor import _apply_extractors
 
 
@@ -129,14 +129,5 @@ class AsyncHttpUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.get_user("async_http_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        with use_resolver(self._parameter_resolver):
+            run_template_tasks("async_http_user", self._do_step)
