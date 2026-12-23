@@ -294,24 +294,37 @@ def test_kafka_keeps_a_producer_and_a_consumer_per_topic(monkeypatch):
 
 
 class _Pulsar:
-    """A client with one queue per topic."""
+    """A client with one topic. As in the library, a message goes to the oldest ``receive``, cancelled or not."""
 
     made = []
 
     def __init__(self, url):
-        self.url, self.queues, self.log = url, {}, []
+        self.url, self.messages, self.receivers, self.log = url, [], [], []
         self.made.append(self)
+
+    def _deliver(self):
+        while self.messages and self.receivers:
+            content, receiver = self.messages.pop(0), self.receivers.pop(0)
+            if not receiver.done():
+                receiver.set_result(types.SimpleNamespace(data=lambda content=content: content))
 
     async def create_producer(self, topic):
         self.log.append(("producer", topic))
-        return types.SimpleNamespace(send=self.queues.setdefault(topic, asyncio.Queue()).put)
+
+        async def send(content):
+            self.messages.append(content)
+            self._deliver()
+
+        return types.SimpleNamespace(send=send)
 
     async def subscribe(self, topic, name):
         self.log.append(("consumer", topic, name))
 
         async def receive():
-            content = await self.queues.setdefault(topic, asyncio.Queue()).get()
-            return types.SimpleNamespace(data=lambda: content)
+            self.receivers.append(asyncio.get_running_loop().create_future())
+            receiver = self.receivers[-1]
+            self._deliver()
+            return await receiver
 
         async def acknowledge(message):
             self.log.append(("acknowledged", message.data()))
@@ -337,6 +350,19 @@ def test_pulsar_keeps_producers_and_consumers(monkeypatch):
     assert [client.url for client in _Pulsar.made] == ["pulsar://broker:6650"]
     assert _Pulsar.made[0].log == [("producer", "t"), ("consumer", "t", "default"), ("acknowledged", b"one"),
                                    ("acknowledged", b"three"), ("closed",)]
+
+
+def test_pulsar_delivers_what_arrives_after_a_consume_gave_up(monkeypatch):
+    _library(monkeypatch, "pulsar.asyncio", Client=_Pulsar, Consumer=object)
+    attempts = run(measure("pulsar_user", [
+        {"method": "consume", "topic": "t", "timeout_ms": 20},
+        {"method": "consume", "topic": "t", "timeout_ms": 5000, "timeout": 0.02},
+        {"method": "produce", "topic": "t", "payload": "one"},
+        {"method": "produce", "topic": "t", "payload": "three"},
+        {"method": "consume", "topic": "t", "max_messages": 2},
+    ]))
+    assert [index for index, error in enumerate(errors(attempts)) if error] == [0, 1]
+    assert sizes(attempts)[-1] == len("one") + len("three")
 
 
 def test_pulsar_without_asyncio_consumers_names_the_upgrade(monkeypatch):

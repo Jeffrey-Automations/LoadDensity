@@ -1,5 +1,6 @@
 """Thrift, LDAP, Cassandra and Couchbase."""
 
+import math
 from collections.abc import Mapping
 from typing import Any
 
@@ -52,7 +53,8 @@ class LdapSession(ThreadedSession):
 
     async def open(self, step: Mapping[str, Any]) -> Any:
         """Connect and, unless ``auto_bind`` is false, sign in."""
-        library, seconds = self.load_library(), float(step.get("timeout", self.default_timeout))
+        library = self.load_library()
+        seconds = math.ceil(float(step.get("timeout", self.default_timeout)))  # outside Windows ldap3 takes no fraction
 
         def connect() -> Any:
             server = library.Server(step.get("host") or self.host, connect_timeout=seconds)

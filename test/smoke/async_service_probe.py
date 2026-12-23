@@ -29,7 +29,7 @@ CHECKS = [
         ({"method": "publish", "subject": "probe", "payload": "two"}, 3),
     ]),
     ("amqp_user", "amqp://probe:probe@rabbitmq:5672/%2F", {"confirm": True}, [
-        ({"method": "declare_queue", "queue": "jobs"}, 0),
+        ({"method": "declare_queue", "queue": "jobs", "durable": True}, 0),
         ({"method": "publish", "routing_key": "jobs", "body": "one"}, 3),
         ({"method": "publish", "routing_key": "jobs", "body": "three"}, 5),
         ({"method": "consume", "queue": "jobs", "max_messages": 5}, 8),

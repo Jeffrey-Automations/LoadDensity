@@ -210,6 +210,7 @@ class PulsarSession(ClientSession):
         super().__init__(host, connection)
         self._producers: dict[str, Any] = {}
         self._consumers: dict[tuple[str, str], Any] = {}
+        self._waiting: dict[tuple[str, str], asyncio.Future] = {}
 
     def build(self, step: Mapping[str, Any]) -> Any:
         """Create the client; it connects with the first topic."""
@@ -218,6 +219,9 @@ class PulsarSession(ClientSession):
     async def shut(self, client: Any) -> None:
         """Close the client with its producers and consumers."""
         self._producers, self._consumers = {}, {}
+        for waiting in self._waiting.values():
+            waiting.cancel()
+        self._waiting = {}
         await client.close()
 
     async def do_produce(self, step: Mapping[str, Any]) -> int:
@@ -233,13 +237,29 @@ class PulsarSession(ClientSession):
         key, client = (step["topic"], step.get("subscription", "default")), await self.client(step)
         if key not in self._consumers:
             self._consumers[key] = await client.subscribe(*key)
-        consumer, total = self._consumers[key], 0
+        consumer, limit, total = self._consumers[key], int(step.get("timeout_ms", 1000)), 0
         for _ in range(int(step.get("max_messages", 1))):
-            async with asyncio.timeout(int(step.get("timeout_ms", 1000)) / 1000):
-                message = await consumer.receive()
+            message = await self._receive(key, limit)
             total += len(message.data())
             await consumer.acknowledge(message)
         return total
+
+    async def _receive(self, key: tuple[str, str], limit: int) -> Any:
+        """Wait ``limit`` ms for a message. The library cannot take back a request for one, so the next step awaits
+        the same request; a second one would find that the first has swallowed the message.
+        """
+        if key not in self._waiting:
+            self._waiting[key] = asyncio.ensure_future(self._consumers[key].receive())
+        try:
+            async with asyncio.timeout(limit / 1000):
+                message = await asyncio.shield(self._waiting[key])
+        except TimeoutError as error:
+            raise TimeoutError(f"no message within {limit} ms") from error
+        except Exception:
+            del self._waiting[key]
+            raise
+        del self._waiting[key]
+        return message
 
 
 class ZmqSession(ClientSession):

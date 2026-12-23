@@ -23,10 +23,8 @@ def canary_verdict(
 
     Returns ``{"verdict": "promote"|"rollback", "reasons": [...], "diff": {...}}``.
     """
-    sla_findings = evaluate_sla(sla_rules, summary=candidate_summary)
-    reasons: List[str] = []
-    if sla_findings:
-        reasons.extend(f"SLA: {item['rule']}" for item in sla_findings)
+    sla_findings = [result for result in evaluate_sla(sla_rules, summary=candidate_summary) if not result["passed"]]
+    reasons: List[str] = [f"SLA: {finding['reason']}" for finding in sla_findings]
 
     diff = _compare(baseline_summary, candidate_summary, tolerance_pct)
     for note in diff:
