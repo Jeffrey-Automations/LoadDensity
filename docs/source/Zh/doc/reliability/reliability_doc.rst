@@ -104,7 +104,7 @@ SLA guard
 
 它會查詢主機名稱、開啟 TCP 連線,HTTPS 再進行 TLS 交握。憑證與 proxy 的處理
 方式與所選 client 相同:Locust 的 ``fast_http_user`` 接受任何憑證且不使用
-proxy,``"verify": false`` 也會照做。過程不送出 HTTP 請求。失敗時拋出
+proxy,``"verify": false`` 也會照做;client 不檢查憑證時略過 TLS 交握。過程不送出 HTTP 請求。失敗時拋出
 ``PreflightError``,列出每個失敗的目標。
 
 主機來自 CSV、資料庫列或先前的回應時會略過。若沒有任何目標可檢查,

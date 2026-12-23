@@ -1086,7 +1086,7 @@ with_watchdog(lambda: execute_action(action_json), timeout_seconds=600)
 而 CLI 以非零状态结束。在 Locust master 上,它们依据 worker 每三秒送回的统计判断。
 
 `preflight` 会在用户启动前先连接到每个目标一次:查询主机名、建立 TCP 连接,再依所选 client 的证书检查与
-proxy 设置进行 TLS 握手。任何一个失败时,`start_test` 会抛出 `PreflightError` 指出是哪个目标,且不发出任何请求。
+proxy 设置进行 TLS 握手(client 接受任何证书时只检查到 TCP)。任何一个失败时,`start_test` 会抛出 `PreflightError` 指出是哪个目标,且不发出任何请求。
 
 ```json
 ["LD_start_test", {"user_detail_dict": {"user": "fast_http_user"}, "preflight": true, "tasks": ["..."]}]

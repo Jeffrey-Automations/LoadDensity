@@ -737,7 +737,8 @@ failure, still runs its report actions, and the CLI exits nonzero. On a Locust m
 the statistics its workers send, every three seconds.
 
 `preflight` connects to every target once before users start: host name lookup, TCP, then TLS with the
-certificate checks and proxy settings of the selected client. If one fails, `start_test` raises
+certificate checks and proxy settings of the selected client (TCP only when that client accepts any
+certificate). If one fails, `start_test` raises
 `PreflightError` naming it and sends no request.
 
 ```json

@@ -2,20 +2,14 @@
 
 import asyncio
 import queue
-import sys
 import threading
 
+from je_load_density.engine.name_lookup import threads_are_greenlets
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.utils.metrics.request_events import request_events
 
 _QUEUE_LIMIT = 100_000
 _DRAIN_SECONDS = 5.0
-
-
-def _threads_are_greenlets() -> bool:
-    """Tell whether gevent replaced ``threading``: such a thread never runs while asyncio owns the process."""
-    monkey = sys.modules.get("gevent.monkey")
-    return monkey is not None and monkey.is_module_patched("threading")
 
 
 class EventPump:
@@ -45,7 +39,7 @@ class EventPump:
             "start_time": entry["start_time"],
             "status_code": entry["status_code"],
         }
-        if _threads_are_greenlets():
+        if threads_are_greenlets():
             request_events.publish(**event)
             return
         if self._thread is None:

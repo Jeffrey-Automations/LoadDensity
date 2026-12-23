@@ -117,7 +117,8 @@ connections:
 It looks up the host name, opens a TCP connection and, for HTTPS, does the
 TLS handshake. Certificates and proxies are treated as the selected client
 treats them: ``fast_http_user`` on Locust accepts any certificate and uses
-no proxy, and ``"verify": false`` is honoured. No HTTP request is sent. A
+no proxy, and ``"verify": false`` is honoured. For a client that checks no
+certificate, the TLS handshake is left out. No HTTP request is sent. A
 failure raises ``PreflightError``, which names every target that failed.
 
 Hosts that come from CSV or database rows, or from an earlier response,

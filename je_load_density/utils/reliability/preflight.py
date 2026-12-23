@@ -178,13 +178,14 @@ class _Trust:
         proxies = urllib.request.getproxies()
         return proxies.get(scheme) or proxies.get("all")
 
-    def _context(self, step: Mapping[str, Any]) -> ssl.SSLContext:
+    def _context(self, step: Mapping[str, Any]) -> ssl.SSLContext | None:
+        """Return how the client checks certificates; ``None``, so TCP only, when it checks none."""
         # The httpx-based Locust user has no per-step TLS options.
         verify = True if self.user == "async_http_user" and not self.native else step.get("verify", True)
         if isinstance(verify, ssl.SSLContext):
             return verify
         if self.fast or verify is False:
-            return _accept_any_certificate()
+            return None
         context = _context_for(verify if isinstance(verify, str) else self._default_roots())
         certificate = step.get("cert", step.get("client_cert"))
         if certificate:
@@ -208,14 +209,6 @@ def _context_for(roots: str | None) -> ssl.SSLContext:
     if roots is not None and os.path.isdir(roots):
         return ssl.create_default_context(capath=roots)
     return ssl.create_default_context(cafile=roots)
-
-
-def _accept_any_certificate() -> ssl.SSLContext:
-    """Match a client that was told not to verify; no request data is ever sent on this connection."""
-    context = ssl.create_default_context()
-    context.check_hostname = False
-    context.verify_mode = ssl.CERT_NONE
-    return context
 
 
 def _address(url: str) -> tuple[str, int] | None:

@@ -16,6 +16,15 @@ class StepOutcome:
     def __init__(self) -> None:
         self.error: Exception | None = None
 
+    def clear(self) -> None:
+        """Forget the previous attempt."""
+        self.error = None
+
+    def raise_error(self) -> None:
+        """Raise what the last request reported, if it failed."""
+        if self.error is not None:
+            raise self.error
+
 
 _watched: ContextVar[StepOutcome | None] = ContextVar("load_density_step_outcome", default=None)
 

@@ -62,8 +62,9 @@ def test_check_targets_names_every_unreachable_target(closed_port, monkeypatch):
     monkeypatch.setattr(module.socket, "getaddrinfo", lookup)
     monkeypatch.setattr(module.socket, "create_connection",
                         lambda *args, **kwargs: (_ for _ in ()).throw(ConnectionRefusedError("refused")))
+    targets = [Target("missing.invalid", 443, "https"), Target("127.0.0.1", closed_port, "http")]
     with pytest.raises(PreflightError) as caught:
-        check_targets([Target("missing.invalid", 443, "https"), Target("127.0.0.1", closed_port, "http")])
+        check_targets(targets)
     message = str(caught.value)
     assert "https://missing.invalid:443: host name lookup failed" in message
     assert f"http://127.0.0.1:{closed_port}: connection failed" in message
@@ -113,8 +114,9 @@ def test_variables_are_resolved_without_consuming_csv_rows(seen, tmp_path):
 
 
 def test_nothing_to_check_is_an_error():
+    tasks = [_get("http://${csv.hosts.name}/")]
     with pytest.raises(PreflightError, match="preflight.targets"):
-        preflight(True, {}, [_get("http://${csv.hosts.name}/")])
+        preflight(True, {}, tasks)
 
 
 def test_named_targets_replace_the_tasks(seen):
@@ -126,8 +128,9 @@ def test_named_targets_replace_the_tasks(seen):
     "yes", {"target": []}, {"targets": ["broker:1883"]}, {"targets": "http://a"}, {"timeout": 0}, {"timeout": True},
 ])
 def test_invalid_options_are_rejected(option):
+    tasks = [_get("http://api.example/")]
     with pytest.raises(ValueError):
-        preflight(option, {}, [_get("http://api.example/")])
+        preflight(option, {}, tasks)
 
 
 @pytest.mark.parametrize("engine, user, verify, verified", [
@@ -137,7 +140,8 @@ def test_invalid_options_are_rejected(option):
 ])
 def test_certificates_are_checked_as_the_client_checks_them(seen, engine, user, verify, verified):
     preflight(True, {"user": user}, [_get("https://api.example/", verify=verify)], engine=engine)
-    assert (seen[0].tls.verify_mode is ssl.CERT_REQUIRED) is verified
+    assert (seen[0].tls is not None) is verified
+    assert not verified or seen[0].tls.verify_mode is ssl.CERT_REQUIRED
 
 
 @pytest.mark.parametrize("engine, user, expected", [
@@ -152,9 +156,9 @@ def test_environment_proxy_is_checked_when_the_client_uses_it(seen, monkeypatch,
 
 @pytest.mark.parametrize("engine", ["locust", "asyncio"])
 def test_start_test_stops_before_the_engine_starts(engine, closed_port):
+    tasks = [_get(f"http://127.0.0.1:{closed_port}/")]
     with pytest.raises(PreflightError, match="connection failed"):
-        entrypoints.start_test({"user": "http_user"}, 1, 1, 1, engine=engine, preflight=True,
-                               tasks=[_get(f"http://127.0.0.1:{closed_port}/")])
+        entrypoints.start_test({"user": "http_user"}, 1, 1, 1, engine=engine, preflight=True, tasks=tasks)
 
 
 def test_a_master_leaves_the_check_to_its_workers(seen):

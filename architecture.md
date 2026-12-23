@@ -171,6 +171,9 @@ asyncio engine has its own awaiting version in `asyncio_engine._journey`. Both u
 clients report failures instead of raising, so `run_steps` learns a step's outcome from the request event, through
 `wrapper/event/step_outcome.py`.
 
+A process in which Locust was imported has greenlets for threads, so asyncio's thread pool never runs there.
+The asyncio engine then resolves host names inline (`engine/name_lookup.py`) and calls exporters in place.
+
 Exporters and run guards subscribe to `utils/metrics/request_events.py`, not to `locust.events`.
 `publish_hook.py` forwards every Locust environment's requests to it and the asyncio engine publishes through
 `engine/event_pump.py`, a bounded queue with its own thread. `create_env` always gives a run its own `Events`

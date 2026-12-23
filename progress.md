@@ -6,7 +6,7 @@ Cross-repo and workspace items live in `D:\Codes\progress.md` (relevant here: X-
 
 ## Open
 
-- **#16** Asyncio full parity: add remaining protocol capabilities and native master/worker execution with recovery semantics. Finish per-run report/persistence isolation across repeated runs and scheduler isolation when switching from Locust within an embedded process. Unsupported capabilities must fail preflight. Preserve the HTTP lifecycle/scenario/session/shape contract and existing CLI/action/summary APIs. Design: `docs/superpowers/specs/2026-10-02-testing-platform-roadmap.md`.
+- **#16** Asyncio full parity: add remaining protocol capabilities and native master/worker execution with recovery semantics. Finish per-run report/persistence isolation across repeated runs. Unsupported capabilities must fail preflight. Preserve the HTTP lifecycle/scenario/session/shape contract and existing CLI/action/summary APIs. Design: `docs/superpowers/specs/2026-10-02-testing-platform-roadmap.md`.
 - **#18** Dashboard run-state views: expose engine, target, active users and lifecycle context through the live dashboard/SSE, connected to the same run handles used by the desktop supervisor. Design: `docs/superpowers/specs/2026-10-02-testing-platform-roadmap.md`.
 - **#30** One script for functional/load/synthetic modes: extend APITestka's existing `integrations/load_density*.py` bridge and WebRunner's `utils/synthetic_monitoring/monitor.py` so common request/assertion steps are authored once and execution profiles choose functional correctness, capacity/SLA or periodic monitoring. Unsupported conversions must fail preflight and failed checks must reach monitor transitions. Depends on async parity #16; preserve existing CLI/action/summary contracts.
 

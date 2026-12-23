@@ -190,10 +190,9 @@ def _apply_network_conditioner(task: Dict[str, Any]) -> None:
 
 def _attempt(execute: Callable[[Dict[str, Any]], Any], task: Dict[str, Any], step: StepOutcome) -> None:
     """Execute a task once and raise the error its request reported."""
-    step.error = None
+    step.clear()
     execute(task)
-    if step.error is not None:
-        raise step.error
+    step.raise_error()
 
 
 def _execute_with_optional_retry(execute: Callable[[Dict[str, Any]], Any], task: Dict[str, Any],

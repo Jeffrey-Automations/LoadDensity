@@ -2,8 +2,7 @@
 
 import asyncio
 import math
-from collections.abc import AsyncIterator, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import Mapping
 from typing import Any
 
 from je_load_density.engine.async_config import number
@@ -78,12 +77,9 @@ class Arrivals:
         self.started += 1
         self._waiting.release()
 
-    @asynccontextmanager
-    async def turn(self) -> AsyncIterator[None]:
-        """Wait until a journey is due, and count it once it ran to its end."""
+    async def turn(self) -> None:
+        """Wait until a journey is due. Its user counts it in ``finished`` once it ran to its end."""
         await self._waiting.acquire()
-        yield
-        self.finished += 1
 
     def report(self) -> dict[str, int]:
         """Return the counts for the run's summary."""

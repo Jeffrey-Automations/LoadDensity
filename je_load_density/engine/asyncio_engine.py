@@ -10,6 +10,7 @@ from je_load_density.engine import arrivals
 from je_load_density.engine.async_config import number, shape_target, validate_shape, validate_tasks
 from je_load_density.engine.async_http import AsyncThrottle, UserClientPool, execute_step
 from je_load_density.engine.event_pump import EventPump
+from je_load_density.engine.name_lookup import usable_name_lookup
 from je_load_density.utils.generate_report.generate_summary_report import build_summary
 from je_load_density.utils.parameterization import (
     get_resolver,
@@ -183,7 +184,7 @@ class AsyncRunHandle:
             await self._warm_pool.client(transport)
 
     async def _execute(self) -> dict:
-        with controlled_run() as self._control:
+        with controlled_run() as self._control, usable_name_lookup(self._loop):
             try:
                 await self._run()
             finally:
@@ -338,8 +339,9 @@ class AsyncRunHandle:
                         await self._journey(pool)
                         await asyncio.sleep(0.001)
                     else:
-                        async with self.arrivals.turn():
-                            await self._journey(pool)
+                        await self.arrivals.turn()
+                        await self._journey(pool)
+                        self.arrivals.finished += 1
 
     async def _journey(self, pool) -> None:
         tasks = self.payload["tasks"]

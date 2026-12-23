@@ -8,23 +8,15 @@ event-dispatch boilerplate.
 
 import asyncio
 import json
-import socket
 import time
 from typing import Any, Callable, Coroutine, Dict, Optional, TypeVar
 
+from je_load_density.engine.name_lookup import getaddrinfo_inline
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template.scenario_runner import run_steps
 
 T = TypeVar("T")
-
-
-async def _getaddrinfo_inline(host: Any, port: Any, **options: int) -> list:
-    """``loop.getaddrinfo`` resolved in the calling thread instead of the loop's thread pool.
-
-    ``options`` are the ``family``, ``type``, ``proto`` and ``flags`` keywords the loop passes.
-    """
-    return socket.getaddrinfo(host, port, **options)
 
 
 def new_template_event_loop() -> asyncio.AbstractEventLoop:
@@ -36,7 +28,7 @@ def new_template_event_loop() -> asyncio.AbstractEventLoop:
     inline lookup is cooperative under gevent and an ordinary blocking call without it.
     """
     loop = asyncio.new_event_loop()
-    loop.getaddrinfo = _getaddrinfo_inline  # type: ignore[method-assign]
+    loop.getaddrinfo = getaddrinfo_inline  # type: ignore[method-assign]
     return loop
 
 
