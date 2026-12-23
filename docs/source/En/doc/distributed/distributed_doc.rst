@@ -68,6 +68,60 @@ Run on each load-generating node:
 Workers do not start a Web UI and skip the local stats greenlets — the
 master collects and publishes aggregate stats.
 
+Asyncio engine
+--------------
+
+``engine="asyncio"`` takes the same modes, ``expected_workers`` and
+``worker_*`` options. Every node runs the same script:
+
+.. code-block:: python
+
+    start_test({"user": "http_user"}, 400, 40, 600, engine="asyncio", runner_mode="master",
+               master_bind_host="0.0.0.0", expected_workers=4, tasks=[...])
+
+    start_test({"user": "http_user"}, engine="asyncio", runner_mode="worker",
+               master_host="10.0.0.10", tasks=[...])
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Option
+     - Meaning
+   * - ``cluster_token``
+     - Secret that master and workers share; by default the value of
+       ``LOAD_DENSITY_CLUSTER_TOKEN``. Prefer the variable, so that no action
+       file holds it. Both sides prove that they know it without sending it.
+   * - ``master_bind_host``, ``master_bind_port``
+     - ``127.0.0.1`` and ``5557``. Any address that is not local needs a token;
+       ``*`` listens on all of them.
+   * - ``master_host``, ``master_port``
+     - Where a worker finds the master, by default ``127.0.0.1`` and ``5557``.
+       It tries for ``worker_startup_timeout``.
+   * - ``worker_id``
+     - Name in ``distributed_health``; by default the host name and a random part.
+
+The traffic is not encrypted, so use a trusted network or a tunnel.
+
+* The master owns the clock, applies load shapes and the weights of ``users``
+  to all workers together, and receives every request record. Its reports, SLA
+  gates, failure budgets and dashboard cover the whole test. Metrics exporters
+  run on the workers. Records do not name the worker that made them.
+* A worker is lost when its connection ends or it stays silent for
+  ``worker_lost_timeout``. Its users start again on the other workers at the
+  spawn rate. A worker stops its own users when its connection ends or after
+  two thirds of that timeout, so that the load is not doubled.
+* A worker joins again under its name after a broken connection. It sends the
+  records again that the master did not confirm, and the master counts each
+  once. It keeps at most 100,000 of them.
+* When the run ends, workers have ten seconds to deliver their last records.
+  ``distributed_health`` is ``degraded`` when workers were missing at the end
+  or reported ``missing_records``. Records that a killed worker had not sent
+  are lost; ``affected_workers`` names it.
+* Losing all workers ends the run with an error; the records are kept.
+* ``throttle`` limits and CSV rows apply per worker. ``arrival_rate`` needs a
+  local run, and the engine has no web UI.
+
 Tips
 ----
 

@@ -255,6 +255,30 @@ def _validate_stage(stage: Any, name: str) -> None:
         raise ValueError("Shape spawn_rate must be positive")
 
 
+class Ramp:
+    """Start users no faster than the spawn rate, whatever number the load shape asks for."""
+
+    def __init__(self, shape: str | None, config: dict, users: int, spawn_rate: float) -> None:
+        self._settings = shape, config
+        self._defaults = users, spawn_rate
+        self._credits = 1.0
+        self._previous = 0.0
+
+    def at(self, elapsed: float) -> tuple[int, int] | None:
+        """Return the wanted users and how many may start now, or ``None`` once the shape is over."""
+        target = shape_target(*self._settings, elapsed, *self._defaults)
+        if target is None:
+            return None
+        count, rate = target
+        self._credits = min(max(count, 1), self._credits + (elapsed - self._previous) * rate)
+        self._previous = elapsed
+        return count, int(self._credits)
+
+    def spend(self, started: int) -> None:
+        """Take the users that started off the allowance."""
+        self._credits -= started
+
+
 def shape_target(name: str | None, config: dict, elapsed: float, users: int, spawn_rate: float):
     if name == "stages":
         return _stages_tick(config["stages"], elapsed)

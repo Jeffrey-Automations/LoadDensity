@@ -31,7 +31,7 @@ persistence all read from that record.
 | `je_load_density/utils/{recording,metrics,notifier,ci_annotations,dashboard}/` | HAR/cURL/Postman/OpenAPI/JMeter/k6 importers, Prometheus/OTel/InfluxDB/StatsD sinks, Slack/Teams notifiers, GitHub annotations, live dashboard. Also CDP capture and a mitmproxy addon, OTel tracing and Datadog APM exporters, PagerDuty/Opsgenie/GitLab notifiers, canary analysis |
 | `je_load_density/utils/{socket_server,callback,package_manager,project,json,xml,file_process,get_data_structure,logging,exception}/` | TCP control server, callback executor, package loader, project scaffold, I/O and response-data helpers, `load_density_logger`, exceptions |
 | `je_load_density/utils/{action_generator,ai,chaos,data,dx,governance,scenario,security,stub_server}/` | Action generation from OpenAPI or cURL, auto-baseline and tuning helpers, Chaos Mesh / Toxiproxy, data factories, REPL and profiler, audit log and catalog, scenario FSM, security probes, stub server |
-| `je_load_density/engine/` | Asyncio engine without Locust (`run_async_load`), its user types (`user_types.py`, `protocols/`), arrival-rate scheduling (`arrivals.py`) and the `bench` CLI |
+| `je_load_density/engine/` | Asyncio engine without Locust (`run_async_load`), its user types (`user_types.py`, `protocols/`), master and workers (`cluster/`), arrival-rate scheduling (`arrivals.py`) and the `bench` CLI |
 | `je_load_density/cloud/` | Worker launchers for AWS Fargate and Lambda, Azure ACI and GCP Cloud Run |
 | `je_load_density/mcp_server/` | MCP stdio server |
 | `je_load_density/action_lsp/` | LSP server for action JSON, standard library only (diagnostics and `LD_*` completion) |
@@ -176,6 +176,11 @@ request and performs one step on the user's own connection. Scenario flow, retry
 engine. To add one, write the class and list it in `protocols/__init__.py`. Code that both engines need lives in modules
 without a Locust import (`user_template/_common.py`, `grpc_messages.py`, `utils/scenario/user_mix_rules.py`).
 
+A distributed asyncio run has one clock, on the master (`engine/cluster/master.py`). Workers keep a TCP connection to it,
+run the users it assigns and send every record; `wire.py` has the frames and the HMAC handshake, `outbox.py` resends what
+the master did not confirm. The master stores records like its own and feeds guards; exporters stay on the workers, as with
+Locust. `utils/reliability/worker_policy.py` holds the worker options and states of both engines.
+
 A process in which Locust was imported has greenlets for threads, so asyncio's thread pool never runs there.
 The asyncio engine then resolves host names inline (`engine/name_lookup.py`) and calls exporters in place.
 
@@ -266,7 +271,7 @@ AsyncRunHandle owns clients/tasks, user resolvers, run summary and cooperative c
 retiring workers retain explicit stop intent through transport cancellation scopes,
 including load-shape downsizing, retry and journey-step boundaries. The existing
 legacy record/report and canonical opt-in paths remain available. Unsupported user types and
-distributed options are refused before the run.
+options are refused before the run.
 The desktop Qt supervisor communicates with a fresh engine interpreter through bounded
 JSON frames and a unique cancellation file; no worker mutates Qt objects. Existing PyBreeze
 LoadDensityWidget controls and tab attributes remain available.

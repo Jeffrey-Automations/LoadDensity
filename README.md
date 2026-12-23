@@ -91,7 +91,7 @@ LoadDensity (`je_load_density`) started as a Locust wrapper and grew into a full
 - **Live web dashboard.** Responsive metric cards, separate latency/RPS charts with percentile bands, SSE connection status and a per-name table, served by `start_dashboard()`.
 - **Slack + Teams notifiers.** Block Kit + MessageCard summary posters keyed off the build_summary output (`LD_post_slack_summary`, `LD_post_teams_summary`).
 - **Assertions + extractors.** `status_code`, `contains`, `not_contains`, `json_path`, `header` assertions run under Locust's `catch_response`; extractors with sources `json_path` / `header` / `status_code` write back into the parameter resolver.
-- **Distributed runners.** `runner_mode="master"` / `"worker"` with a configurable healthy-worker startup gate, native heartbeat monitoring and virtual-user rebalancing after worker loss.
+- **Distributed runners.** `runner_mode="master"` / `"worker"` with a configurable healthy-worker startup gate, heartbeat monitoring and virtual-user rebalancing after worker loss, on both engines.
 - **Six importers.** HAR (browser traffic), Postman v2.1 collections, OpenAPI 3.x specs, standalone cURL commands, **k6 scripts**, and **JMeter JMX** plans — each converts to action JSON or a single task ready for `LD_start_test`.
 - **Auth helpers.** Stdlib OAuth2 client (`client_credentials` / `password` / `refresh` with token cache), JWT signer (HS256/384/512 + RS256/384/512), AWS SigV4 request signer, plus mTLS client-cert support on every HTTP user template via `task["cert"]`.
 - **Persistent records.** Optional SQLite sink with `runs` / `records` / `metadata` schema, indexed for cross-run regression checks; works against an empty file out of the box.
@@ -918,6 +918,31 @@ Finite-work leases and canonical worker-record aggregation remain pending.
 errors propagate after cleanup. `prepare_env` owns runner/UI/RPC/auxiliary tasks;
 direct `create_env` callers must call `cleanup_env(env)` when finished.
 
+### On the asyncio engine
+
+`engine="asyncio"` takes the same modes and worker options, without gevent or ZeroMQ:
+
+```python
+# master                                      # worker, same script otherwise
+start_test(                                   start_test(
+    {"user": "http_user"},                        {"user": "http_user"},
+    engine="asyncio", runner_mode="master",       engine="asyncio", runner_mode="worker",
+    master_bind_host="0.0.0.0",                   master_host="10.0.0.10",
+    expected_workers=4, user_count=400,           tasks=[...],
+    spawn_rate=40, test_time=600, tasks=[...],
+)                                             )
+```
+
+Set the same secret in `LOAD_DENSITY_CLUSTER_TOKEN` (or `cluster_token`) on every node. A master listens on `127.0.0.1`
+unless told otherwise, and refuses any other address without a token. The token is never sent, but the traffic is not
+encrypted: use a trusted network or a tunnel.
+
+The master applies load shapes and mixes to all workers together and receives every request record, so its reports, SLA
+gates, failure budgets and dashboard cover the whole test. Metrics exporters run on the workers. Users of a lost worker
+move to the others at the spawn rate. A worker whose connection breaks stops its users and joins again; records it had
+not delivered are sent again and count once. Losing all workers raises an error. Give a worker a fixed name with
+`worker_id`. `throttle` limits and CSV rows apply per worker, and `arrival_rate` needs a local run.
+
 ## HAR Record / Replay
 
 ```python
@@ -1249,15 +1274,15 @@ Added in the 2026-05 expansion. Each one is imported lazily and needs only its o
   loop. Native runs support request kwargs, all five HTTP assertion types, extractors, per-user
   cookies/session variables, all four scenario modes, retry, think time, token
   buckets, ramp and stages/spike/soak. HTTP 4xx/5xx fail unless an explicit passing status-code
-  assertion expects that response. Preflight rejects unsupported protocols, distributed modes
-  and malformed options before requests. `AsyncRunHandle` exposes `start`, `stop`, `wait` and
+  assertion expects that response. Preflight rejects unsupported protocols and malformed
+  options before requests. `AsyncRunHandle` exposes `start`, `stop`, `wait` and
   `snapshot`; cancellation closes clients and tasks without recording target failures. Each run
   returns an isolated `summary` compatible with SLA gates; legacy global report records and
   optional canonical recording remain available. `requests` retains its success-count meaning;
   `summary.totals.requests` counts all measured attempts.
 
   Besides HTTP the engine runs `consul_user`, `graphql_ws_user`, `grpc_user`, `redis_user`, `soap_user`, `socket_user`, `sse_user`, `vault_user` and `websocket_user`, with the
-  task fields of their Locust versions, and `users` mixes them. Other user types and master/worker modes need Locust.
+  task fields of their Locust versions, and `users` mixes them. Other user types need Locust.
   `grpc_user` needs a process that has not imported Locust. The `bench` subcommand wraps native execution:
 
   Selecting Locust patches its interpreter. Run native I/O in a fresh interpreter

@@ -137,7 +137,7 @@ def test_assertion_failure_is_measured_and_retried(transport_factory):
         {"users": True},
         {"duration_seconds": float("nan")},
         {"max_in_flight": 0},
-        {"runner_mode": "master"},
+        {"runner_mode": "swarm"},
     ],
 )
 def test_invalid_capabilities_fail_before_opening_clients(transport_factory, options):

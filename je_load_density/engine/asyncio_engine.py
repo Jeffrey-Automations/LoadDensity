@@ -4,11 +4,14 @@ import asyncio
 import time
 from collections import Counter
 from contextlib import AsyncExitStack, nullcontext
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from je_load_density.engine import arrivals
-from je_load_density.engine.async_config import number, shape_target, validate_shape
+from je_load_density.engine.async_config import Ramp, number, validate_shape
 from je_load_density.engine.async_http import AsyncThrottle, execute_step
+from je_load_density.engine.cluster.master import Master
+from je_load_density.engine.cluster.settings import ClusterSettings, take_settings
+from je_load_density.engine.cluster.worker import Worker
 from je_load_density.engine.event_pump import EventPump
 from je_load_density.engine.name_lookup import usable_name_lookup
 from je_load_density.engine.user_types import ASYNC_USERS, Workload, build_workload
@@ -20,7 +23,7 @@ from je_load_density.utils.parameterization import (
     register_variables,
     use_resolver,
 )
-from je_load_density.utils.reliability.run_control import controlled_run
+from je_load_density.utils.reliability.run_control import RunControl, controlled_run
 from je_load_density.utils.scenario.fsm import FsmRunner, StepResult
 from je_load_density.utils.scenario.user_mix_rules import check_user_mix
 from je_load_density.wrapper.user_template.scenario_runner import _condition_passes, _pick_weighted
@@ -30,7 +33,6 @@ _OPTIONS = frozenset(
         "spawn_rate",
         "load_shape",
         "shape_config",
-        "runner_mode",
         "user",
         "base_url",
         "connection",
@@ -56,6 +58,12 @@ def _workloads(tasks: Any, options: dict, http2: bool) -> List[Workload]:
     return [build_workload({"tasks": tasks, **shared, **entry}, http2) for entry in mix]
 
 
+def _cluster_role(run: "AsyncRunHandle", settings: Optional[ClusterSettings]) -> Union[Master, Worker, None]:
+    if settings is None:
+        return None
+    return Master(run, settings) if settings.mode == "master" else Worker(run, settings)
+
+
 class AsyncRunHandle:
     """One run's awaitable lifecycle; stop cooperatively cancels owned I/O."""
 
@@ -66,9 +74,10 @@ class AsyncRunHandle:
         if not isinstance(self.http2, bool):
             raise ValueError("http2 must be boolean")
         self.workloads = _workloads(tasks, options, self.http2)
+        cluster = take_settings(options)
         self.run_context = options.pop("run_context", None)
         limit = options.pop("max_in_flight", None)
-        self._configure(options)
+        self._configure(options, distributed=cluster is not None)
         self.limit = (
             self._peak_users() if limit is None else int(number(limit, "max_in_flight", integer=True, minimum=1))
         )
@@ -85,13 +94,13 @@ class AsyncRunHandle:
         self._throttles = {}
         self.resolver = get_resolver().fork()
         self.events = EventPump()
+        self.cluster = _cluster_role(self, cluster)
+        self.outbox = None if self.cluster is None else self.cluster.outbox
 
-    def _configure(self, options: dict) -> None:
+    def _configure(self, options: dict, distributed: bool) -> None:
         unknown = set(options) - _OPTIONS
         if unknown:
             raise ValueError(f"Unsupported native run options: {sorted(unknown)}")
-        if options.get("runner_mode", "local") != "local":
-            raise ValueError("Native asyncio currently supports local runs only")
         self.options = options
         self.spawn_rate = number(options.get("spawn_rate", self.users), "spawn_rate", minimum=0.000001)
         self.shape = options.get("load_shape")
@@ -100,6 +109,8 @@ class AsyncRunHandle:
         if self.shape == arrivals.SHAPE:
             if len(self.workloads) > 1:
                 raise ValueError(f"{arrivals.SHAPE} needs one kind of user")
+            if distributed:
+                raise ValueError(f"{arrivals.SHAPE} needs runner_mode='local'")
             self.arrivals = arrivals.Arrivals(arrivals.ArrivalPlan(self.shape_config))
         else:
             validate_shape(self.shape, self.shape_config)
@@ -152,17 +163,24 @@ class AsyncRunHandle:
         summary = build_summary(self.successes, self.failures)
         if self.arrivals is not None:
             summary["arrivals"] = self.arrivals.report()
+        master = self.cluster if isinstance(self.cluster, Master) else None
         return {
             "engine": "asyncio",
             "state": self.state,
-            "users": sum(not task.done() for task in self.workers),
+            "users": self.active_users if master is None else master.users,
             "target": self.base_url,
             "elapsed_seconds": elapsed,
             "rps": total / max(elapsed, 0.000001),
             "requests": len(self.successes),
             "failures": len(self.failures),
             "summary": summary,
+            **({} if master is None else {"distributed_health": master.health()}),
         }
+
+    @property
+    def active_users(self) -> int:
+        """Virtual users that run in this process."""
+        return sum(not task.done() for task in self.workers)
 
     def throttle(self, config: dict) -> AsyncThrottle:
         key = str(config.get("key", "default"))
@@ -180,7 +198,9 @@ class AsyncRunHandle:
         register_db_sources(self.options.get("db_sources") or [])
 
     async def _execute(self) -> dict:
-        with controlled_run() as self._control, usable_name_lookup(self._loop):
+        # Only the master judges a distributed run, because a worker sees a part of the requests.
+        control = nullcontext(RunControl()) if isinstance(self.cluster, Worker) else controlled_run()
+        with control as self._control, usable_name_lookup(self._loop):
             try:
                 await self._run()
             finally:
@@ -201,15 +221,8 @@ class AsyncRunHandle:
         try:
             with scope, use_resolver(self.resolver):
                 self._prepare_sources()
-                for workload in self.workloads:
-                    await workload.users.prepare(resources)
-                self.started = time.monotonic()
-                self.state = "running"
-                callback = self.options.get("on_environment")
-                if callback is not None:
-                    callback(self)
-                await (self._schedule() if self.arrivals is None else self._schedule_arrivals())
-                self.state = "cancelled" if self._stop.is_set() else "completed"
+                self._resources = resources
+                self.state = await (self._drive_local() if self.cluster is None else self.cluster.drive())
         except asyncio.CancelledError:
             primary_failure = True
             self.state = "cancelled"
@@ -226,6 +239,35 @@ class AsyncRunHandle:
             finally:
                 await resources.aclose()
                 self.finished = time.monotonic()
+
+    async def _drive_local(self) -> str:
+        await self.prepare_users()
+        self.mark_started()
+        self.announce()
+        await (self._schedule() if self.arrivals is None else self._schedule_arrivals())
+        return self.end_state()
+
+    async def prepare_users(self) -> None:
+        """Report mistakes that no request could survive before the clock starts."""
+        for workload in self.workloads:
+            await workload.users.prepare(self._resources)
+
+    def announce(self) -> None:
+        """Hand this run to the ``on_environment`` callback."""
+        callback = self.options.get("on_environment")
+        if callback is not None:
+            callback(self)
+
+    def mark_started(self) -> None:
+        """Start the clock of the run."""
+        self.started = time.monotonic()
+        self.state = "running"
+
+    def end_state(self) -> str:
+        """Tell how the load ended: ``aborted`` by a guard, ``cancelled`` or ``completed``."""
+        if self._control.aborted:
+            return "aborted"
+        return "cancelled" if self._stop.is_set() else "completed"
 
     def _stop_workers(self, workers: list) -> None:
         self._retiring.update(workers)
@@ -251,47 +293,44 @@ class AsyncRunHandle:
                 self.state = "failed"
                 raise result
 
-    def _check_workers(self) -> None:
+    def check_users(self) -> None:
+        """Raise the error of a user that broke, and forget the ones that ended."""
         for task in self.workers:
             if task.done() and not task.cancelled():
                 task.result()
         self.workers = [task for task in self.workers if not task.done()]
 
     async def _schedule(self) -> None:
-        spawn_credits, previous = 1.0, self.started
-        while not self._stop.is_set():
-            self._check_workers()
-            now = time.monotonic()
-            elapsed = now - self.started
-            if self._should_end(elapsed):
+        ramp = Ramp(self.shape, self.shape_config, self.users, self.spawn_rate)
+        while True:
+            self.check_users()
+            elapsed = time.monotonic() - self.started
+            step = None if self.should_end(elapsed) else ramp.at(elapsed)
+            if step is None:
                 return
-            target = shape_target(self.shape, self.shape_config, elapsed, self.users, self.spawn_rate)
-            if target is None:
-                return
-            count, rate = target
-            spawn_credits = min(max(count, 1), spawn_credits + (now - previous) * rate)
-            previous = now
-            await self._resize(count, int(spawn_credits))
-            spawn_credits -= self._spawned
+            await self._resize(*step)
+            ramp.spend(self._spawned)
             await asyncio.sleep(min(0.02, max(0, self.duration - elapsed)))
 
-    def _should_end(self, elapsed: float) -> bool:
-        if elapsed >= self.duration or self._control.aborted:
-            return True
+    def should_end(self, elapsed: float) -> bool:
+        """Tell whether the time is over, a guard stopped the run or the caller did."""
+        return elapsed >= self.duration or self._control.aborted or self.stopping()
+
+    def stopping(self) -> bool:
+        """Tell whether the caller stopped the run, by :meth:`stop` or its ``stop_requested`` callback."""
         callback = self.options.get("stop_requested")
         if callback is not None and callback():
             self._stop.set()
-            return True
-        return False
+        return self._stop.is_set()
 
     async def _schedule_arrivals(self) -> None:
         """Begin each journey when it is due; when all ``users`` are busy, count it as dropped."""
         queue = self.arrivals
         end = queue.plan.duration
-        while not self._stop.is_set():
-            self._check_workers()
+        while True:
+            self.check_users()
             elapsed = time.monotonic() - self.started
-            if elapsed >= end or self._should_end(elapsed):
+            if elapsed >= end or self.should_end(elapsed):
                 return
             for _ in range(queue.due(elapsed)):
                 if queue.unfinished == len(self.workers):
@@ -307,24 +346,38 @@ class AsyncRunHandle:
         running = Counter(map(id, self._workload_of.values()))
         return min(self.workloads, key=lambda workload: (running[id(workload)] + 1) / workload.weight)
 
-    def _spawn(self) -> None:
-        workload = self._next_workload()
+    def _spawn(self, workload: Workload | None = None) -> None:
+        workload = workload or self._next_workload()
         task = asyncio.create_task(self._user(workload, self.resolver.fork()))
         self._workload_of[task] = workload
         task.add_done_callback(self._workload_of.pop)
         self.workers.append(task)
 
     async def _resize(self, count: int, available: int) -> None:
-        excess = self.workers[count:]
+        await self._retire(self.workers[count:])
+        self._spawned = min(max(count - len(self.workers), 0), available)
+        for _ in range(self._spawned):
+            self._spawn()
+
+    async def _retire(self, excess: list) -> None:
         if excess:
             self._stop_workers(excess)
             results = await asyncio.gather(*excess, return_exceptions=True)
             self._retiring.difference_update(excess)
             self._raise_worker_errors(results)
-            self.workers = self.workers[:count]
-        self._spawned = min(max(count - len(self.workers), 0), available)
-        for _ in range(self._spawned):
-            self._spawn()
+            self.workers = [task for task in self.workers if task not in excess]
+
+    async def assign(self, counts: List[int]) -> None:
+        """Run ``counts[i]`` users of the i-th kind, as the master of a distributed run asks."""
+        if self.started is None and any(counts):
+            self.mark_started()
+        excess = []
+        for workload, count in zip(self.workloads, counts, strict=True):
+            running = [task for task in self.workers if self._workload_of.get(task) is workload]
+            excess += running[count:]
+            for _ in range(count - len(running)):
+                self._spawn(workload)
+        await self._retire(excess)
 
     async def _user(self, workload: Workload, resolver) -> None:
         payload = workload.users.payload
@@ -373,6 +426,8 @@ async def run_async_load(
 
     ``user`` selects a type of ``engine.user_types.ASYNC_USERS``, HTTP by default, and ``base_url``
     and ``connection`` its default target. ``user_mix`` lists several kinds of users instead.
+    ``runner_mode`` ``master`` or ``worker`` spreads the users over several processes, see
+    ``engine.cluster.settings`` for its options.
     """
     handle = AsyncRunHandle(
         tasks, users, duration_seconds, http2=http2, max_in_flight=max_in_flight, run_context=run_context, **options

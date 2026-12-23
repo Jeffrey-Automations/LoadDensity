@@ -156,8 +156,8 @@ all four scenario modes, retry, asynchronous think time/token
 buckets, ramp and stages/spike/soak shapes. Client TLS/proxy settings are reused
 per user. Certificates never modify another user's trust context. If supplying
 an SSLContext, configure its certificate directly and omit cert/client_cert.
-Malformed or unsupported options are rejected before requests. Master/worker
-modes need Locust.
+Malformed or unsupported options are rejected before requests. For
+``runner_mode`` see :doc:`../distributed/distributed_doc`.
 
 The engine also runs ``consul_user``, ``graphql_ws_user``, ``grpc_user``, ``redis_user``, ``soap_user``, ``socket_user``, ``sse_user``, ``vault_user`` and ``websocket_user``.
 Their tasks take the same fields as with Locust, and ``host`` and

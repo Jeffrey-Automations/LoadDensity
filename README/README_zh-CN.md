@@ -724,6 +724,29 @@ master 结果包含 `distributed_health`、观测容量与受影响 worker ID。
 callback 错误在清理后传回。`prepare_env` 负责 runner／UI／RPC／辅助 task 的资源生命周期；
 直接调用 `create_env` 的用户须在完成后调用 `cleanup_env(env)`。
 
+### 使用 asyncio 引擎
+
+`engine="asyncio"` 支持相同的模式与 worker 选项,不需要 gevent 或 ZeroMQ:
+
+```python
+# master                                      # worker,其余脚本相同
+start_test(                                   start_test(
+    {"user": "http_user"},                        {"user": "http_user"},
+    engine="asyncio", runner_mode="master",       engine="asyncio", runner_mode="worker",
+    master_bind_host="0.0.0.0",                   master_host="10.0.0.10",
+    expected_workers=4, user_count=400,           tasks=[...],
+    spawn_rate=40, test_time=600, tasks=[...],
+)                                             )
+```
+
+每个节点都要在 `LOAD_DENSITY_CLUSTER_TOKEN`(或 `cluster_token`)设置相同的密钥。master 默认只监听 `127.0.0.1`,
+没有密钥时拒绝监听其他地址。密钥本身不会传送,但连接没有加密,请使用可信任的网络或隧道。
+
+负载形状与混合比例由 master 应用到全部 worker。master 会收到每一条请求记录,因此报告、SLA 门槛、failure budget
+与 dashboard 都涵盖整个测试;metrics exporter 则在 worker 上运行。worker 失联时,它的用户会按生成速率移到其他 worker。
+连接中断的 worker 会停止自己的用户并重新加入,尚未送达的记录会重发,且只计算一次。所有 worker 都失联时会抛出错误。
+`worker_id` 可指定固定名称。`throttle` 上限与 CSV 数据行以每个 worker 计算,`arrival_rate` 只能用于本机运行。
+
 ## 百分位数图表与 Dashboard
 
 Qt、浏览器与 `[charts]` PNG 报告共用以请求开始时间分桶的统计，纳入成功与失败请求。
@@ -1193,7 +1216,7 @@ diagnostics。以 `npm install && npm run package` 构建,再安装
 
 于 2026-05 扩充加入。每一个都延迟导入,且只需要它自己的 extra。
 
-- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 与 `LD_start_test` 可选原生 HTTP 执行，默认仍是 Locust；现有 event loop 可用 `await run_async_load(...)`。支持请求参数、五种 HTTP 断言、提取、各用户独立 cookie／session、四种场景模式、重试、think time、token bucket、ramp 与 stages／spike／soak。HTTP 4xx／5xx 计为失败，除非明确的 status-code 断言通过。请求前拒绝不支持的协议、分布式模式与无效设置。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消会关闭 client 与 task，不计为目标失败。每次返回独立的 `summary` 可供 SLA 评估，现有全局报告记录与可选 canonical 格式仍保留。`requests` 仍表示成功次数，`summary.totals.requests` 是所有测量次数。除了 HTTP,也能执行 `consul_user`、`graphql_ws_user`、`grpc_user`、`redis_user`、`soap_user`、`socket_user`、`sse_user`、`vault_user` 与 `websocket_user`,task 字段与 Locust 版本相同,并可用 `users` 混合。其他用户类型与 master／worker 模式需要 Locust;`grpc_user` 必须在没有导入过 Locust 的进程中执行。`bench` 子命令包装了它:
+- **Asyncio 引擎。** `start_test(..., engine="asyncio")` 与 `LD_start_test` 可选原生 HTTP 执行，默认仍是 Locust；现有 event loop 可用 `await run_async_load(...)`。支持请求参数、五种 HTTP 断言、提取、各用户独立 cookie／session、四种场景模式、重试、think time、token bucket、ramp 与 stages／spike／soak。HTTP 4xx／5xx 计为失败，除非明确的 status-code 断言通过。请求前拒绝不支持的协议与无效设置。`AsyncRunHandle` 提供 `start`／`stop`／`wait`／`snapshot`；取消会关闭 client 与 task，不计为目标失败。每次返回独立的 `summary` 可供 SLA 评估，现有全局报告记录与可选 canonical 格式仍保留。`requests` 仍表示成功次数，`summary.totals.requests` 是所有测量次数。除了 HTTP,也能执行 `consul_user`、`graphql_ws_user`、`grpc_user`、`redis_user`、`soap_user`、`socket_user`、`sse_user`、`vault_user` 与 `websocket_user`,task 字段与 Locust 版本相同,并可用 `users` 混合。其他用户类型需要 Locust;`grpc_user` 必须在没有导入过 Locust 的进程中执行。`bench` 子命令包装了它:
 
   ```bash
   python -m je_load_density bench https://api.example.com/health --users 10 --duration 10

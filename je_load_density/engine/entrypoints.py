@@ -17,7 +17,7 @@ def start_test(
     shape_config: Optional[Dict[str, Any]] = None,
     **kwargs,
 ) -> Dict[str, Any]:
-    """Select Locust (default) or the local native asyncio engine with the legacy signature.
+    """Select Locust (default) or the native asyncio engine with the legacy signature.
 
     ``preflight=True`` connects to every target once before users start and raises
     ``PreflightError`` when one cannot be reached. A mapping sets ``targets`` and ``timeout``.
@@ -83,7 +83,7 @@ def _start_native(arguments: tuple, options: dict) -> dict:
         options.setdefault("connection", detail["connection"])
     host = options.pop("host", None) or detail.get("host") or detail.get("base_url") or ""
     options.setdefault("base_url", host)
-    native = asyncio.run(
+    result = asyncio.run(
         run_async_load(
             tasks,
             users,
@@ -96,6 +96,7 @@ def _start_native(arguments: tuple, options: dict) -> dict:
         )
     )
     return {
+        **({"distributed_health": result["distributed_health"]} if mode == "master" else {}),
         "user_detail": detail,
         "user_count": users,
         "spawn_rate": rate,
@@ -103,6 +104,6 @@ def _start_native(arguments: tuple, options: dict) -> dict:
         "web_ui": web_ui,
         "runner_mode": mode,
         "engine": "asyncio",
-        "state": native["state"],
-        "summary": native["summary"],
+        "state": result["state"],
+        "summary": result["summary"],
     }

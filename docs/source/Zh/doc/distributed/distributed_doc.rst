@@ -73,6 +73,48 @@ Worker
 
 Worker 不啟動 Web UI 並跳過本地 stats greenlet — 由 master 集中收集與發佈整體統計。
 
+asyncio 引擎
+------------
+
+``engine="asyncio"`` 支援相同的模式、``expected_workers`` 與 ``worker_*`` 選項。每個節點執行同一份腳本：
+
+.. code-block:: python
+
+    start_test({"user": "http_user"}, 400, 40, 600, engine="asyncio", runner_mode="master",
+               master_bind_host="0.0.0.0", expected_workers=4, tasks=[...])
+
+    start_test({"user": "http_user"}, engine="asyncio", runner_mode="worker",
+               master_host="10.0.0.10", tasks=[...])
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - 選項
+     - 意義
+   * - ``cluster_token``
+     - master 與 worker 共用的密鑰，預設讀取 ``LOAD_DENSITY_CLUSTER_TOKEN``。建議使用環境變數，
+       避免寫進 action 檔。雙方互相證明知道密鑰，但不會傳送它。
+   * - ``master_bind_host``、``master_bind_port``
+     - 預設 ``127.0.0.1`` 與 ``5557``。非本機位址必須有密鑰；``*`` 監聽所有位址。
+   * - ``master_host``、``master_port``
+     - worker 連線的 master，預設 ``127.0.0.1`` 與 ``5557``，會持續嘗試到 ``worker_startup_timeout``。
+   * - ``worker_id``
+     - ``distributed_health`` 中的名稱，預設為主機名稱加上隨機字串。
+
+連線沒有加密，請使用可信任的網路或通道。
+
+* 時間、負載形狀與 ``users`` 的權重由 master 對全部 worker 一起套用，每一筆請求紀錄也會送回 master。
+  因此 master 的報告、SLA 門檻、failure budget 與 dashboard 涵蓋整個測試。metrics exporter 在 worker 上執行。
+  紀錄不會註明由哪個 worker 產生。
+* 連線中斷，或超過 ``worker_lost_timeout`` 沒有回應的 worker 視為失聯，它的使用者會依生成速率在其他 worker 重新開始。
+  worker 在連線中斷時，或經過該時間的三分之二仍無回應時，會先停止自己的使用者，避免負載加倍。
+* 連線中斷的 worker 會以原名稱重新加入，並重送 master 尚未確認的紀錄；master 每筆只計算一次。最多保留 100,000 筆。
+* 測試結束時，worker 有十秒送出最後的紀錄。結束時缺少 worker 或回報 ``missing_records``，
+  ``distributed_health`` 為 ``degraded``。被強制終止的 worker 尚未送出的紀錄會遺失，``affected_workers`` 會列出它。
+* 所有 worker 都失聯時，測試以錯誤結束，已收到的紀錄會保留。
+* ``throttle`` 上限與 CSV 資料列以每個 worker 計算。``arrival_rate`` 只能用於本機執行，此引擎也沒有 Web UI。
+
 提示
 ----
 

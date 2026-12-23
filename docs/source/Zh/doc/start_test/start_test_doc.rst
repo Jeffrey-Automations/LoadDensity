@@ -138,7 +138,7 @@ Locust 會修改所處直譯器；之後執行原生 I/O 請用獨立行程，CL
 非同步 think time／token bucket、ramp 及 stages／spike／soak。
 每位使用者重用 TLS／proxy client，憑證不修改其他使用者的 trust context。
 自訂 SSLContext 請直接配置憑證並省略 cert／client_cert。
-無效或未支援設定在請求前拒絕；master／worker 模式需要 Locust。
+無效或未支援設定在請求前拒絕。``runner_mode`` 請見 :doc:`../distributed/distributed_doc`。
 數量、速率、期間須為正數且有限，數量須為整數。
 
 此引擎也能執行 ``consul_user``、``graphql_ws_user``、``grpc_user``、``redis_user``、

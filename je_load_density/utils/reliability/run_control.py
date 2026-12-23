@@ -53,9 +53,7 @@ _guards: list[Guard] = []
 
 
 def _observe_request(name=None, response_time=None, exception=None, **_event) -> None:
-    sample = RequestSample(str(name), float(response_time or 0), exception is not None)
-    for guard in tuple(_guards):
-        guard.observe((sample,))
+    observe_samples([RequestSample(str(name), float(response_time or 0), exception is not None)])
 
 
 def install_guard(guard: Guard) -> None:
@@ -100,19 +98,21 @@ def controlled_run() -> Iterator[RunControl]:
             _active.remove(control)
 
 
+def observe_samples(samples: list[RequestSample]) -> None:
+    """Show guards requests that another process made."""
+    for guard in tuple(_guards):
+        guard.observe(samples)
+
+
 def observe_worker_report(data: Mapping[str, Any], **_event) -> None:
     """Feed guards on a Locust master, which sees statistics from its workers instead of requests.
 
     A report gives latencies as counted buckets and the failures as a number, so which latency
     belonged to a failed request is unknown; the total and the failure rate are exact.
     """
-    guards = tuple(_guards)
-    if not guards:
-        return
-    for entry in data.get("stats", ()):
-        samples = _entry_samples(entry)
-        for guard in guards:
-            guard.observe(samples)
+    if _guards:
+        for entry in data.get("stats", ()):
+            observe_samples(_entry_samples(entry))
 
 
 def _entry_samples(entry: Mapping[str, Any]) -> list[RequestSample]:

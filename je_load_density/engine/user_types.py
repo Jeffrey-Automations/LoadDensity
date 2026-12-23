@@ -72,6 +72,7 @@ class ProtocolUsers:
 class Workload:
     """One kind of user, and its share of all users."""
 
+    user: str
     users: HttpUsers | ProtocolUsers
     weight: int = 1
 
@@ -94,5 +95,5 @@ def build_workload(settings: Mapping[str, Any], http2: bool = False) -> Workload
     if user in HTTP_USERS:
         if connection:
             raise ValueError("HTTP users take no connection")
-        return Workload(HttpUsers(settings.get("tasks"), host, http2), weight)
-    return Workload(ProtocolUsers(user, settings.get("tasks"), host, connection), weight)
+        return Workload(user, HttpUsers(settings.get("tasks"), host, http2), weight)
+    return Workload(user, ProtocolUsers(user, settings.get("tasks"), host, connection), weight)

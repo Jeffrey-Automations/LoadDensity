@@ -15,7 +15,8 @@ from locust.stats import stats_history, stats_printer
 
 from je_load_density.utils.logging.loggin_instance import load_density_logger
 from je_load_density.utils.reliability.run_control import RunControl, controlled_run, observe_worker_report
-from je_load_density.wrapper.distributed_config import DistributedConfig, NativeHeartbeatScope
+from je_load_density.utils.reliability.worker_policy import DistributedConfig
+from je_load_density.wrapper.distributed_config import NativeHeartbeatScope
 from je_load_density.wrapper.distributed_health import DistributedHealth
 from je_load_density.wrapper.event import publish_hook  # noqa: F401 - publish this engine's requests
 from je_load_density.wrapper.event.request_hook import request_hook

@@ -144,11 +144,19 @@ async def measure(pool: UserClientPool, task: dict, base_url: str) -> Attempt:
 
 
 def record_attempt(attempt: Attempt, run) -> None:
+    """Store a request of this process and pass it on to exporters, guards and the master."""
+    store_attempt(attempt, run)
+    run.events.publish(attempt.entry, attempt.error)
+    if run.outbox is not None:
+        run.outbox.add(attempt.entry)
+
+
+def store_attempt(attempt: Attempt, run) -> None:
+    """Add a request to the records and to the results of ``run``."""
     failed = attempt.error is not None
     test_record_instance.add(attempt.entry, not failed)
     record_request(attempt.entry, "failed" if failed else "passed")
     (run.failures if failed else run.successes).append(attempt.entry)
-    run.events.publish(attempt.entry, attempt.error)
 
 
 def retry_policy(config: dict) -> AdaptiveRetryPolicy:
