@@ -26,7 +26,7 @@ def _patch_network_modules() -> None:
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", "Monkey-patching ssl after ssl", monkey.MonkeyPatchWarning)
         monkey.patch_all()
-    for name, module in list(sys.modules.items()):
+    for name, module in sys.modules.copy().items():
         if name == "ssl" or name.startswith("gevent."):
             continue
         if getattr(module, "__dict__", {}).get("SSLContext") is gevent_ssl.orig_SSLContext:
