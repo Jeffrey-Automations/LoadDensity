@@ -132,15 +132,28 @@ def memcached() -> None:
 
 
 def modbus() -> None:
-    from pymodbus.client import ModbusTcpClient
-    from pymodbus.pdu.register_message import ReadHoldingRegistersRequest
+    import socketserver
+    import threading
 
-    request = ReadHoldingRegistersRequest(address=0, count=1)
-    # pymodbus 3.16 renamed the PDU encoder from encode() to x_encode().
-    encode = getattr(request, "x_encode", None) or request.encode
-    if not encode():
-        raise RuntimeError("Modbus request encoding failed")
-    ModbusTcpClient("127.0.0.1", port=9, timeout=1).close()
+    from pymodbus.client import ModbusTcpClient
+
+    class OneRegister(socketserver.BaseRequestHandler):
+        """Answer a read of one holding register with 1234."""
+
+        def handle(self) -> None:
+            request = self.request.recv(260)
+            # Transaction and protocol are echoed; then the length, the unit, the function and 1234.
+            self.request.sendall(request[:4] + b"\x00\x05" + request[6:8] + b"\x02\x04\xd2")
+
+    # The client alone is public API: pymodbus 3.16 and 3.17 each moved or renamed the request classes.
+    with socketserver.TCPServer(("127.0.0.1", 0), OneRegister) as server:
+        threading.Thread(target=server.handle_request, daemon=True).start()
+        client = ModbusTcpClient("127.0.0.1", port=server.server_address[1], timeout=2)
+        try:
+            if not client.connect() or client.read_holding_registers(0, count=1).registers != [1234]:
+                raise RuntimeError("Modbus register read failed")
+        finally:
+            client.close()
 
 
 def mongo() -> None:
