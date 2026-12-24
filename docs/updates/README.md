@@ -58,6 +58,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261224-01 | 2026-12-24 | The packaging tool of the VS Code extension uses minimatch 11 | #security #editors #dependencies #done #31 | [2026-12](2026-12.md) |
 | U-20261223-35 | 2026-12-23 | Locust runs start in a process that already loaded requests | #fix #reliability #locust #done | [2026-12](2026-12.md) |
 | U-20261223-34 | 2026-12-23 | SQL steps can keep their changes, and Couchbase runs against a server in CI | #feature #test #protocols #ci #done #39 #40 | [2026-12](2026-12.md) |
 | U-20261223-33 | 2026-12-23 | WebSocket users on Locust never came back after the server closed | #bugfix #protocols #records | [2026-12](2026-12.md) |

@@ -6,4 +6,4 @@ Cross-repo and workspace items live in `D:\Codes\progress.md` (relevant here: X-
 
 ## Open
 
-- **#31** [BLOCKED] `minimatch` 10.2.6 in `editors/vscode/package-lock.json` (Dependabot GHSA-c859-jr93-m5j4, moderate). It belongs to the build tool `@vscode/vsce` 4.1.1 and does not ship in the extension. Only the 4.1.2 pre-releases of `vsce` have the fix; upgrade once 4.1.2 is stable.
+Nothing is open.
