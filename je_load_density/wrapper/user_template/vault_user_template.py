@@ -22,8 +22,6 @@ from je_load_density.wrapper.user_template._protocol_base import (
     make_setter,
 )
 
-_DEFAULT_ADDR = "https://127.0.0.1:8200"
-
 
 def _request(
     method: str,
@@ -41,7 +39,7 @@ def _request(
 
 
 def _url(step: Dict[str, Any]) -> str:
-    addr = step.get("addr", _DEFAULT_ADDR).rstrip("/")
+    addr = step["addr"].rstrip("/")
     return f"{addr}/v1/{step['path'].lstrip('/')}"
 
 
@@ -50,7 +48,8 @@ class VaultUserWrapper(ProtocolUserBase):
 
     _proxy_key = "vault_user"
     _request_type = "VAULT"
-    host = _DEFAULT_ADDR
+    _host_field = "addr"
+    host = "https://127.0.0.1:8200"
 
     def _read(self, step: Dict[str, Any]) -> int:
         data = _request(

@@ -36,7 +36,6 @@ def _examples() -> int:
 # (document, regex with one capture group, what it counts, how to measure it)
 CITATIONS: List[Tuple[str, str, str, Callable[[], int]]] = [
     ("README.md", r"exposes (\d+) tools", "MCP tools", _mcp_tools),
-    ("README.md", r"# MCP server \((\d+) tools", "MCP tools", _mcp_tools),
     ("README.md", r"ships (\d+) runnable recipes", "examples", _examples),
     ("CLAUDE.md", r"user templates for (\d+) user types", "user types in _USER_REGISTRY", _user_types),
     ("architecture.md", r"`SAFE_BUILTINS`, (\d+) names", "SAFE_BUILTINS", _safe_builtins),

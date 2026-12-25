@@ -57,9 +57,15 @@ def persist_records(
     """
     將目前的測試紀錄寫入 SQLite。
     Persist the current test records into SQLite. Returns the run id.
+
+    When ``max_records`` made the store drop records, the metadata says how many as
+    ``dropped_records``: the stored rows are then the newest part of the run.
     """
     started_at = datetime.now(tz=timezone.utc).isoformat(timespec="seconds")
-    metadata_json = json.dumps(metadata or {}, ensure_ascii=False)
+    metadata = dict(metadata or {})
+    if test_record_instance.dropped_records:
+        metadata.setdefault("dropped_records", test_record_instance.dropped_records)
+    metadata_json = json.dumps(metadata, ensure_ascii=False)
 
     with _lock:
         connection = _connect(database_path)

@@ -26,7 +26,9 @@ from je_load_density.utils.parameterization import (
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
+    check_ldap_result,
     fire_request_event,
+    run_template_tasks,
     with_connection_defaults,
 )
 
@@ -36,7 +38,7 @@ def set_wrapper_ldap_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("ldap_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("ldap_user").configure(user_detail_dict, **kwargs)
     return LdapUserWrapper
 
 
@@ -75,6 +77,7 @@ class LdapUserWrapper(User):
         if self._connection is None:
             raise RuntimeError("ldap not connected")
         self._connection.bind()
+        check_ldap_result(self._connection)
         return 0
 
     def _search(self, step: Dict[str, Any]) -> int:
@@ -85,6 +88,7 @@ class LdapUserWrapper(User):
             search_filter=step.get("filter", "(objectClass=*)"),
             attributes=step.get("attributes"),
         )
+        check_ldap_result(self._connection)
         return sum(len(str(entry)) for entry in (self._connection.entries or []))
 
     def _unbind(self, _: Dict[str, Any]) -> int:
@@ -119,14 +123,4 @@ class LdapUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("ldap_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("ldap_user", self._do_step)

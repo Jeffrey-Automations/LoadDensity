@@ -1,52 +1,95 @@
-測試紀錄
-========
+紀錄與儲存的執行結果
+====================
 
-概觀
-----
+每個請求都會留下一筆紀錄，包含方法、位址、名稱、狀態、回應時間、大小、錯誤與開始時間。報告、摘要與 SLA 規則都以這些紀錄
+產生。紀錄會留在記憶體中，直到程序結束或執行 ``LD_clear_records``。
 
-``test_record_instance`` 為 Locust ``request`` hook 寫入的記憶體紀錄。所有報告產生器（HTML / JSON / XML / CSV / JUnit / summary）都從此物件讀取，SQLite 持久化 helper 將其寫入磁碟。
+保留多少內容
+------------
 
-紀錄欄位
---------
+預設會記錄每一筆請求，但只有失敗的請求會保留回應文字，最多 10,000 個字元。
 
-每筆紀錄為 dict，欄位如下：
+.. code-block:: json
 
-* ``Method`` — HTTP method 或協定標籤（``GET``、``POST``、``WS``、``GRPC``、``MQTT``、``TCP``、``UDP``）。
-* ``test_url`` — 目標 URL 或位址。
-* ``name`` — Locust 事件名（未指定時為 ``request_url``）。
-* ``status_code`` — 回應 status（字串）或 ``None``。
-* ``response_time_ms`` — Locust 回報的回應時間（ms）。
-* ``response_length`` — 回應大小（bytes）。
-* ``error`` — 成功為 ``None``；失敗為 exception 字串。
-* ``start_time`` — Locust 開始這個請求的時間（epoch 秒），沒有時為 ``None``。成功與失敗分放兩個清單，需要請求順序的報表（service map、Allure）依它排序。
-* ``text``、``content``、``headers`` — 選用，僅 HTTP 成功才有。
+    ["LD_configure_records", {"response_bodies": "all", "max_body_chars": 2000, "max_records": 100000}]
 
-清除
-----
+.. list-table::
+   :header-rows: 1
+   :widths: 25 20 55
+
+   * - 設定
+     - 預設
+     - 意義
+   * - ``response_bodies``
+     - ``failures``
+     - ``none``、``failures`` 或 ``all``。只有設為 ``all`` 時，HTML 與 JSON 報告才能顯示成功請求的回應。
+   * - ``max_body_chars``
+     - 10000
+     - 保留文字的最大長度，``null`` 表示不限制
+   * - ``max_records``
+     - ``null``
+     - 只保留最新的這麼多筆成功紀錄，失敗紀錄也是相同數量
+
+執行數小時的測試請設定 ``max_records``。總數、百分位數、SLA 規則與即時畫面仍會計算每一筆請求，百分位數與精確值的差距在
+1 % 以內。逐筆列出請求的報告與儲存的執行結果，則只包含留下的紀錄。
+
+紀錄包含伺服器回應的內容。如果回應中有個人資料，請勿分享以 ``all`` 產生的報告。
+
+儲存執行結果
+------------
+
+``LD_persist_records`` 會將紀錄存成 SQLite 檔中的一次執行，檔案不存在時會自動建立。
+
+.. code-block:: json
+
+    ["LD_persist_records", {
+      "database_path": "runs.db",
+      "label": "checkout",
+      "metadata": {"commit": "${env.GITHUB_SHA}"}
+    }]
+
+儲存的執行結果可以互相比較，見 :doc:`../sla/sla_doc`，也可以在 LoadDensity 的視窗中查看。在 Python 中：
+
+.. code-block:: python
+
+    from je_load_density import fetch_run_records, list_runs, persist_records, search_runs_by_tag, tag_run
+
+    run_id = persist_records("runs.db", label="checkout")
+    tag_run("runs.db", run_id, {"release": "2.4"})
+
+    print(list_runs("runs.db", limit=5))
+    print(search_runs_by_tag("runs.db", "release", "2.4"))
+    slow = [record for record in fetch_run_records("runs.db", run_id) if record["response_time_ms"] > 1000]
+
+檔案包含 ``load_density_runs`` 與 ``load_density_records`` 兩個資料表，任何 SQLite 工具都能讀取。回應文字不會儲存。
+
+自行使用紀錄
+------------
 
 .. code-block:: python
 
     from je_load_density import test_record_instance
-    test_record_instance.clear_records()
 
-或透過 executor::
+    for record in test_record_instance.error_record_list:
+        print(record["name"], record["status_code"], record["error"])
 
-    ["LD_clear_records", {}]
+``test_record_list`` 是成功的紀錄。欄位有 ``Method``、``test_url``、``name``、``status_code``、``response_time_ms``、
+``response_length``、``error`` 與 ``start_time``；有保留回應時還有 ``text``。
 
-SQLite 持久化
--------------
+共同格式的紀錄
+--------------
 
-見 :doc:`../sqlite_persistence/sqlite_persistence_doc`。
+LoadDensity 與 APITestka 可以用同一種格式輸出結果，讓負載測試與功能測試存放在一起。請為測試提供 context：
 
-隔離的 canonical 執行紀錄
--------------------------
+.. code-block:: python
 
-選用模組 ``utils.test_record.run_context`` 提供 ActionCore 的 ``RunContext`` 與
-``use_run_context``，需要協調的 core request-record API；原套件 import 與清單維持舊版本相容。
-建立 context 時指定 ``source="loaddensity"``、``phase="load"`` 與引擎。
-以 ``run_context=context`` 傳給 ``run_async_load`` 或 ``start_test``；Locust 將 context
-綁定隔離的 environment 事件，greenlet 不依賴 ContextVar 繼承。
-``context.to_json()`` 輸出 v1 紀錄，包含識別、數字／null 狀態碼與結構化錯誤。
-預設不擷取完整內容；async 回傳摘要不納入前次呼叫的紀錄。
+    from je_load_density import start_test
+    from je_load_density.utils.test_record.run_context import RunContext
+    from je_load_density.utils.test_record.sqlite_persistence import persist_canonical_records
 
-Canonical SQLite 匯出使用 `utils.test_record.sqlite_persistence` 的 `persist_canonical_records(database_path, context)` 與 `fetch_canonical_records(database_path, run_id)`。獨立的版本化表保留舊紀錄。寫入驗證 snapshot、去除同一 run 內相同 ID 重複項、拒絕衝突重送，失敗時回復整批；讀取重新驗證保存的紀錄。JSON 匯出為 `context.to_json()`。
+    context = RunContext(source="loaddensity", engine="asyncio", phase="load")
+    start_test({"user": "http_user", "host": "https://api.example.com"}, engine="asyncio", run_context=context,
+               tasks=[{"method": "get", "request_url": "/products"}])
+    persist_canonical_records("results.db", context)
+
+``context.to_json()`` 會以文字傳回相同的紀錄。重複儲存同一個 context 不會產生重複資料。

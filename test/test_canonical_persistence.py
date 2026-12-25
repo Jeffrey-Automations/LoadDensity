@@ -1,9 +1,6 @@
 import sqlite3
 
 import pytest
-
-pytest.importorskip("je_action_core.request_context", reason="coordinated ActionCore request-record release")
-
 from je_action_core.request_record import RequestRecordError
 
 from je_load_density.utils.test_record.run_context import RunContext

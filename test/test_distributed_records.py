@@ -4,9 +4,7 @@ import json
 
 import pytest
 
-pytest.importorskip("je_action_core.request_context", reason="canonical records require the new ActionCore API")
-
-from je_load_density.utils.test_record.run_context import RunContext  # noqa: E402
+from je_load_density.utils.test_record.run_context import RunContext
 
 
 def delivery_module():

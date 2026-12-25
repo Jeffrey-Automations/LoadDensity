@@ -1,0 +1,676 @@
+# Text of the user type reference: every value is [English, Traditional Chinese].
+# scripts/docs_reference.py adds what the code knows (methods, fields, defaults, extras) and writes the pages.
+
+[shared_methods]
+connect = ["Open a connection in place of the current one.", "開啟連線，取代目前的連線。"]
+close = ["End the connection. The next step opens another.", "結束連線；下一個步驟會重新開啟。"]
+disconnect = ["Same as ``close``.", "等同 ``close``。"]
+quit = ["Same as ``close``.", "等同 ``close``。"]
+login = ["Sign in with ``username`` and ``password``. It is repeated when the connection has to be opened again.", "以 ``username`` 與 ``password`` 登入；連線需要重新開啟時會自動再登入。"]
+subscribe = ["Subscribe to ``topic``.", "訂閱 ``topic``。"]
+
+[shared_fields]
+host = ["Host name or address of the server.", "伺服器的主機名稱或位址。"]
+url = ["Address of the server.", "伺服器位址。"]
+username = ["Name to sign in with.", "登入名稱。"]
+user = ["Name to sign in with.", "登入名稱。"]
+password = ["Password to sign in with.", "登入密碼。"]
+key = ["Key of the entry.", "項目的鍵。"]
+topic = ["Topic to send to or read from.", "傳送或讀取的主題。"]
+ca_file = ["CA bundle to trust, for a server with a private certificate.", "要信任的 CA 憑證檔，用於使用私有憑證的伺服器。"]
+headers = ["Request headers.", "請求標頭。"]
+request_url = ["URL to request. A path alone is added to ``host``.", "請求的 URL；只有路徑時會接在 ``host`` 之後。"]
+
+[[groups]]
+name = ["Web protocols and RPC", "網頁協定與 RPC"]
+users = ["websocket_user", "graphql_ws_user", "sse_user", "http3_user", "fuzz_http_user", "soap_user", "grpc_user", "thrift_user"]
+
+[[groups]]
+name = ["Message brokers", "訊息代理"]
+users = ["amqp_user", "kafka_user", "mqtt_user", "nats_user", "pulsar_user", "zmq_user"]
+
+[[groups]]
+name = ["Databases and stores", "資料庫與儲存服務"]
+users = ["sql_user", "redis_user", "memcached_user", "mongo_user", "cassandra_user", "couchbase_user", "elasticsearch_user", "neo4j_user", "etcd_user"]
+
+[[groups]]
+name = ["Infrastructure services", "基礎設施服務"]
+users = ["consul_user", "vault_user", "ldap_user"]
+
+[[groups]]
+name = ["Push notifications", "推播通知"]
+users = ["apns_user", "fcm_user", "webpush_user"]
+
+[[groups]]
+name = ["Files and mail", "檔案與郵件"]
+users = ["ftp_user", "sftp_user", "smtp_user", "imap_user"]
+
+[[groups]]
+name = ["Devices and raw sockets", "裝置與原始 socket"]
+users = ["modbus_user", "opcua_user", "coap_user", "snmp_user", "socket_user"]
+
+[users.websocket_user]
+extra = "websocket"
+summary = ["Exchanges WebSocket messages over one connection per user.", "每位使用者以一條連線交換 WebSocket 訊息。"]
+methods.connect = ["Open the socket, unless it is already open to the same URL.", "開啟 socket；已連到相同 URL 時不重複開啟。"]
+methods.send = ["Send ``payload``.", "送出 ``payload``。"]
+methods.recv = ["Wait for one message.", "等待一則訊息。"]
+methods.sendrecv = ["Send ``payload``, then wait for one message.", "送出 ``payload``，再等待一則訊息。"]
+methods.close = ["Close the socket.", "關閉 socket。"]
+fields.request_url = ["``ws://`` or ``wss://`` address. Later steps keep the last one.", "``ws://`` 或 ``wss://`` 位址；後續步驟沿用最後一個。"]
+fields.url = ["Other name of ``request_url``.", "``request_url`` 的別名。"]
+fields.payload = ["Text to send. Anything that is not text is sent as JSON.", "要送出的文字；非文字的值會以 JSON 送出。"]
+fields.expect = ["Text that the received message must contain.", "收到的訊息必須包含的文字。"]
+note = ["After the server closed the connection, the step that noticed it fails and the next one opens a new connection.", "伺服器關閉連線後，發現此事的步驟會失敗，下一個步驟會開新連線。"]
+example = '''
+[{"method": "connect", "request_url": "wss://echo.example.com/socket"},
+ {"method": "sendrecv", "payload": "{\"ping\": 1}", "expect": "ping"},
+ {"method": "close"}]
+'''
+
+[users.graphql_ws_user]
+extra = "websocket"
+summary = ["Runs GraphQL subscriptions over WebSocket (``graphql-transport-ws``).", "透過 WebSocket 執行 GraphQL 訂閱（``graphql-transport-ws``）。"]
+methods.connect = ["Open the socket and wait until the server accepts the connection.", "開啟 socket 並等待伺服器接受連線。"]
+methods.subscribe = ["Subscribe and read ``max_messages`` messages, fewer if the server completes earlier.", "訂閱並讀取 ``max_messages`` 則訊息；伺服器提前結束時會較少。"]
+methods.complete = ["End the subscription ``id``.", "結束訂閱 ``id``。"]
+methods.close = ["Close the socket.", "關閉 socket。"]
+fields.url = ["``ws://`` or ``wss://`` address.", "``ws://`` 或 ``wss://`` 位址。"]
+fields.protocol = ["WebSocket subprotocol. Default ``graphql-transport-ws``.", "WebSocket 子協定，預設 ``graphql-transport-ws``。"]
+fields.headers = ["Headers of the handshake.", "握手時的標頭。"]
+fields.init_payload = ["Payload of ``connection_init``, for example a token.", "``connection_init`` 的內容，例如權杖。"]
+fields.id = ["Name of the subscription. Default ``1``.", "訂閱的識別碼，預設 ``1``。"]
+fields.query = ["The subscription.", "訂閱語句。"]
+fields.variables = ["Variables of the query.", "查詢變數。"]
+fields.operation_name = ["Which operation of the document to run.", "要執行文件中的哪個操作。"]
+fields.max_messages = ["How many messages to read. Default 1.", "要讀取的訊息數，預設 1。"]
+example = '''
+[{"method": "connect", "url": "wss://api.example.com/graphql", "init_payload": {"token": "${env.TOKEN}"}},
+ {"method": "subscribe", "id": "1", "query": "subscription { orderCreated { id } }", "max_messages": 3},
+ {"method": "complete", "id": "1"},
+ {"method": "close"}]
+'''
+
+[users.sse_user]
+summary = ["Reads server-sent events.", "讀取 Server-Sent Events。"]
+methods.open = ["Start reading a stream.", "開始讀取串流。"]
+methods.connect = ["Same as ``open``.", "等同 ``open``。"]
+methods.wait = ["Read events until the data of one contains ``expect``. Without ``expect`` the next event ends the step.", "讀取事件，直到某個事件的資料包含 ``expect``；沒有 ``expect`` 時，下一個事件就結束步驟。"]
+methods.close = ["Stop reading.", "停止讀取。"]
+fields.request_url = ["Address of the stream. Default is ``host``.", "串流位址，預設為 ``host``。"]
+fields.url = ["Other name of ``request_url``.", "``request_url`` 的別名。"]
+fields.expect = ["Text to wait for.", "要等待的文字。"]
+example = '''
+[{"method": "open", "request_url": "https://api.example.com/events"},
+ {"method": "wait", "expect": "ready", "timeout": 5},
+ {"method": "close"}]
+'''
+
+[users.http3_user]
+summary = ["Sends HTTP/3 requests over QUIC.", "透過 QUIC 傳送 HTTP/3 請求。"]
+methods.get = ["Send a request.", "送出請求。"]
+methods.head = ["Send a request.", "送出請求。"]
+methods.options = ["Send a request.", "送出請求。"]
+methods.delete = ["Send a request.", "送出請求。"]
+methods.post = ["Send a request.", "送出請求。"]
+methods.put = ["Send a request.", "送出請求。"]
+methods.patch = ["Send a request.", "送出請求。"]
+fields.json = ["Body, sent as JSON.", "以 JSON 送出的內容。"]
+fields.body = ["Body, sent as it is.", "原樣送出的內容。"]
+fields.expect_status = ["Status the response must have.", "回應必須是的狀態碼。"]
+fields.verify_mode = ["``0`` accepts any certificate.", "``0`` 表示接受任何憑證。"]
+note = ["On asyncio a user keeps its connection. On Locust every request has a handshake of its own.", "asyncio 引擎會保留使用者的連線；Locust 上每個請求都要重新握手。"]
+example = '''
+[{"method": "get", "request_url": "https://example.com/"},
+ {"method": "post", "request_url": "https://example.com/orders", "json": {"item": 1}, "expect_status": 201}]
+'''
+
+[users.fuzz_http_user]
+summary = ["Sends mutated variants of an HTTP request, with other ``json`` and ``params``. Test only systems you may attack.", "傳送 HTTP 請求的變異版本，改動 ``json`` 與 ``params``。只能測試你有權攻擊的系統。"]
+methods.get = ["Send the variants.", "送出變異版本。"]
+methods.head = ["Send the variants.", "送出變異版本。"]
+methods.options = ["Send the variants.", "送出變異版本。"]
+methods.delete = ["Send the variants.", "送出變異版本。"]
+methods.post = ["Send the variants.", "送出變異版本。"]
+methods.put = ["Send the variants.", "送出變異版本。"]
+methods.patch = ["Send the variants.", "送出變異版本。"]
+fields.params = ["Query parameters; they are mutated.", "查詢參數，會被變異。"]
+fields.json = ["JSON body; it is mutated.", "JSON 內容，會被變異。"]
+fields.fuzz_count = ["Number of variants per task. Default 5.", "每個任務的變異數量，預設 5。"]
+note = ["Each variant is a request of its own in the results.", "每個變異版本在結果中各算一筆請求。"]
+example = '''
+[{"method": "post", "request_url": "https://staging.example.com/login",
+  "json": {"email": "a@example.com", "password": "x"}, "fuzz_count": 10}]
+'''
+
+[users.soap_user]
+summary = ["Posts SOAP envelopes.", "傳送 SOAP 封包。"]
+methods.call = ["Post ``envelope`` to ``endpoint``.", "將 ``envelope`` 送到 ``endpoint``。"]
+methods.close = ["Close the HTTP connections.", "關閉 HTTP 連線。"]
+fields.endpoint = ["Address of the service.", "服務位址。"]
+fields.action = ["Value of the ``SOAPAction`` header; also the name of the request.", "``SOAPAction`` 標頭的值，也是請求名稱。"]
+fields.envelope = ["The envelope as text.", "封包文字。"]
+fields.content_type = ["Default ``text/xml; charset=utf-8``.", "預設 ``text/xml; charset=utf-8``。"]
+fields.expect_contains = ["Text the response must contain.", "回應必須包含的文字。"]
+example = '''
+[{"method": "call", "endpoint": "https://api.example.com/soap", "action": "urn:GetPrice",
+  "envelope": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"/>",
+  "expect_contains": "PriceResult"}]
+'''
+
+[users.grpc_user]
+extra = "grpc"
+summary = ["Calls gRPC methods through your own generated ``*_pb2`` modules.", "透過你自己產生的 ``*_pb2`` 模組呼叫 gRPC 方法。"]
+fields.method = ["Method of the stub, for example ``SayHello``.", "stub 的方法，例如 ``SayHello``。"]
+fields.target = ["``host:port`` of the server.", "伺服器的 ``host:port``。"]
+fields.host = ["Other name of ``target``.", "``target`` 的別名。"]
+fields.stub_path = ["Dotted path of the stub class.", "stub 類別的完整路徑。"]
+fields.request_path = ["Dotted path of the request message class.", "請求訊息類別的完整路徑。"]
+fields.payload = ["Fields of the request message; a list of them for a client that streams.", "請求訊息的欄位；用戶端串流時為欄位清單。"]
+fields.metadata = ["Metadata as a mapping or a list of pairs.", "中繼資料，可為對應或成對清單。"]
+fields.rpc = ["Which side streams: ``unary`` (default), ``server_stream``, ``client_stream`` or ``bidi_stream``.", "哪一端使用串流：``unary``\\ （預設）、``server_stream``、``client_stream`` 或 ``bidi_stream``。"]
+note = ["The modules must be importable where the test runs. Each task is one call, so there is no ``connect`` step.", "執行測試的環境必須能匯入這些模組。每個任務就是一次呼叫，沒有 ``connect`` 步驟。"]
+example = '''
+[{"name": "say hello", "target": "localhost:50051", "method": "SayHello",
+  "stub_path": "greeter_pb2_grpc.GreeterStub", "request_path": "greeter_pb2.HelloRequest",
+  "payload": {"name": "world"}, "metadata": {"x-token": "abc"}}]
+'''
+
+[users.thrift_user]
+summary = ["Calls functions of a Thrift service. The ``.thrift`` file is read directly, without generated code.", "呼叫 Thrift 服務的函式；直接讀取 ``.thrift`` 檔，不需產生程式碼。"]
+methods.connect = ["Read the service description and connect.", "讀取服務描述並連線。"]
+methods.call = ["Call ``function``.", "呼叫 ``function``。"]
+fields.thrift_file = ["Path of the ``.thrift`` file.", "``.thrift`` 檔案路徑。"]
+fields.service = ["Name of the service in the file.", "檔案中的服務名稱。"]
+fields.port = ["Default 9090.", "預設 9090。"]
+fields.function = ["Function to call.", "要呼叫的函式。"]
+fields.args = ["Positional arguments.", "位置引數。"]
+fields.kwargs = ["Named arguments.", "具名引數。"]
+example = '''
+[{"method": "connect", "host": "127.0.0.1", "port": 9090, "thrift_file": "calc.thrift", "service": "Calculator"},
+ {"method": "call", "function": "add", "args": [1, 2]}]
+'''
+
+[users.amqp_user]
+summary = ["Publishes to and reads from AMQP 0-9-1 queues, for example RabbitMQ.", "對 AMQP 0-9-1 佇列（例如 RabbitMQ）發布與讀取訊息。"]
+methods.declare_queue = ["Create ``queue`` if it does not exist.", "``queue`` 不存在時建立它。"]
+methods.publish = ["Publish ``body``.", "發布 ``body``。"]
+methods.consume = ["Take up to ``max_messages`` that are waiting in ``queue``.", "從 ``queue`` 取出最多 ``max_messages`` 則等待中的訊息。"]
+fields.url = ["``amqp://user:password@host:port/vhost``.", "``amqp://user:password@host:port/vhost``。"]
+fields.queue = ["Name of the queue.", "佇列名稱。"]
+fields.durable = ["The queue survives a restart of the broker. RabbitMQ 4 refuses queues that are neither durable nor exclusive.", "佇列在代理重新啟動後仍保留。RabbitMQ 4 會拒絕既非 durable 也非 exclusive 的佇列。"]
+fields.exclusive = ["Only this connection may use the queue.", "只有這條連線能使用此佇列。"]
+fields.auto_delete = ["The queue is deleted after its last consumer left.", "最後一個消費者離開後刪除佇列。"]
+fields.exchange = ["Exchange to publish to. By default the message goes straight to the queue ``routing_key``.", "要發布的 exchange；預設直接送到名稱為 ``routing_key`` 的佇列。"]
+fields.routing_key = ["Routing key.", "路由鍵。"]
+fields.body = ["Message content.", "訊息內容。"]
+fields.max_messages = ["Default 1.", "預設 1。"]
+fields.auto_ack = ["Take messages without acknowledging them. Default true.", "取出訊息時不需確認，預設 true。"]
+fields.confirm = ["In ``connect`` or ``connection``: a publish ends when the broker has taken the message.", "放在 ``connect`` 或 ``connection``：代理收下訊息後，發布才算結束。"]
+example = '''
+[{"method": "connect", "url": "amqp://guest:guest@127.0.0.1:5672/%2F"},
+ {"method": "declare_queue", "queue": "jobs", "durable": true},
+ {"method": "publish", "routing_key": "jobs", "body": "hello"},
+ {"method": "consume", "queue": "jobs"}]
+'''
+
+[users.kafka_user]
+summary = ["Produces to and consumes from Kafka topics.", "對 Kafka 主題生產與消費訊息。"]
+methods.produce = ["Send ``value`` and wait until the partition leader has it.", "送出 ``value`` 並等待分割區 leader 收下。"]
+methods.consume = ["Read until a message contains ``expect``; without it, read one message.", "讀取到包含 ``expect`` 的訊息為止；沒有 ``expect`` 時讀取一則。"]
+methods.flush = ["Send what is waiting.", "送出等待中的訊息。"]
+methods.close = ["Disconnect.", "中斷連線。"]
+fields.bootstrap_servers = ["Brokers as ``host:port``, one or a list. Default: ``host``.", "代理的 ``host:port``，可為一個或清單。預設為 ``host``。"]
+fields.value = ["Message content.", "訊息內容。"]
+fields.key = ["Message key.", "訊息的鍵。"]
+fields.expect = ["Text to wait for.", "要等待的文字。"]
+note = ["A consumer starts with the newest message, so the first ``consume`` of a topic only sees what is produced after it began.", "消費者從最新訊息開始讀取，所以某主題的第一個 ``consume`` 只看得到它開始之後產生的訊息。"]
+example = '''
+[{"method": "produce", "topic": "events", "key": "session-1", "value": "hello"},
+ {"method": "consume", "topic": "events", "timeout": 5}]
+'''
+
+[users.mqtt_user]
+summary = ["Publishes and subscribes over MQTT 3.1.1.", "以 MQTT 3.1.1 發布與訂閱。"]
+methods.publish = ["Publish ``payload``. With ``qos`` 1 or 2 the time includes the broker's acknowledgement on asyncio.", "發布 ``payload``。``qos`` 為 1 或 2 時，asyncio 引擎的時間包含代理的確認。"]
+methods.disconnect = ["End the connection.", "結束連線。"]
+fields.broker = ["``host:port`` of the broker.", "代理的 ``host:port``。"]
+fields.host = ["Other name of ``broker``.", "``broker`` 的別名。"]
+fields.payload = ["Message content.", "訊息內容。"]
+fields.qos = ["Quality of service: 0 (default), 1 or 2.", "服務品質：0（預設）、1 或 2。"]
+fields.retain = ["The broker keeps the message for later subscribers.", "代理保留訊息給之後的訂閱者。"]
+fields.client_id = ["Default is a random name.", "預設為隨機名稱。"]
+fields.keepalive = ["Seconds between signs of life. Default 60.", "保持連線訊號的間隔秒數，預設 60。"]
+example = '''
+[{"method": "connect", "broker": "127.0.0.1:1883"},
+ {"method": "subscribe", "topic": "devices/#", "qos": 1},
+ {"method": "publish", "topic": "devices/1/state", "payload": "on", "qos": 1},
+ {"method": "disconnect"}]
+'''
+
+[users.nats_user]
+summary = ["Uses NATS subjects.", "使用 NATS 主題（subject）。"]
+methods.publish = ["Publish ``payload``. NATS does not acknowledge it.", "發布 ``payload``；NATS 不會確認。"]
+methods.subscribe = ["Subscribe, read ``max_messages`` and unsubscribe.", "訂閱、讀取 ``max_messages`` 則後取消訂閱。"]
+methods.request = ["Send ``payload`` and wait for one answer.", "送出 ``payload`` 並等待一個回覆。"]
+fields.servers = ["List of server addresses.", "伺服器位址清單。"]
+fields.url = ["One server address.", "單一伺服器位址。"]
+fields.subject = ["Subject to use.", "使用的 subject。"]
+fields.payload = ["Message content.", "訊息內容。"]
+fields.max_messages = ["Default 1.", "預設 1。"]
+example = '''
+[{"method": "connect", "servers": ["nats://127.0.0.1:4222"]},
+ {"method": "publish", "subject": "orders", "payload": "hello"},
+ {"method": "request", "subject": "price", "payload": "sku-1", "timeout": 1}]
+'''
+
+[users.pulsar_user]
+summary = ["Produces to and consumes from Pulsar topics.", "對 Pulsar 主題生產與消費訊息。"]
+methods.produce = ["Send ``payload`` and wait until the broker has it.", "送出 ``payload`` 並等待代理收下。"]
+methods.consume = ["Read and acknowledge ``max_messages``.", "讀取並確認 ``max_messages`` 則訊息。"]
+fields.url = ["``pulsar://host:port``.", "``pulsar://host:port``。"]
+fields.payload = ["Message content.", "訊息內容。"]
+fields.subscription = ["Name of the subscription. Default ``default``.", "訂閱名稱，預設 ``default``。"]
+fields.max_messages = ["Default 1.", "預設 1。"]
+fields.timeout_ms = ["How long each message may take, in milliseconds. Default 1000.", "每則訊息最多等待的毫秒數，預設 1000。"]
+example = '''
+[{"method": "connect", "url": "pulsar://127.0.0.1:6650"},
+ {"method": "produce", "topic": "events", "payload": "hello"},
+ {"method": "consume", "topic": "events", "subscription": "load"}]
+'''
+
+[users.zmq_user]
+summary = ["Uses one ZeroMQ socket per user.", "每位使用者使用一個 ZeroMQ socket。"]
+methods.connect = ["Create the socket and connect it, or bind it with ``bind``.", "建立 socket 並連線；設定 ``bind`` 時改為繫結。"]
+methods.send = ["Send ``payload``.", "送出 ``payload``。"]
+methods.recv = ["Wait for a message.", "等待一則訊息。"]
+methods.subscribe = ["Subscribe a ``SUB`` socket to ``topic``.", "讓 ``SUB`` socket 訂閱 ``topic``。"]
+fields.endpoint = ["Address, for example ``tcp://127.0.0.1:5555``.", "位址，例如 ``tcp://127.0.0.1:5555``。"]
+fields.socket_type = ["``REQ`` (default), ``PUSH``, ``SUB`` and so on.", "``REQ``\\ （預設）、``PUSH``、``SUB`` 等。"]
+fields.bind = ["Bind instead of connecting.", "改為繫結而不是連線。"]
+fields.payload = ["Message content.", "訊息內容。"]
+fields.topic = ["Prefix of the messages to receive; empty takes all.", "要接收的訊息前綴；空字串表示全部。"]
+fields.timeout_ms = ["How long ``recv`` waits, in milliseconds. Default 1000.", "``recv`` 等待的毫秒數，預設 1000。"]
+example = '''
+[{"method": "connect", "socket_type": "REQ", "endpoint": "tcp://127.0.0.1:5555"},
+ {"method": "send", "payload": "hello"},
+ {"method": "recv", "timeout_ms": 1000}]
+'''
+
+[users.sql_user]
+summary = ["Runs SQL statements through SQLAlchemy.", "透過 SQLAlchemy 執行 SQL 陳述式。"]
+methods.execute = ["Run ``sql`` and read all rows.", "執行 ``sql`` 並讀取所有資料列。"]
+fields.connection_string = ["Database URL. Default: ``host``.", "資料庫 URL。預設為 ``host``。"]
+fields.sql = ["The statement, with ``:name`` for parameters.", "陳述式，參數寫成 ``:name``。"]
+fields.params = ["Values of the parameters.", "參數值。"]
+fields.expect_rows = ["Number of rows the statement must return or change.", "陳述式必須傳回或變更的列數。"]
+fields.commit = ["``true`` keeps the changes of the statement. Otherwise they are rolled back after it was measured.", "設為 ``true`` 會保留陳述式的變更，否則量測後就會復原。"]
+note = ["Install the database driver as well. On asyncio a URL without a driver uses ``aiosqlite``, ``asyncpg`` or ``aiomysql``.", "資料庫驅動程式需另外安裝；在 asyncio 引擎上，未指定驅動程式的 URL 會使用 ``aiosqlite``、``asyncpg`` 或 ``aiomysql``。"]
+example = '''
+[{"method": "execute", "sql": "SELECT id FROM users WHERE email = :email",
+  "params": {"email": "a@example.com"}, "expect_rows": 1, "name": "find user"}]
+'''
+
+[users.redis_user]
+summary = ["Sends Redis commands.", "傳送 Redis 指令。"]
+methods.get = ["Read ``key``.", "讀取 ``key``。"]
+methods.set = ["Store ``value``.", "儲存 ``value``。"]
+methods.incr = ["Add one to ``key``.", "將 ``key`` 加一。"]
+methods.lpush = ["Put ``value`` at the front of the list ``key``.", "將 ``value`` 放到清單 ``key`` 的前端。"]
+methods.rpop = ["Take the last value of the list ``key``.", "取出清單 ``key`` 的最後一個值。"]
+methods.delete = ["Delete ``key``.", "刪除 ``key``。"]
+methods.exists = ["Check for ``key``.", "檢查 ``key`` 是否存在。"]
+fields.url = ["``redis://host:port/database``. Give it in ``connection`` or as ``host``.", "``redis://host:port/database``，放在 ``connection`` 或以 ``host`` 指定。"]
+fields.value = ["Value to store.", "要儲存的值。"]
+fields.expect = ["Result the command must have, compared as text.", "指令必須傳回的結果，以文字比較。"]
+example = '''
+[{"method": "set", "key": "greeting", "value": "hello"},
+ {"method": "get", "key": "greeting", "expect": "hello"}]
+'''
+
+[users.memcached_user]
+summary = ["Reads and writes memcached keys.", "讀寫 memcached 的鍵。"]
+methods.set = ["Store ``value``. On Locust the step does not wait until it is stored.", "儲存 ``value``；在 Locust 上，步驟不會等到儲存完成。"]
+methods.get = ["Read ``key``. A key that does not exist is no failure.", "讀取 ``key``；鍵不存在不算失敗。"]
+methods.delete = ["Delete ``key``. On Locust the step does not wait for the answer.", "刪除 ``key``；在 Locust 上，步驟不會等待回覆。"]
+fields.port = ["Default 11211.", "預設 11211。"]
+fields.value = ["Value to store.", "要儲存的值。"]
+fields.expire = ["Seconds until the value is dropped. Default 0 keeps it.", "多少秒後丟棄該值；預設 0 表示保留。"]
+example = '''
+[{"method": "connect", "host": "127.0.0.1", "port": 11211},
+ {"method": "set", "key": "greeting", "value": "hello"},
+ {"method": "get", "key": "greeting"}]
+'''
+
+[users.mongo_user]
+summary = ["Reads and writes MongoDB documents.", "讀寫 MongoDB 文件。"]
+methods.find_one = ["Read one document.", "讀取一份文件。"]
+methods.find = ["Read the documents that match.", "讀取符合的文件。"]
+methods.insert_one = ["Store ``document``.", "儲存 ``document``。"]
+methods.update_one = ["Change one document.", "變更一份文件。"]
+methods.delete_one = ["Delete one document.", "刪除一份文件。"]
+methods.count = ["Count the documents that match.", "計算符合的文件數。"]
+fields.uri = ["``mongodb://host:port``. Give it in ``connection`` or as ``host``.", "``mongodb://host:port``，放在 ``connection`` 或以 ``host`` 指定。"]
+fields.timeout_ms = ["In ``connection``: how long to look for a server, in milliseconds. Default 5000.", "放在 ``connection``：尋找伺服器的毫秒數，預設 5000。"]
+fields.database = ["Default ``test``.", "預設 ``test``。"]
+fields.collection = ["Default ``default``.", "預設 ``default``。"]
+fields.filter = ["Which documents to use.", "要使用哪些文件。"]
+fields.document = ["Document to store.", "要儲存的文件。"]
+fields.update = ["Update operators, for example ``{\"$set\": {\"seen\": true}}``.", "更新運算子，例如 ``{\"$set\": {\"seen\": true}}``。"]
+fields.limit = ["Most documents that ``find`` reads. Default 0 reads all.", "``find`` 最多讀取的文件數；預設 0 表示全部。"]
+fields.expect_min = ["Fewest documents the step must find.", "步驟至少要找到的文件數。"]
+example = '''
+[{"method": "insert_one", "database": "shop", "collection": "orders", "document": {"item": 1}},
+ {"method": "count", "database": "shop", "collection": "orders", "filter": {"item": 1}, "expect_min": 1}]
+'''
+
+[users.cassandra_user]
+summary = ["Runs CQL on Cassandra or ScyllaDB.", "在 Cassandra 或 ScyllaDB 上執行 CQL。"]
+methods.execute = ["Run ``cql`` and read all rows.", "執行 ``cql`` 並讀取所有資料列。"]
+methods.shutdown = ["Same as ``close``.", "等同 ``close``。"]
+fields.contact_points = ["List of nodes to connect to first.", "最先連線的節點清單。"]
+fields.port = ["Default 9042.", "預設 9042。"]
+fields.keyspace = ["Keyspace to use.", "使用的 keyspace。"]
+fields.cql = ["The statement, with ``%s`` for parameters.", "陳述式，參數寫成 ``%s``。"]
+fields.parameters = ["Values of the parameters.", "參數值。"]
+example = '''
+[{"method": "connect", "contact_points": ["127.0.0.1"], "keyspace": "shop"},
+ {"method": "execute", "cql": "SELECT * FROM orders WHERE id = %s", "parameters": [1]}]
+'''
+
+[users.couchbase_user]
+summary = ["Reads and writes Couchbase documents.", "讀寫 Couchbase 文件。"]
+methods.upsert = ["Store ``value`` under ``key``.", "將 ``value`` 儲存到 ``key``。"]
+methods.get = ["Read ``key``.", "讀取 ``key``。"]
+methods.remove = ["Delete ``key``.", "刪除 ``key``。"]
+fields.url = ["``couchbase://host``.", "``couchbase://host``。"]
+fields.user = ["Default ``Administrator``.", "預設 ``Administrator``。"]
+fields.bucket = ["Default ``default``.", "預設 ``default``。"]
+fields.value = ["Document to store.", "要儲存的文件。"]
+example = '''
+[{"method": "connect", "url": "couchbase://127.0.0.1", "user": "load", "password": "${env.CB_PASSWORD}"},
+ {"method": "upsert", "key": "order-1", "value": {"item": 1}},
+ {"method": "get", "key": "order-1"}]
+'''
+
+[users.elasticsearch_user]
+summary = ["Indexes and searches documents in Elasticsearch or OpenSearch.", "在 Elasticsearch 或 OpenSearch 中索引與搜尋文件。"]
+methods.connect = ["Use the ``hosts`` of this step from now on.", "之後改用此步驟的 ``hosts``。"]
+methods.index = ["Store ``document``.", "儲存 ``document``。"]
+methods.search = ["Search with ``body``; without it, match everything.", "以 ``body`` 搜尋；沒有時比對全部。"]
+methods.get = ["Read the document ``id``.", "讀取文件 ``id``。"]
+fields.hosts = ["List of node addresses; requests take turns on them.", "節點位址清單，請求會輪流使用。"]
+fields.index = ["Name of the index.", "索引名稱。"]
+fields.document = ["Document to store.", "要儲存的文件。"]
+fields.body = ["Search request.", "搜尋請求。"]
+fields.id = ["Id of the document.", "文件的識別碼。"]
+example = '''
+[{"method": "connect", "hosts": ["http://127.0.0.1:9200"]},
+ {"method": "index", "index": "logs", "document": {"message": "hello"}},
+ {"method": "search", "index": "logs", "body": {"query": {"match": {"message": "hello"}}}}]
+'''
+
+[users.neo4j_user]
+summary = ["Runs Cypher queries.", "執行 Cypher 查詢。"]
+methods.run = ["Run ``cypher`` and read all records.", "執行 ``cypher`` 並讀取所有紀錄。"]
+fields.uri = ["``bolt://host:port`` or ``neo4j://host:port``.", "``bolt://host:port`` 或 ``neo4j://host:port``。"]
+fields.user = ["Default ``neo4j``.", "預設 ``neo4j``。"]
+fields.password = ["Default ``neo4j``.", "預設 ``neo4j``。"]
+fields.cypher = ["The query, with ``$name`` for parameters.", "查詢，參數寫成 ``$name``。"]
+fields.parameters = ["Values of the parameters.", "參數值。"]
+fields.database = ["Database to use. Default is the server's.", "使用的資料庫，預設為伺服器的預設值。"]
+example = '''
+[{"method": "connect", "uri": "bolt://127.0.0.1:7687", "user": "neo4j", "password": "${env.NEO4J_PASSWORD}"},
+ {"method": "run", "cypher": "MATCH (n:User {id: $id}) RETURN n", "parameters": {"id": 1}}]
+'''
+
+[users.etcd_user]
+summary = ["Reads and writes etcd v3 keys.", "讀寫 etcd v3 的鍵。"]
+methods.connect = ["Use the ``host`` and ``port`` of this step from now on.", "之後改用此步驟的 ``host`` 與 ``port``。"]
+methods.put = ["Store ``value`` under ``key``.", "將 ``value`` 儲存到 ``key``。"]
+methods.get = ["Read ``key``. A key that does not exist is no failure.", "讀取 ``key``；鍵不存在不算失敗。"]
+methods.delete = ["Delete ``key``.", "刪除 ``key``。"]
+fields.port = ["Default 2379.", "預設 2379。"]
+fields.value = ["Value to store.", "要儲存的值。"]
+note = ["The asyncio engine uses the JSON gateway of etcd 3.4 and later, and needs no extra.", "asyncio 引擎使用 etcd 3.4 以上的 JSON gateway，不需要額外套件。"]
+example = '''
+[{"method": "connect", "host": "127.0.0.1", "port": 2379},
+ {"method": "put", "key": "config/a", "value": "1"},
+ {"method": "get", "key": "config/a"}]
+'''
+
+[users.consul_user]
+summary = ["Reads and writes Consul's key-value store.", "讀寫 Consul 的鍵值儲存。"]
+methods.put = ["Store ``value`` under ``key``.", "將 ``value`` 儲存到 ``key``。"]
+methods.get = ["Read ``key``.", "讀取 ``key``。"]
+methods.delete = ["Delete ``key``.", "刪除 ``key``。"]
+methods.services = ["List the services of the agent.", "列出代理程式的服務。"]
+methods.close = ["Close the HTTP connections.", "關閉 HTTP 連線。"]
+fields.addr = ["Address of the agent.", "代理程式的位址。"]
+fields.value = ["Value to store.", "要儲存的值。"]
+example = '''
+[{"method": "put", "key": "config/a", "value": "1"},
+ {"method": "get", "key": "config/a"},
+ {"method": "services"}]
+'''
+
+[users.vault_user]
+summary = ["Uses HashiCorp Vault's HTTP API.", "使用 HashiCorp Vault 的 HTTP API。"]
+methods.read = ["Read a secret.", "讀取機密。"]
+methods.write = ["Write ``data``.", "寫入 ``data``。"]
+methods.delete = ["Delete a secret.", "刪除機密。"]
+methods.list = ["List the secrets below ``path``.", "列出 ``path`` 之下的機密。"]
+methods.close = ["Close the HTTP connections.", "關閉 HTTP 連線。"]
+fields.addr = ["Address of the server.", "伺服器位址。"]
+fields.path = ["Path after ``/v1/``.", "``/v1/`` 之後的路徑。"]
+fields.token = ["Vault token. Take it from the environment, not from the file.", "Vault 權杖；請從環境變數取得，不要寫在檔案裡。"]
+fields.data = ["Content to write. The KV engine of version 2 wants it inside another ``data``.", "要寫入的內容；KV 第 2 版引擎需要再包一層 ``data``。"]
+example = '''
+[{"method": "write", "path": "secret/data/app", "token": "${env.VAULT_TOKEN}", "data": {"data": {"k": "v"}}},
+ {"method": "read", "path": "secret/data/app", "token": "${env.VAULT_TOKEN}"}]
+'''
+
+[users.ldap_user]
+summary = ["Signs in to and searches an LDAP directory.", "登入並搜尋 LDAP 目錄。"]
+methods.connect = ["Connect and, unless ``auto_bind`` is false, sign in.", "連線並登入；``auto_bind`` 為 false 時不登入。"]
+methods.bind = ["Sign in on the open connection.", "在已開啟的連線上登入。"]
+methods.search = ["Search below ``base_dn``.", "搜尋 ``base_dn`` 之下的項目。"]
+methods.unbind = ["Same as ``close``.", "等同 ``close``。"]
+fields.host = ["``ldap://host:port`` or ``ldaps://host:port``.", "``ldap://host:port`` 或 ``ldaps://host:port``。"]
+fields.user = ["Distinguished name to sign in with.", "登入用的識別名稱（DN）。"]
+fields.auto_bind = ["Sign in while connecting. Default true.", "連線時一併登入，預設 true。"]
+fields.base_dn = ["Where the search starts.", "搜尋的起點。"]
+fields.filter = ["Default ``(objectClass=*)``.", "預設 ``(objectClass=*)``。"]
+fields.attributes = ["Attributes to read.", "要讀取的屬性。"]
+example = '''
+[{"method": "connect", "host": "ldap://127.0.0.1:389", "user": "cn=load,dc=example", "password": "${env.LDAP_PASSWORD}"},
+ {"method": "search", "base_dn": "dc=example", "filter": "(uid=alice)", "attributes": ["mail"]}]
+'''
+
+[users.apns_user]
+extra = "http2"
+summary = ["Sends notifications to Apple devices over HTTP/2.", "透過 HTTP/2 傳送通知到 Apple 裝置。"]
+methods.send = ["Send ``payload`` to one device.", "將 ``payload`` 傳送到一台裝置。"]
+methods.close = ["Close the HTTP connections.", "關閉 HTTP 連線。"]
+fields.endpoint = ["Address of the push service.", "推播服務位址。"]
+fields.device_token = ["Token of the device.", "裝置權杖。"]
+fields.topic = ["Bundle id of the app.", "App 的 bundle id。"]
+fields.payload = ["The notification.", "通知內容。"]
+fields.jwt = ["Provider token.", "提供者權杖。"]
+example = '''
+[{"method": "send", "device_token": "${csv.devices.token}", "topic": "com.example.app",
+  "jwt": "${env.APNS_JWT}", "payload": {"aps": {"alert": "hello"}}}]
+'''
+
+[users.fcm_user]
+summary = ["Sends messages through Firebase Cloud Messaging (HTTP v1).", "透過 Firebase Cloud Messaging（HTTP v1）傳送訊息。"]
+methods.send = ["Send ``message``.", "傳送 ``message``。"]
+methods.close = ["Close the HTTP connections.", "關閉 HTTP 連線。"]
+fields.endpoint = ["Address of the service.", "服務位址。"]
+fields.project_id = ["Firebase project.", "Firebase 專案。"]
+fields.token = ["OAuth 2.0 access token.", "OAuth 2.0 存取權杖。"]
+fields.message = ["The message, with the device in ``token``.", "訊息，裝置寫在其中的 ``token``。"]
+example = '''
+[{"method": "send", "project_id": "my-project", "token": "${env.FCM_TOKEN}",
+  "message": {"token": "${csv.devices.token}", "notification": {"title": "hello"}}}]
+'''
+
+[users.webpush_user]
+summary = ["Sends encrypted messages to browsers.", "傳送加密訊息到瀏覽器。"]
+methods.connect = ["Open the HTTP client.", "開啟 HTTP 用戶端。"]
+methods.send = ["Encrypt ``data`` for the subscription and send it.", "為訂閱加密 ``data`` 並傳送。"]
+methods.close = ["Close the HTTP connections.", "關閉 HTTP 連線。"]
+fields.subscription = ["Subscription that the browser gave, with ``endpoint`` and ``keys``.", "瀏覽器提供的訂閱，包含 ``endpoint`` 與 ``keys``。"]
+fields.data = ["Message content.", "訊息內容。"]
+fields.vapid_private_key = ["Private key of the sender.", "傳送者的私鑰。"]
+fields.vapid_claims = ["Claims of the sender, for example ``sub``.", "傳送者的宣告，例如 ``sub``。"]
+fields.ttl = ["Seconds the push service may keep the message. Default 60.", "推播服務可保留訊息的秒數，預設 60。"]
+example = '''
+[{"method": "send", "data": "hello", "vapid_private_key": "${env.VAPID_KEY}",
+  "vapid_claims": {"sub": "mailto:ops@example.com"},
+  "subscription": {"endpoint": "https://push.example.com/abc", "keys": {"p256dh": "...", "auth": "..."}}}]
+'''
+
+[users.ftp_user]
+summary = ["Transfers files over plain FTP.", "透過一般 FTP 傳輸檔案。"]
+methods.list = ["List a folder.", "列出資料夾。"]
+methods.upload = ["Store the file ``local`` as ``remote``.", "將 ``local`` 檔案儲存為 ``remote``。"]
+methods.download = ["Read the file ``remote``.", "讀取 ``remote`` 檔案。"]
+fields.port = ["Default 21.", "預設 21。"]
+fields.path = ["Folder to list. Default is the current one.", "要列出的資料夾，預設為目前資料夾。"]
+fields.local = ["Path of the local file. A download without it is read and dropped.", "本機檔案路徑；下載時沒有指定，讀取後即丟棄。"]
+fields.remote = ["Path on the server. Default for an upload is the local file name.", "伺服器上的路徑；上傳時預設為本機檔名。"]
+example = '''
+[{"method": "connect", "host": "127.0.0.1", "port": 21},
+ {"method": "login", "username": "load", "password": "${env.FTP_PASSWORD}"},
+ {"method": "upload", "local": "./sample.bin", "remote": "sample.bin"},
+ {"method": "quit"}]
+'''
+
+[users.sftp_user]
+summary = ["Transfers files over SSH.", "透過 SSH 傳輸檔案。"]
+methods.connect = ["Connect and sign in.", "連線並登入。"]
+methods.list = ["List the names in a folder.", "列出資料夾中的名稱。"]
+methods.upload = ["Store the file ``local`` as ``remote``.", "將 ``local`` 檔案儲存為 ``remote``。"]
+methods.download = ["Read the file ``remote``.", "讀取 ``remote`` 檔案。"]
+fields.port = ["Default 22.", "預設 22。"]
+fields.pkey = ["Private key: a file on asyncio, a paramiko key object on Locust.", "私鑰：asyncio 引擎為檔案，Locust 為 paramiko 金鑰物件。"]
+fields.known_hosts = ["File with the server's key. Without it the key is not checked.", "含有伺服器金鑰的檔案；沒有時不檢查金鑰。"]
+fields.path = ["Folder to list. Default is the current one.", "要列出的資料夾，預設為目前資料夾。"]
+fields.local = ["Path of the local file.", "本機檔案路徑。"]
+fields.remote = ["Path on the server.", "伺服器上的路徑。"]
+example = '''
+[{"method": "connect", "host": "127.0.0.1", "username": "load", "password": "${env.SFTP_PASSWORD}"},
+ {"method": "upload", "local": "./sample.bin", "remote": "/tmp/sample.bin"},
+ {"method": "list", "path": "/tmp"},
+ {"method": "disconnect"}]
+'''
+
+[users.smtp_user]
+summary = ["Sends mail.", "寄送郵件。"]
+methods.send = ["Send one message.", "寄送一封郵件。"]
+fields.port = ["Default 25.", "預設 25。"]
+fields.ssl = ["Start with TLS, usually on port 465.", "一開始就使用 TLS，通常為連接埠 465。"]
+fields.tls = ["Switch to TLS after connecting (STARTTLS), usually on port 587.", "連線後切換為 TLS（STARTTLS），通常為連接埠 587。"]
+fields.from = ["Sender.", "寄件者。"]
+fields.to = ["Receiver, or a list of them.", "收件者，可為清單。"]
+fields.subject = ["Subject line.", "主旨。"]
+fields.body = ["Text of the message.", "郵件內文。"]
+example = '''
+[{"method": "connect", "host": "smtp.example.com", "port": 587, "tls": true},
+ {"method": "login", "username": "load", "password": "${env.SMTP_PASSWORD}"},
+ {"method": "send", "from": "load@example.com", "to": ["inbox@example.com"], "subject": "hello", "body": "text"},
+ {"method": "quit"}]
+'''
+
+[users.imap_user]
+summary = ["Reads mailboxes.", "讀取信箱。"]
+methods.select = ["Open ``mailbox``.", "開啟 ``mailbox``。"]
+methods.search = ["Find messages.", "尋找郵件。"]
+methods.fetch = ["Read a message.", "讀取一封郵件。"]
+methods.logout = ["Same as ``close``.", "等同 ``close``。"]
+fields.port = ["Default 143. With ``ssl`` servers usually use 993.", "預設 143；使用 ``ssl`` 時伺服器通常為 993。"]
+fields.ssl = ["Start with TLS.", "一開始就使用 TLS。"]
+fields.mailbox = ["Default ``INBOX``.", "預設 ``INBOX``。"]
+fields.criteria = ["Search criteria. Default ``ALL``.", "搜尋條件，預設 ``ALL``。"]
+fields.msg_id = ["Number of the message. Default 1.", "郵件編號，預設 1。"]
+fields.spec = ["Parts to read. Default ``(RFC822)``, the whole message.", "要讀取的部分，預設 ``(RFC822)``，即整封郵件。"]
+example = '''
+[{"method": "connect", "host": "imap.example.com", "port": 993, "ssl": true},
+ {"method": "login", "username": "load", "password": "${env.IMAP_PASSWORD}"},
+ {"method": "select", "mailbox": "INBOX"},
+ {"method": "search", "criteria": "UNSEEN"},
+ {"method": "logout"}]
+'''
+
+[users.modbus_user]
+summary = ["Reads and writes Modbus TCP registers.", "讀寫 Modbus TCP 暫存器。"]
+methods.read_holding = ["Read ``count`` holding registers from ``address``.", "從 ``address`` 讀取 ``count`` 個保持暫存器。"]
+methods.write_register = ["Write ``value`` to the register ``address``.", "將 ``value`` 寫入暫存器 ``address``。"]
+fields.port = ["Default 502.", "預設 502。"]
+fields.unit = ["Unit id of the device. Default 1.", "裝置的 unit id，預設 1。"]
+fields.address = ["First register. Default 0.", "起始暫存器，預設 0。"]
+fields.count = ["Default 1.", "預設 1。"]
+fields.value = ["Number from 0 to 65535. Default 0.", "0 到 65535 的數字，預設 0。"]
+example = '''
+[{"method": "connect", "host": "127.0.0.1", "port": 502},
+ {"method": "read_holding", "address": 0, "count": 10, "unit": 1},
+ {"method": "write_register", "address": 5, "value": 1234, "unit": 1}]
+'''
+
+[users.opcua_user]
+summary = ["Reads and writes OPC UA nodes.", "讀寫 OPC UA 節點。"]
+methods.read = ["Read the value of a node.", "讀取節點的值。"]
+methods.write = ["Write ``value`` to a node.", "將 ``value`` 寫入節點。"]
+methods.browse = ["Read the children of a node.", "讀取節點的子節點。"]
+fields.url = ["``opc.tcp://host:port/path``.", "``opc.tcp://host:port/path``。"]
+fields.node_id = ["Node id, for example ``ns=2;i=2``. ``browse`` starts at ``i=85`` by default.", "節點識別碼，例如 ``ns=2;i=2``；``browse`` 預設從 ``i=85`` 開始。"]
+fields.value = ["Value to write.", "要寫入的值。"]
+example = '''
+[{"method": "connect", "url": "opc.tcp://127.0.0.1:4840/server/"},
+ {"method": "read", "node_id": "ns=2;i=2"},
+ {"method": "write", "node_id": "ns=2;i=2", "value": 42}]
+'''
+
+[users.coap_user]
+summary = ["Sends CoAP requests. An answer such as 4.04 is a failure.", "傳送 CoAP 請求；4.04 之類的回應算失敗。"]
+methods.connect = ["Open the UDP endpoint. No request is sent.", "開啟 UDP 端點，不會送出請求。"]
+methods.get = ["Send a request.", "送出請求。"]
+methods.post = ["Send a request with ``payload``.", "送出帶有 ``payload`` 的請求。"]
+methods.put = ["Send a request with ``payload``.", "送出帶有 ``payload`` 的請求。"]
+methods.delete = ["Send a request.", "送出請求。"]
+methods.close = ["Close the UDP endpoint.", "關閉 UDP 端點。"]
+fields.uri = ["Full ``coap://`` address.", "完整的 ``coap://`` 位址。"]
+fields.payload = ["Body of the request.", "請求內容。"]
+example = '''
+[{"method": "get", "uri": "coap://127.0.0.1/sensors/1"},
+ {"method": "put", "uri": "coap://127.0.0.1/sensors/1", "payload": "21"}]
+'''
+
+[users.snmp_user]
+summary = ["Reads SNMP v1 objects.", "讀取 SNMP v1 物件。"]
+methods.get = ["Read one object.", "讀取一個物件。"]
+methods.walk = ["Read all objects below ``oid``.", "讀取 ``oid`` 之下的所有物件。"]
+fields.port = ["Default 161.", "預設 161。"]
+fields.community = ["Default ``public``.", "預設 ``public``。"]
+fields.oid = ["Object id as numbers.", "以數字表示的物件識別碼。"]
+note = ["pysnmp reads its files with the system's text encoding. Where that fails, for example on a Chinese Windows, set ``PYTHONUTF8=1``.", "pysnmp 以系統的文字編碼讀取檔案；讀取失敗時（例如中文版 Windows），請設定 ``PYTHONUTF8=1``。"]
+example = '''
+[{"method": "get", "host": "127.0.0.1", "community": "public", "oid": "1.3.6.1.2.1.1.1.0"},
+ {"method": "walk", "host": "127.0.0.1", "oid": "1.3.6.1.2.1.1"}]
+'''
+
+[users.socket_user]
+summary = ["Sends bytes over TCP or UDP. Every step opens a connection of its own.", "透過 TCP 或 UDP 傳送位元組；每個步驟各自開啟連線。"]
+methods.tcp = ["Send ``payload`` and read up to ``expect_bytes``.", "送出 ``payload``，並讀取最多 ``expect_bytes``。"]
+methods.udp = ["Send one datagram and, with ``expect_bytes``, wait for one back.", "送出一個資料包；設定 ``expect_bytes`` 時等待一個回覆。"]
+fields.protocol = ["``tcp`` (default) or ``udp``. It takes the place of ``method``.", "``tcp``\\ （預設）或 ``udp``，取代 ``method``。"]
+fields.target = ["``host:port`` of the server.", "伺服器的 ``host:port``。"]
+fields.host = ["Other name of ``target``.", "``target`` 的別名。"]
+fields.payload = ["Text to send, or bytes written as ``hex:DEADBEEF``.", "要送出的文字，或以 ``hex:DEADBEEF`` 表示的位元組。"]
+fields.expect_bytes = ["Most bytes to read. Default 0 reads nothing.", "最多讀取的位元組數；預設 0 表示不讀取。"]
+fields.expect_substring = ["Text the answer must contain.", "回應必須包含的文字。"]
+example = '''
+[{"protocol": "tcp", "target": "127.0.0.1:9000", "payload": "PING\n", "expect_bytes": 64, "expect_substring": "PONG"},
+ {"protocol": "udp", "target": "127.0.0.1:9000", "payload": "hex:DEADBEEF", "expect_bytes": 4}]
+'''

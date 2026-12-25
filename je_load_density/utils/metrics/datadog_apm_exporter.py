@@ -7,9 +7,8 @@ Lazy-imports ``ddtrace``; gated by the ``datadog`` install extra.
 import threading
 from typing import Any, Dict, Optional
 
-from locust import events
-
 from je_load_density.utils.logging.loggin_instance import load_density_logger
+from je_load_density.utils.metrics.request_events import request_events
 
 _state: Dict[str, Any] = {
     "started": False,
@@ -75,7 +74,7 @@ def start_datadog_apm_exporter(
                 load_density_logger.debug(f"ddtrace emit failed: {inner!r}")
                 span.finish()
 
-        events.request.add_listener(_listener)
+        request_events.subscribe(_listener)
         _state["started"] = True
         _state["listener"] = _listener
         _state["tracer"] = tracer
@@ -87,10 +86,7 @@ def stop_datadog_apm_exporter() -> None:
     with _lock:
         if not _state["started"]:
             return
-        try:
-            events.request.remove_listener(_state["listener"])
-        except Exception as error:
-            load_density_logger.debug(f"ddtrace listener detach failed: {error!r}")
+        request_events.unsubscribe(_state["listener"])
         _state["started"] = False
         _state["listener"] = None
         _state["tracer"] = None

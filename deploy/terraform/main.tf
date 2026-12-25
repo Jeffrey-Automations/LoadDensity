@@ -20,8 +20,7 @@ variable "namespace" {
 
 variable "image_repository" {
   type        = string
-  description = "Container image repository for LoadDensity."
-  default     = "ghcr.io/integration-automation/loaddensity"
+  description = "Repository of an image built with deploy/image/Dockerfile."
 }
 
 variable "image_tag" {
@@ -38,8 +37,13 @@ variable "worker_replicas" {
 
 variable "action_json" {
   type        = string
-  description = "LoadDensity action JSON to mount into pods."
-  default     = "{\"load_density\": []}"
+  description = "The action file as text, for example file(\"smoke.json\")."
+}
+
+variable "secret" {
+  type        = string
+  description = "Name of a Secret whose entries become environment variables of every pod."
+  default     = ""
 }
 
 resource "kubernetes_namespace" "loaddensity" {
@@ -56,10 +60,12 @@ resource "helm_release" "loaddensity" {
   # One values document instead of `set` blocks: helm provider 3.x made `set` a list attribute, and
   # `set` would split the action JSON at its commas the way `helm --set` does.
   values = [yamlencode({
-    image           = { repository = var.image_repository, tag = var.image_tag }
-    workers         = { replicas = var.worker_replicas }
-    actionConfigMap = { data = var.action_json }
+    image   = { repository = var.image_repository, tag = var.image_tag }
+    workers = { replicas = var.worker_replicas }
+    action  = var.action_json
+    secret  = var.secret
   })]
+  wait_for_jobs = true
 }
 
 output "master_service" {

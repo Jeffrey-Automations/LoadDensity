@@ -12,7 +12,7 @@ A ``connection`` dict given to the setter supplies default step fields; keys in 
 """
 
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Coroutine, Dict, Optional
 
 from locust import User, between, task
 
@@ -25,8 +25,11 @@ from je_load_density.utils.parameterization import (
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     fire_request_event,
+    new_template_event_loop,
+    run_template_tasks,
     with_connection_defaults,
 )
+from je_load_density.wrapper.user_template._snmp import new_engine, snmp_get, snmp_walk
 
 
 def set_wrapper_snmp_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
@@ -34,40 +37,8 @@ def set_wrapper_snmp_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("snmp_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("snmp_user").configure(user_detail_dict, **kwargs)
     return SnmpUserWrapper
-
-
-def _import_pysnmp():
-    try:
-        from pysnmp.hlapi import (
-            CommunityData,
-            ContextData,
-            ObjectIdentity,
-            ObjectType,
-            SnmpEngine,
-            UdpTransportTarget,
-            getCmd,
-            nextCmd,
-        )
-    except ImportError as error:
-        raise RuntimeError(
-            "pysnmp is required for SnmpUser; install with: pip install pysnmp"
-        ) from error
-    return {
-        "SnmpEngine": SnmpEngine,
-        "CommunityData": CommunityData,
-        "UdpTransportTarget": UdpTransportTarget,
-        "ContextData": ContextData,
-        "ObjectType": ObjectType,
-        "ObjectIdentity": ObjectIdentity,
-        "getCmd": getCmd,
-        "nextCmd": nextCmd,
-    }
-
-
-def _coerce_varbinds(varbinds: List[Any]) -> int:
-    return sum(len(str(vb)) for vb in varbinds)
 
 
 class SnmpUserWrapper(User):
@@ -76,37 +47,25 @@ class SnmpUserWrapper(User):
     host = "127.0.0.1"
     wait_time = between(0.1, 0.2)
 
-    def _build_args(self, lib: Dict[str, Any], step: Dict[str, Any]):
-        return (
-            lib["SnmpEngine"](),
-            lib["CommunityData"](step.get("community", "public"), mpModel=0),
-            lib["UdpTransportTarget"]((step["host"], int(step.get("port", 161)))),
-            lib["ContextData"](),
-            lib["ObjectType"](lib["ObjectIdentity"](step["oid"])),
-        )
+    def __init__(self, environment):
+        super().__init__(environment)
+        self._engine = None
+        self._loop = new_template_event_loop()
+
+    def _exchange(self, request: Callable[..., Coroutine[Any, Any, int]], step: Dict[str, Any]) -> int:
+        """Send one request with the user's SNMP engine, which belongs to the user's event loop."""
+        async def exchange() -> int:
+            if self._engine is None:
+                self._engine = new_engine()
+            return await request(self._engine, {"host": self.host, **step})
+
+        return self._loop.run_until_complete(exchange())
 
     def _get(self, step: Dict[str, Any]) -> int:
-        lib = _import_pysnmp()
-        engine, community, transport, context, oid = self._build_args(lib, step)
-        iterator = lib["getCmd"](engine, community, transport, context, oid)
-        error_indication, error_status, _error_index, varbinds = next(iterator)
-        if error_indication:
-            raise RuntimeError(str(error_indication))
-        if error_status:
-            raise RuntimeError(str(error_status.prettyPrint()))
-        return _coerce_varbinds(list(varbinds))
+        return self._exchange(snmp_get, step)
 
     def _walk(self, step: Dict[str, Any]) -> int:
-        lib = _import_pysnmp()
-        engine, community, transport, context, oid = self._build_args(lib, step)
-        total = 0
-        for error_indication, error_status, _error_index, varbinds in lib["nextCmd"](
-            engine, community, transport, context, oid, lexicographicMode=False,
-        ):
-            if error_indication or error_status:
-                break
-            total += _coerce_varbinds(list(varbinds))
-        return total
+        return self._exchange(snmp_walk, step)
 
     def _command_for(self, method: str) -> Optional[Callable[[Dict[str, Any]], int]]:
         return {"get": self._get, "walk": self._walk}.get(method)
@@ -128,14 +87,4 @@ class SnmpUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("snmp_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("snmp_user", self._do_step)

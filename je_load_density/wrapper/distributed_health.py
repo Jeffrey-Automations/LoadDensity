@@ -1,21 +1,10 @@
 """Observe Locust worker health without sending heartbeats or assigning virtual users."""
-from enum import Enum
 
 import gevent
 from locust.env import Environment
 from locust.runners import WorkerNode
 
-from .distributed_config import DistributedConfig
-
-
-class WorkerState(str, Enum):
-    """Public worker lifecycle states."""
-
-    CONNECTING = "connecting"
-    READY = "ready"
-    RUNNING = "running"
-    LOST = "lost"
-    STOPPED = "stopped"
+from je_load_density.utils.reliability.worker_policy import DistributedConfig, WorkerState
 
 
 class DistributedHealth:

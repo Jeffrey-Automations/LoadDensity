@@ -617,8 +617,7 @@ def _append_legacy(record: dict) -> None:
              "run_id": record["run_id"], "worker_id": record["worker_id"], "record_id": record["record_id"]}
     if successful:
         entry.update(content=record.get("content_base64"), headers=record.get("headers"))
-    records = test_record_instance.test_record_list if successful else test_record_instance.error_record_list
-    records.append(entry)
+    test_record_instance.add(entry, successful)
 
 
 def delivery_options(mode: str, context, enabled: bool, options: dict):

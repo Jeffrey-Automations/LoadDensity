@@ -9,6 +9,8 @@ import urllib.parse
 import urllib.request
 from typing import Any, Callable, Dict, Optional
 
+from je_load_density.utils.generate_report.generate_markdown_report import build_markdown_report
+
 
 def _require_http_scheme(url: str) -> None:
     scheme = urllib.parse.urlparse(url).scheme.lower()
@@ -17,17 +19,8 @@ def _require_http_scheme(url: str) -> None:
 
 
 def build_gitlab_mr_note(summary: Dict[str, Any], title: str = "LoadDensity run") -> str:
-    totals = summary.get("totals", {})
-    latency = summary.get("latency_overall", {})
-    return (
-        f"### {title}\n\n"
-        f"| metric | value |\n"
-        f"|---|---|\n"
-        f"| requests | {totals.get('requests', 0)} |\n"
-        f"| failures | {totals.get('failures', 0)} |\n"
-        f"| failure rate | {totals.get('failure_rate', 0):.2%} |\n"
-        f"| p95 latency | {latency.get('p95_ms', 0):.0f} ms |\n"
-    )
+    """Return the Markdown of a note with the totals and the endpoints of ``summary``."""
+    return build_markdown_report(summary, title=title)
 
 
 def _default_poster(url: str, body: bytes, headers: Dict[str, str], timeout: float) -> int:

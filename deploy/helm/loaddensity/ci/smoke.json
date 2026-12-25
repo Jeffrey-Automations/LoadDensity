@@ -1,0 +1,11 @@
+{"load_density": [
+  ["LD_start_test", {
+    "engine": "asyncio",
+    "user_detail_dict": {"user": "http_user", "host": "http://${env.TARGET}"},
+    "user_count": 10, "spawn_rate": 10, "test_time": 10, "worker_startup_timeout": 120,
+    "distributed_records": true,
+    "tasks": [{"method": "get", "request_url": "/", "name": "index", "think_time": 0.05}]
+  }],
+  ["LD_generate_summary_report", {"report_name": "smoke"}],
+  ["LD_assert_sla", {"rules": [{"type": "failure_rate", "value": 0}, {"type": "requests", "op": "gte", "value": 100}]}]
+]}

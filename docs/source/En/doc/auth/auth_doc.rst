@@ -1,103 +1,93 @@
-Auth
-====
+Signing in
+==========
 
-Overview
---------
+Keep passwords, tokens and keys out of action files. Read them from the environment with ``${env.NAME}``.
 
-Three auth helpers cover the most common load-test authentication
-patterns without pulling in heavy SDKs:
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
 
-* OAuth2 client with token cache.
-* JWT signer (HS256/384/512 + RS256/384/512 via ``cryptography`` soft-dep).
-* AWS Signature v4 request signer (pure stdlib).
+   * - The service wants
+     - Use
+   * - User name and password
+     - ``"auth": {"type": "basic", "username": "load", "password": "${env.PASSWORD}"}``
+   * - A fixed token
+     - ``"auth": {"type": "bearer", "token": "${env.TOKEN}"}``
+   * - An API key in a header
+     - ``"headers": {"X-Api-Key": "${env.API_KEY}"}``
+   * - A login request
+     - A task that extracts the token, see :doc:`../assertions/assertions_doc`. ``"skip_if": "${var.token}"`` makes a
+       user log in only once.
+   * - A session cookie
+     - Nothing. Each user keeps the cookies that the server sets.
+   * - A client certificate (mTLS)
+     - ``"cert": ["client.pem", "client.key"]``
+   * - OAuth 2, a signed JWT or an AWS signature
+     - The Python helpers below
 
-Plus mTLS client-cert support on every HTTP user template via
-``task["cert"]``.
+Other user types take their credentials in ``connection``, see :doc:`../user_types/user_types_doc`.
 
-OAuth2
-------
+OAuth 2
+-------
 
 .. code-block:: python
 
-    from je_load_density import (
-        OAuth2Client,
-        fetch_client_credentials_token,
-        fetch_password_token,
-        refresh_token,
-    )
+    import os
+
+    from je_load_density import OAuth2Client, start_test
 
     client = OAuth2Client(
-        token_url="https://idp/token",
-        client_id="id", client_secret="secret",
-        scope="read:x",
+        token_url="https://login.example.com/oauth/token",
+        client_id="load-test",
+        client_secret=os.environ["CLIENT_SECRET"],
+        scope="orders.read",
+    )
+    token = client.get_client_credentials()["access_token"]
+
+    start_test(
+        {"user": "fast_http_user", "host": "https://api.example.com"}, 20, 10, 60,
+        variables={"token": token},
+        tasks=[{"method": "get", "request_url": "/orders",
+                "auth": {"type": "bearer", "token": "${var.token}"}}],
     )
 
-    token = client.get_client_credentials()
-    # Subsequent calls reuse the same token until expires_in elapses.
-
-    token2 = client.get_password(username="alice", password="rotate-me")
-    refreshed = client.refresh(refresh_token=token["refresh_token"])
-
-    client.clear()  # forget cached tokens (e.g. after rotation)
-
-Standalone helpers — ``fetch_client_credentials_token``,
-``fetch_password_token``, ``refresh_token`` — accept a ``poster``
-callable so tests can stub the network.
+The client reuses a token until 30 seconds before it expires. ``get_password(username, password)`` and
+``refresh(refresh_token)`` are the other two grants. A test that runs longer than a token is valid needs a task that
+fetches a new one.
 
 JWT
 ---
 
 .. code-block:: python
 
-    from je_load_density import sign_jwt, decode_jwt
+    import os
 
-    # HS256 — pure stdlib
-    token = sign_jwt(
-        {"sub": "alice", "role": "admin"},
-        secret="topsecret",
-        algorithm="HS256",
-        expires_in_seconds=300,
-    )
+    from je_load_density import decode_jwt, register_variable, sign_jwt
 
-    header, payload, signature = decode_jwt(token)
+    token = sign_jwt({"sub": "load-user"}, secret=os.environ["JWT_SECRET"], expires_in_seconds=3600)
+    register_variable("token", token)
+    header, payload, signature = decode_jwt(token)          # does not check the signature
 
-    # RS256 — requires ``cryptography``
-    with open("private.pem", "rb") as fh:
-        pem = fh.read()
-    rs_token = sign_jwt({"sub": "x"}, secret=pem, algorithm="RS256")
+``algorithm`` is ``HS256`` (default), ``HS384`` or ``HS512`` with a shared secret, or ``RS256``, ``RS384`` or ``RS512``
+with a private key in PEM format, which needs the ``auth`` extra.
 
-``decode_jwt`` does *not* verify the signature — it just splits and
-base64-decodes the three segments. Use it for inspection or to feed
-into your own verification step.
-
-AWS SigV4
----------
+AWS Signature Version 4
+-----------------------
 
 .. code-block:: python
+
+    import os
 
     from je_load_density import sign_aws_request
 
     headers = sign_aws_request(
-        method="GET",
-        url="https://s3.amazonaws.com/mybucket/key",
-        region="us-east-1",
-        service="s3",
-        access_key="AKIDEXAMPLE",
-        secret_key="…",
-        session_token=None,    # set when using STS
+        "GET", "https://example-bucket.s3.eu-central-1.amazonaws.com/report.json",
+        region="eu-central-1", service="s3",
+        access_key=os.environ["AWS_ACCESS_KEY_ID"],
+        secret_key=os.environ["AWS_SECRET_ACCESS_KEY"],
+        session_token=os.environ.get("AWS_SESSION_TOKEN"),
     )
-    # Pass the returned headers to your HTTP client.
+    task = {"method": "get", "request_url": "https://example-bucket.s3.eu-central-1.amazonaws.com/report.json",
+            "headers": headers}
 
-mTLS
-----
-
-Add a ``cert`` field to any HTTP task; it is forwarded straight to
-``requests`` / ``geventhttpclient``:
-
-.. code-block:: json
-
-    {"method": "get", "request_url": "https://mtls.api/x",
-     "cert": ["/etc/ssl/client.pem", "/etc/ssl/key.pem"]}
-
-A string value (combined PEM) and a 2-tuple (cert, key) are both
-accepted. ``client_cert`` is recognised as an alias.
+AWS accepts a signature for about five minutes and only for exactly this request, so sign shortly before a short test.

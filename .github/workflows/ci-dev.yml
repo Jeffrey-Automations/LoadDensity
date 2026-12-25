@@ -42,7 +42,8 @@ jobs:
           pip install -r dev_requirements.txt
 
       - name: Run tests
-        run: python -m pytest test/ -v
+        # A test that hangs ends the job after three minutes and shows where it waits.
+        run: python -m pytest test/ -v -o faulthandler_timeout=180 -o faulthandler_exit_on_timeout=true
 
   publish-dev:
     # The dev channel. A push to dev that passes the tests is built from dev.toml and uploaded when

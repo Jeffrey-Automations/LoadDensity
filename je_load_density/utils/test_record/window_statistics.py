@@ -1,8 +1,11 @@
 """Shared, bounded time windows for latency bands and request rates."""
 
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, TypedDict
+
+
+_LATE_SECONDS = 10.0
 
 
 class LatencyWindow(TypedDict):
@@ -113,6 +116,25 @@ def latency_windows(records: Iterable[Mapping[str, Any]], *, start: float | None
             values.append(latency)
     return [_window(start + index * duration, min(duration, end - start - index * duration),
                     *groups.get(index, (0, []))) for index in range(math.ceil((end - start) / duration))]
+
+
+def recent_records(records: Sequence[Mapping[str, Any]], since: float) -> list[Mapping[str, Any]]:
+    """Return the records that can fall after ``since``, reading back from the newest one.
+
+    Records are appended as requests finish, so reading stops at one that finished well before
+    ``since``. The margin covers batches that distributed workers deliver late.
+    """
+    recent = []
+    for record in reversed(records[:]):
+        started = sample_time(record)
+        if started is None:
+            continue
+        latency = finite_number(record.get("response_time_ms")) or 0.0
+        if started + latency / 1000 < since - _LATE_SECONDS:
+            break
+        if started >= since:
+            recent.append(record)
+    return recent
 
 
 def _samples(records, start, end):

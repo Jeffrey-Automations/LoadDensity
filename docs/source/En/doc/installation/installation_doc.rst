@@ -1,95 +1,83 @@
 Installation
 ============
 
-Requirements
-------------
-
-* Python **3.11** or later
-* pip 19.3 or later
-
-Supported Platforms
-~~~~~~~~~~~~~~~~~~~
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 70
-
-   * - Platform
-     - Notes
-   * - Windows 10 / 11
-     - Fully supported
-   * - macOS
-     - Fully supported
-   * - Ubuntu / Linux
-     - Fully supported
-   * - Raspberry Pi
-     - Tested on 3B+ and later
-
-Base install (CLI & library)
-----------------------------
+LoadDensity needs Python 3.11 or later. It runs on Windows, macOS and Linux.
 
 .. code-block:: bash
 
     pip install je_load_density
 
-This pulls in `Locust <https://locust.io/>`_, ``defusedxml`` and ``je_action_core`` (the shared action
-executor, itself dependency-free) —
-nothing else.
+This installs `Locust <https://locust.io/>`_, ``httpx``, ``defusedxml`` and ``je_action_core``. It is enough for HTTP,
+Server-Sent Events, SOAP, raw sockets, Consul, Vault and FCM, and for every report that is plain text.
 
-Optional extras
----------------
+Extras
+------
 
-LoadDensity ships every protocol driver, exporter, recorder, and
-control surface as an opt-in extra. The base package never imports
-these modules eagerly, so the runtime footprint is unchanged for users
-who only need HTTP load testing.
+Other protocols, exporters and the window need a client library. Install what you use:
+
+.. code-block:: bash
+
+    pip install "je_load_density[redis,mqtt]"
+    pip install "je_load_density[all]"
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 40 60
 
    * - Extra
-     - Adds
+     - What it is for
    * - ``gui``
-     - PySide6 + qt-material (graphical front-end).
-   * - ``websocket``
-     - ``websocket-client`` (WebSocket user template).
-   * - ``grpc``
-     - ``grpcio`` + ``protobuf`` (gRPC user template).
-   * - ``mqtt``
-     - ``paho-mqtt`` (MQTT user template).
-   * - ``prometheus``
-     - ``prometheus-client`` (Prometheus exporter).
-   * - ``opentelemetry``
-     - OpenTelemetry SDK + OTLP gRPC exporter.
-   * - ``metrics``
-     - ``prometheus`` + ``opentelemetry`` bundle.
+     - The desktop window
+   * - ``http2``
+     - HTTP/2, and Apple push notifications
+   * - ``http3``, ``websocket``, ``grpc``, ``thrift``
+     - Web protocols and RPC
+   * - ``amqp``, ``kafka``, ``mqtt``, ``nats``, ``pulsar``, ``zmq``
+     - Message brokers
+   * - ``sql``, ``redis``, ``memcached``, ``mongo``, ``cassandra``, ``couchbase``, ``elasticsearch``, ``neo4j``, ``etcd``
+     - Databases. ``sql`` is also needed for ``${db...}`` values and fixtures
+   * - ``ldap``, ``webpush``, ``ftp``, ``sftp``, ``smtp``, ``imap``
+     - Directory, web push, files and mail
+   * - ``modbus``, ``opcua``, ``coap``, ``snmp``
+     - Devices
+   * - ``prometheus``, ``opentelemetry``, ``metrics``
+     - Metrics exporters; ``metrics`` is both
+   * - ``datadog``
+     - Datadog traces. StatsD metrics need no extra
+   * - ``charts``, ``pdf``
+     - Reports as PNG and PDF
+   * - ``yaml``
+     - Action files and OpenAPI descriptions in YAML
    * - ``faker``
-     - ``Faker`` (powers ``${faker.method}`` placeholders).
+     - Made-up values, ``${faker...}``
+   * - ``auth``
+     - JWTs signed with an RSA key
+   * - ``reliability``
+     - Ending orphaned test processes
+   * - ``aws``, ``gcp``, ``azure``, ``cloud``
+     - Launching workers in a cloud; ``cloud`` is all three
+   * - ``k8s``
+     - The Kubernetes operator in ``deploy/k8s-operator``
+   * - ``mcp``
+     - Nothing. The MCP server needs no library; the name is kept for old commands
    * - ``all``
-     - Everything above.
+     - Everything above
 
-Examples::
+:doc:`../user_types/user_type_reference` names the extra of each user type. Some are needed by only one of the two
+engines.
 
-    pip install "je_load_density[gui]"
-    pip install "je_load_density[mqtt,grpc,websocket]"
-    pip install "je_load_density[metrics]"
-    pip install "je_load_density[all]"
-
-Development install
--------------------
+From a checkout
+---------------
 
 .. code-block:: bash
 
-    git clone https://github.com/Integration-Automation/LoadDensity.git
+    git clone https://github.com/Jeffrey-Automations/LoadDensity.git
     cd LoadDensity
     pip install -e ".[all]"
-    pip install -r requirements.txt
 
-Verify
-------
+Check the installation
+----------------------
 
 .. code-block:: bash
 
-    python -c "from je_load_density import start_test; print('LoadDensity installed')"
-    pip show je_load_density
+    python -m je_load_density --help

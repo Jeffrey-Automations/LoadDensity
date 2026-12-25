@@ -112,7 +112,7 @@ def test_command_template_step_fields_override_setter_connection(monkeypatch, na
 
 @pytest.mark.parametrize("name", sorted(SENDER_TEMPLATES))
 def test_sender_template_uses_setter_connection_as_step_defaults(monkeypatch, name):
-    seen = step_through_sender(monkeypatch, name, {"name": "probe"})
+    seen = step_through_sender(monkeypatch, name, {"name": "probe", "request_url": "/"})
     assert len(seen) == 1  # nosec B101
     assert seen[0]["marker"] == "from-setter"  # nosec B101
     assert seen[0]["timeout"] == 7  # nosec B101
@@ -120,7 +120,8 @@ def test_sender_template_uses_setter_connection_as_step_defaults(monkeypatch, na
 
 @pytest.mark.parametrize("name", sorted(SENDER_TEMPLATES))
 def test_sender_template_step_fields_override_setter_connection(monkeypatch, name):
-    seen = step_through_sender(monkeypatch, name, {"name": "probe", "marker": "from-step"})
+    seen = step_through_sender(
+        monkeypatch, name, {"name": "probe", "request_url": "/", "marker": "from-step"})
     assert seen[0]["marker"] == "from-step"  # nosec B101
     assert seen[0]["timeout"] == 7  # nosec B101
 

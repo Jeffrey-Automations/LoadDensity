@@ -1,7 +1,10 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from je_load_density.utils.logging.loggin_instance import load_density_logger
+from je_load_density.utils.logging.run_description import describe_run
+from je_load_density.utils.throttle import reset_throttles
 from je_load_density.wrapper.create_locust_env.create_locust_env import prepare_env
+from je_load_density.wrapper.user_mix import build_user_mix, with_connection, with_host
 from je_load_density.wrapper.user_template.amqp_user_template import (
     AmqpUserWrapper,
     set_wrapper_amqp_user,
@@ -118,6 +121,7 @@ from je_load_density.wrapper.user_template.redis_user_template import (
     RedisUserWrapper,
     set_wrapper_redis_user,
 )
+from je_load_density.wrapper.user_template.scenario_runner import check_scenario
 from je_load_density.wrapper.user_template.sftp_user_template import (
     SftpUserWrapper,
     set_wrapper_sftp_user,
@@ -251,6 +255,24 @@ def _pop_distributed_config(kwargs: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _user_classes(user_detail: Dict[str, Any], options: Dict[str, Any]) -> List[type]:
+    """Configure the user type, or every entry of ``users``, and return the classes Locust runs."""
+    if "users" in user_detail:
+        if "user" in user_detail:
+            raise ValueError("Give either user or users, not both")
+        return build_user_mix(user_detail["users"], _USER_REGISTRY, options)
+    user_type = user_detail.get("user", "fast_http_user")
+    user = _USER_REGISTRY.get(user_type)
+    if user is None:
+        raise ValueError(f"Unsupported user type: {user_type}")
+    check_scenario(options.get("tasks"))
+    host = options.get("host") or user_detail.get("host") or user_detail.get("base_url")
+    options = {"connection": user_detail.get("connection"), **options, "host": host}
+    given = {key: value for key, value in options.items() if value is not None}
+    user["init"](user_detail, **with_connection(user_type, given))
+    return [with_host(user["actually_user"], host)]
+
+
 def start_test(
     user_detail_dict: Dict[str, Any],
     user_count: int = 50,
@@ -265,6 +287,9 @@ def start_test(
     """
     啟動壓力測試。Start load test.
 
+    ``user_detail_dict`` names one type, ``{"user": "http_user"}``, or a mix:
+    ``{"users": [{"user": "http_user", "weight": 8, "tasks": [...]}, ...]}``.
+
     ``runner_mode`` is ``"local"`` | ``"master"`` | ``"worker"``.
     Distributed-mode fields (``master_bind_host`` / ``master_bind_port`` /
     ``master_host`` / ``master_port`` / ``expected_workers``) are
@@ -278,25 +303,15 @@ def start_test(
     Master results include ``distributed_health`` and affected worker journeys;
     native rebalancing recreates capacity without replaying individual requests.
     """
+    reset_throttles()
     distributed = _pop_distributed_config(kwargs)
     load_density_logger.info(
-        f"start_test, user_detail_dict={user_detail_dict}, user_count={user_count}, "
-        f"spawn_rate={spawn_rate}, test_time={test_time}, web_ui_dict={web_ui_dict}, "
-        f"runner_mode={runner_mode}, distributed={distributed}, params={kwargs}"
+        f"start_test, {describe_run(user_detail_dict, kwargs)}, user_count={user_count}, "
+        f"spawn_rate={spawn_rate}, test_time={test_time}, runner_mode={runner_mode}, distributed={distributed}"
     )
 
-    user_type = user_detail_dict.get("user", "fast_http_user")
-    user = _USER_REGISTRY.get(user_type)
-    if user is None:
-        raise ValueError(f"Unsupported user type: {user_type}")
-
-    actually_user = user["actually_user"]
-    init_function = user["init"]
-
-    init_function(user_detail_dict, **kwargs)
-
     env = prepare_env(
-        user_class=actually_user,
+        user_class=_user_classes(user_detail_dict, kwargs),
         user_count=user_count,
         spawn_rate=spawn_rate,
         test_time=test_time,

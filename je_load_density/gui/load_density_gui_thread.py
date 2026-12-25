@@ -9,9 +9,15 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from je_load_density.gui.child_process import ChildProcess
+from je_load_density.gui.language_wrapper.multi_language_wrapper import language_wrapper
 
-DEFAULT_USER_TYPE = "fast_http_user"
 STOP_GRACE_SECONDS = 3.0
+
+
+def _log_line(message: dict) -> str:
+    """Return the worker's line in the language of the window, or as the worker wrote it."""
+    known = language_wrapper.language_word_dict.get(message.get("key"))
+    return known.format(detail=message.get("detail", "")) if known else message["text"]
 
 
 class LoadDensityGUIThread(QThread):
@@ -76,7 +82,7 @@ class LoadDensityGUIThread(QThread):
                 self._launch(config)
                 self._consume()
         except (OSError, ValueError):
-            self.log_message.emit("Unable to run the selected test. Check the configuration and dependencies.")
+            self.log_message.emit(language_wrapper.language_word_dict["log_not_started"])
         finally:
             self._cleanup()
             self._control = None
@@ -91,7 +97,7 @@ class LoadDensityGUIThread(QThread):
                 self._process.wait(timeout=2)
         except OSError:
             self._terminal = {"state": "failed"}
-            self.log_message.emit("Unable to finish worker cleanup. The run has failed.")
+            self.log_message.emit(language_wrapper.language_word_dict["log_cleanup_failed"])
 
     def _launch(self, config: Path) -> None:
         argv = [sys.executable, "-m", "je_load_density.gui.run_worker", "--config", str(config),
@@ -126,6 +132,6 @@ class LoadDensityGUIThread(QThread):
         elif kind == "state":
             self.state_changed.emit(message["state"])
         elif kind == "log":
-            self.log_message.emit(message["text"][:1200])
+            self.log_message.emit(_log_line(message)[:1200])
         elif kind == "terminal":
             self._terminal = message["data"]

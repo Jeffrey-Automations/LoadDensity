@@ -1,7 +1,7 @@
 # LoadDensity Architecture
 
 > Short overview for people and agents.
-> Last verified: 2026-10-11 against the reviewed dev-to-main release working tree.
+> Last verified: 2026-12-23 against `feat/expansion-2026-12`.
 
 ## 1. Purpose
 
@@ -20,8 +20,9 @@ persistence all read from that record.
 | `je_load_density/__main__.py` | CLI: subcommands plus hidden legacy flags. `main()` is also the `loaddensity` script |
 | `je_load_density/wrapper/start_wrapper/start_test.py` | `start_test()` and `_USER_REGISTRY`, which maps a user type to its Locust user class and `set_wrapper_*` initialiser |
 | `je_load_density/wrapper/create_locust_env/` | `prepare_env` / `create_env`: Locust environment, runner mode (`local`/`master`/`worker`), load shape, web UI |
-| `je_load_density/wrapper/proxy/` | `locust_wrapper_proxy` (`LocustUserProxy.user_dict`) holds each user type's configuration, one `user/<type>_user_proxy.py` per type |
-| `je_load_density/wrapper/user_template/` | Locust user classes (`HttpUserWrapper`, `FastHttpUserWrapper`, …) and the task engine `request_executor.py` / `scenario_runner.py`. `_protocol_base.py` and `_common.py` are the shared helpers of the protocol templates |
+| `je_load_density/wrapper/proxy/` | `locust_wrapper_proxy` (`LocustUserProxy.user_dict`) holds each user type's configuration, one `user/<type>_user_proxy.py` per type. Templates read it through `get_user(<type>)`, which returns the settings selected for the current greenlet when `users` mixes several |
+| `je_load_density/wrapper/user_mix.py` | `build_user_mix()` turns the entries of `users` into Locust classes, each with its own proxy instance |
+| `je_load_density/wrapper/user_template/` | Locust user classes (`HttpUserWrapper`, `FastHttpUserWrapper`, …) and the task engine `request_executor.py` / `scenario_runner.py`. `fast_http_client.py` gives Locust's fast session the per-request `timeout`, `cookies`, `verify` and `cert` it lacks. `_protocol_base.py` and `_common.py` are the shared helpers of the protocol templates |
 | `je_load_density/wrapper/event/request_hook.py` | Locust request listener that writes into `test_record_instance` |
 | `je_load_density/utils/executor/` | `Executor` (je_action_core's `ActionExecutor` with LoadDensity's settings): `event_dict` (`LD_*` commands plus je_action_core's `SAFE_BUILTINS` allowlist), `execute_action`, `execute_files`, `add_command_to_executor` |
 | `je_load_density/utils/test_record/` | `test_record_instance` and SQLite run persistence |
@@ -30,18 +31,19 @@ persistence all read from that record.
 | `je_load_density/utils/{recording,metrics,notifier,ci_annotations,dashboard}/` | HAR/cURL/Postman/OpenAPI/JMeter/k6 importers, Prometheus/OTel/InfluxDB/StatsD sinks, Slack/Teams notifiers, GitHub annotations, live dashboard. Also CDP capture and a mitmproxy addon, OTel tracing and Datadog APM exporters, PagerDuty/Opsgenie/GitLab notifiers, canary analysis |
 | `je_load_density/utils/{socket_server,callback,package_manager,project,json,xml,file_process,get_data_structure,logging,exception}/` | TCP control server, callback executor, package loader, project scaffold, I/O and response-data helpers, `load_density_logger`, exceptions |
 | `je_load_density/utils/{action_generator,ai,chaos,data,dx,governance,scenario,security,stub_server}/` | Action generation from OpenAPI or cURL, auto-baseline and tuning helpers, Chaos Mesh / Toxiproxy, data factories, REPL and profiler, audit log and catalog, scenario FSM, security probes, stub server |
-| `je_load_density/engine/` | Asyncio HTTP engine without Locust (`run_async_load`) and the `bench` CLI |
+| `je_load_density/engine/` | Asyncio engine without Locust (`run_async_load`), its user types (`user_types.py`, `protocols/`), master and workers (`cluster/`), arrival-rate scheduling (`arrivals.py`) and the `bench` CLI |
 | `je_load_density/cloud/` | Worker launchers for AWS Fargate and Lambda, Azure ACI and GCP Cloud Run |
 | `je_load_density/mcp_server/` | MCP stdio server |
 | `je_load_density/action_lsp/` | LSP server for action JSON, standard library only (diagnostics and `LD_*` completion) |
 | `je_load_density/tools/lint_files.py` | Pre-commit entry that lints action JSON files |
-| `je_load_density/gui/` | Optional PySide6 GUI (`gui` extra). `LoadDensityWidget` shows the form, the live stats panel and a tab bar with the log, the live chart (`chart_panel.py`) and the run history (`run_history_panel.py`) |
+| `je_load_density/gui/` | Optional PySide6 GUI (`gui` extra). `LoadDensityWidget` joins the form (`settings_panel.py`), the state and figures (`stats_panel.py`) and the tabs: timeline (`timeline_panel.py`, drawn by `plot.py`), requests, log and saved runs. `run_settings.py` and `timeline.py` hold the logic without Qt, `theme.py` the colours, `language_wrapper/` the five languages. A run is a child process (`run_worker.py`) that sends JSON frames (`run_protocol.py`) |
 | `editors/vscode/` | VS Code extension that starts the LSP; its action schema is committed under `schemas/`. `editors/chrome-extension/` and `editors/jetbrains/` hold the Chrome and JetBrains extensions. `.github/workflows/editors.yml` builds all three |
-| `deploy/` | Helm chart, k8s operator, Terraform, Grafana dashboard, CI templates |
+| `deploy/` | Image to build (none is published), Helm chart, k8s operator, Terraform, Grafana dashboard, CI templates. Chart and operator run one action file in a master Job and a worker Job and give each its role through the environment; `deploy-check.yml` runs both in a kind cluster |
 | `docker/`, `action.yml`, `.pre-commit-hooks.yaml`, `examples/` | docker-compose test stack, composite GitHub Action, pre-commit hook, sample actions and scripts |
 | `load_density_driver/` | Prebuilt driver (script plus Windows and Linux binaries) |
 | `scripts/dev_release.py` | Standard-library release helpers: both channels reuse PyPI-based next-version selection; the dev channel also checks changed wheels. Called by `ci-dev.yml` and `publish-pypi.yml` |
-| `test/`, `docs/source/` | pytest suite; Sphinx docs (`En/`, `Zh/`, `api/`) |
+| `scripts/docs_reference.py`, `docs/reference/` | Writes the reference pages of the manual (commands, user types, Python API) from the code and the TOML texts in `docs/reference/`. `--check` fails when a page is out of date |
+| `test/`, `docs/source/` | pytest suite; Sphinx manual with the same chapters in `En/` and `Zh/`, and the generated `api/python_api.rst`. `test/test_docs_reference.py` checks commands, imports, examples and links of the manual and the READMEs against the code |
 
 ## 3. Entry points and public interfaces
 
@@ -70,7 +72,7 @@ persistence all read from that record.
   Starting the server calls gevent `monkey.patch_all()`.
 - **CI hooks**: `action.yml` lints, runs `python -m je_load_density run`, then emits annotations.
   `.pre-commit-hooks.yaml` runs `python -m je_load_density.tools.lint_files`.
-- **GUI**: `je_load_density.gui.main_window.LoadDensityUI` (`python -m je_load_density.gui.main_window`);
+- **GUI**: `je_load_density.gui.main_window.LoadDensityUI` (`python -m je_load_density.gui`);
   embeddable `je_load_density.gui.main_widget.LoadDensityWidget`.
 - **Packaging**: `pyproject.toml` (stable) and `dev.toml` (`je_load_density_dev`) differ only in name and
   version; `test/test_dev_toml_parity.py` keeps the scripts, extras, dependencies and tool settings in step.
@@ -98,9 +100,11 @@ persistence all read from that record.
 ```
 action JSON → __main__ (run / -e) → read_action_json → Executor.execute_action
   → event_dict["LD_start_test"] = start_test(user_detail_dict, user_count, spawn_rate, test_time, tasks=…)
-  → _USER_REGISTRY[user] → set_wrapper_<type>_user → locust_wrapper_proxy.user_dict[<type>].configure(...)
+  → _USER_REGISTRY[user] → set_wrapper_<type>_user → locust_wrapper_proxy.get_user(<type>).configure(...)
+    (user_detail_dict["users"] → build_user_mix: the same for every entry)
   → prepare_env → Locust Environment + runner → <Type>UserWrapper @task → run_scenario / execute_tasks
   → Locust request event → request_hook → test_record_instance
+                         → publish_hook → request_events (exporters, run guards)
   → LD_generate_*_report | LD_evaluate_sla | LD_persist_records
 ```
 
@@ -120,7 +124,8 @@ MCP `load_density.list_executor_commands` tool all read the `LD_*` names from `e
   1. `wrapper/proxy/user/<proto>_user_proxy.py` with a proxy class exposing `configure(user_detail_dict, tasks=…, **kwargs)`.
   2. Register it in `LocustUserProxy.user_dict` (`wrapper/proxy/proxy_user.py`).
   3. `wrapper/user_template/<proto>_user_template.py` with `set_wrapper_<proto>_user` and `<Proto>UserWrapper`.
-     Import the client library lazily. Fire events through `_common.fire_request_event` or subclass
+     Import the client library lazily. Run the tasks with `_common.run_template_tasks`, which applies
+     scenario modes, pacing and retries. Fire events through `_common.fire_request_event` or subclass
      `_protocol_base.ProtocolUserBase`. `host` and `connection` given to the setter are defaults for
      the steps, and a value named in the step wins: read them with `_common.default_host` and
      `_common.with_connection_defaults` (`ProtocolUserBase` already merges `connection`). A template
@@ -130,6 +135,8 @@ MCP `load_density.list_executor_commands` tool all read the `LD_*` names from `e
   4. Add `"<proto>_user"` to `_USER_REGISTRY` in `wrapper/start_wrapper/start_test.py`.
   5. Add an extra in `pyproject.toml` (and to `all`), then tests (`test/test_new_user_templates.py`,
      `test/test_proxy_user.py`).
+- **New exporter or guard**: subscribe to `request_events` for an exporter; implement `Guard` and call
+  `install_guard` (`utils/reliability/run_control.py`) for something that may stop the run.
 - **New report**: `utils/generate_report/generate_<fmt>_report.py` reading `test_record_instance` →
   `LD_generate_<fmt>_report` command → facade export → tests.
 - **MCP tool / CLI subcommand**: a `_tool_<name>` handler plus a `_TOOLS` entry (`mcp_server/server.py`);
@@ -156,16 +163,53 @@ direct `create_env` callers own `cleanup_env`. Lifecycle callbacks are
 or canonical worker-record aggregation are exposed.
 
 CLI execution retains legacy flags and Python executor return shapes, but now returns a nonzero process exit code after failed actions/SLA gates. `test/smoke` runs real HTTP/report/dashboard/MCP checks in subprocesses against source or an installed wheel. Native async HTTP benchmarking requires base httpx; the `http2` extra adds HTTP/2 support.
-CI derives its Docker installation matrix from declared extras, runs isolated installed-wheel capabilities and smoke checks, and gates publishing on the reusable extras workflow. Compose probes measure Redis/MQTT adapter calls after health checks. The etcd adapter prefers etcd3gw (v3 HTTP gateway) while retaining legacy etcd3 support; this avoids incompatible generated protobuf code in the old extra.
+CI derives its Docker installation matrix from declared extras, runs isolated installed-wheel capabilities and smoke checks, and gates publishing on the reusable extras workflow. Compose probes measure Redis, MQTT, SQLite and Couchbase adapter calls after health checks, and run the asyncio engine's sessions against real brokers and stores (`test/smoke/async_service_probe.py`). The etcd adapter prefers etcd3gw (v3 HTTP gateway) while retaining legacy etcd3 support; this avoids incompatible generated protobuf code in the old extra.
 
 Canonical persistence exports `persist_canonical_records(database_path, context)` and `fetch_canonical_records(database_path, run_id)` from `utils.test_record.sqlite_persistence`. Versioned tables are separate from legacy runs; transaction rollback, run-scoped JSON-aware retry conflicts and read-time schema/identity validation preserve the shared contract.
+
+`run_steps` (`wrapper/user_template/scenario_runner.py`) runs one pass of a scenario for every Locust user type; the
+asyncio engine has its own awaiting version in `asyncio_engine._journey`. Both use `utils/scenario/fsm.py`. Locust
+clients report failures instead of raising, so `run_steps` learns a step's outcome from the request event, through
+`wrapper/event/step_outcome.py`.
+
+A user type of the asyncio engine is a session class in `engine/protocols/`: it checks a task's fields, names the
+request and performs one step on the user's own connection. Scenario flow, retry, records and mixes come from the
+engine. To add one, write the class and list it in `protocols/__init__.py`. Its base in `protocols/base.py` is
+`ClientSession` for an asyncio client, `LoginSession` when signing in is a step of its own, or `ThreadedSession` for a
+library that only blocks. A user type has to exist on both engines (`test/test_user_mix.py`). Code that both engines need
+lives in modules without a Locust import (`user_template/_common.py`, `_http3.py`, `_snmp.py`, `grpc_messages.py`,
+`utils/scenario/user_mix_rules.py`).
+
+A distributed asyncio run has one clock, on the master (`engine/cluster/master.py`). Workers keep a TCP connection to it,
+run the users it assigns and send every record; `wire.py` has the frames and the HMAC handshake, `outbox.py` resends what
+the master did not confirm. The master stores records like its own and feeds guards; exporters stay on the workers, as with
+Locust. `utils/reliability/worker_policy.py` holds the worker options and states of both engines.
+
+A process in which Locust was imported has greenlets for threads, so asyncio's thread pool never runs there.
+The asyncio engine then does the pool's work, such as host name lookups, inline (`engine/thread_pool.py`) and calls
+exporters in place. Client libraries with Python threads of their own are refused there (`needs_threads`).
+Load Locust through `load_locust()` (`utils/load_shapes/locust_loader.py`), never with a first `import locust`: gevent
+replaces `ssl.SSLContext` then, and modules such as urllib3 that already hold the old class have to be given the new one.
+
+Exporters and run guards subscribe to `utils/metrics/request_events.py`, not to `locust.events`.
+`publish_hook.py` forwards every Locust environment's requests to it and the asyncio engine publishes through
+`engine/event_pump.py`, a bounded queue with its own thread. `create_env` always gives a run its own `Events`
+and copies the listeners callers registered on the global ones. `engine/entrypoints.py` runs
+`utils/reliability/preflight.py` before either engine when `preflight` is set. `utils/reliability/run_control.py` is how a
+guard (failure budget, SLA guard) stops a run: engines poll their `RunControl` and raise its error after
+cleanup. A Locust master feeds guards from `worker_report`.
+
+`test_record_instance.add` is how engines record. It applies `configure_records` (which bodies to keep, how many
+records) and `live_summary()` counts every request in `utils/test_record/run_statistics.py` histograms, reading
+only what was added since the last call; dashboards and the GUI use it, and `build_summary()` does once records
+were dropped.
 
 Canonical request records are an opt-in contract supplied by ActionCore's ``request_record``/
 ``request_context`` APIs. ``utils/test_record/contract.py`` adapts legacy results and
 ``run_context.py`` exposes explicit run scopes. Locust environments bind the selected context
-to isolated events; asyncio propagates it to its tasks. Canonical APIs require the coordinated
-core release/checkouts, while existing imports and legacy report shapes remain compatible with
-the published dependency floor. The old action-executor record contract is separate and unchanged.
+to isolated events; asyncio propagates it to its tasks. Legacy report shapes and the old
+action-executor record contract are separate and unchanged. The `shared-records` job of `extras.yml` installs a
+published APITestka next to this checkout's wheel and compares both projects' records of the same requests.
 
 - **PyBreeze (subprocess)** runs `python -m je_load_density --execute_str <json>` or `--execute_file <path>`
   (`PyBreeze/pybreeze/extend/process_executor/python_task_process_manager.py`; the package name is in
@@ -191,17 +235,20 @@ the published dependency floor. The old action-executor record contract is separ
   `timeout`, `allow_redirects`, `verify` and `assertions: [{"type": "status_code", "value": N}]`
   (`APITestka/je_api_testka/integrations/load_density.py`); and `LD_generate_summary_report(report_name)`
   writing `<report_name>.json` with `totals.requests`, `totals.failure_rate` and `latency_overall.p95_ms`.
+  `apitestka profile load` (`APITestka/je_api_testka/profiles/load_conversion.py`) also relies on `engine: "asyncio"`,
+  the assertion types `json_path` (`path`), `header` (`name`), `contains` and `not_contains`, extractors with `var`,
+  `from`, `scope: "session"` and `required: true`, and the placeholder `${session.NAME}`.
   Renaming any of these breaks APITestka silently; change its bridge in the same round.
-- **ActionCore (this repo depends on it)**: `je_action_core` (Integration-Automation/ActionCore) holds the executor,
+- **ActionCore (this repo depends on it)**: `je_action_core` (Jeffrey-Automations/ActionCore) holds the executor,
   registry, package manager, callback executor and action-file reading and writing. LoadDensity configures them as
   follows:
   - **executor**: document key `load_density`, `executor_list_error` for every bad list, `LegacyActionParser` with
     `executor_data_error`, plain record keys, `PrintReporter` (a failure's repr and action to stderr, every record to
     stdout);
   - **registry**: functions only, refused with `LoadDensityTestExecuteException`;
-  - **package manager**: bare member names, functions only, ASCII dotted names, gate on (refusals raise
+  - **package manager**: bare member names, functions only, ASCII dotted names, gate closed by default (refusals raise
     `LoadDensityTestExecuteException`; `executor.allow_packages` / `set_allow_arbitrary_packages` are the
-    Python-only switches), errors printed;
+    Python-only switches, `LOAD_DENSITY_ALLOWED_PACKAGES` the startup one), errors printed;
   - **callback executor**: legacy checks, errors printed and raised;
   - **JSON files**: every error wrapped;
   - **socket server**: `EnvelopeTokenRequestHandler` with `socket_server_settings(framed, token, certfile, keyfile)`.
@@ -210,7 +257,7 @@ the published dependency floor. The old action-executor record contract is separ
     the request's size. `start_load_density_socket_server` calls `monkey.patch_all()`, then blocks on
     `close_event`.
 
-  `get_dir_files_as_list` stays here. It is a PyPI dependency (`je_action_core>=0.0.2`, also in `requirements.txt`
+  `get_dir_files_as_list` stays here. It is a PyPI dependency (`je_action_core>=0.0.4`, the first release with request records, also in `requirements.txt`
   / `dev_requirements.txt`, which the CI installs). ActionCore lists LoadDensity in its own §6.
 - **Sibling executors** share the action-list shape and the `Return_Data_Over_JE` terminator. Builtins
   policy is now the same allowlist here, in MailThunder and in WebRunner (`SAFE_BUILTINS`, 22 names);
@@ -233,8 +280,10 @@ locust defaults to the existing environment path, asyncio dispatches local nativ
 AsyncRunHandle owns clients/tasks, user resolvers, run summary and cooperative callbacks;
 retiring workers retain explicit stop intent through transport cancellation scopes,
 including load-shape downsizing, retry and journey-step boundaries. The existing
-legacy record/report and canonical opt-in paths remain available. Unsupported protocols,
-distributed options and exporter integrations are retained as outstanding capabilities.
+legacy record/report and canonical opt-in paths remain available. Unsupported user types and
+options are refused before the run.
+`utils/test_record/run_state.py` describes the current run for the web dashboard and the desktop worker. Both engines
+register there for the life of a run (`tracked_run`); a Locust run is described by `wrapper/run_view.py`.
 The desktop Qt supervisor communicates with a fresh engine interpreter through bounded
 JSON frames and a unique cancellation file; no worker mutates Qt objects. Existing PyBreeze
 LoadDensityWidget controls and tab attributes remain available.
@@ -273,4 +322,5 @@ implementation to locust_start.py while preserving the original registry/import 
   the record → report path, or a §6 contract (PyBreeze/TestPioneer invocation, `LoadDensityWidget`,
   monkey-patch handling, builtins policy) changes.
 - A CLAUDE.md section referenced in §7 is renamed or its rule changes.
+- A command, a user type or a name exported by `je_load_density` is added or changes: run `scripts/docs_reference.py`.
 - Refresh the "Last verified" line whenever this file is re-checked against HEAD.

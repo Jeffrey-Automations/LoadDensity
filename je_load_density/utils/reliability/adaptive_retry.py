@@ -19,21 +19,26 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, Optional
 
 
+# The fast client of Locust calls an answer with an error status a connection error.
+_DEFAULT_PERMANENT = ("BadStatusCode", "LocustBadStatusCode")
 _DEFAULT_TRANSIENT = (
     "ConnectionError", "ConnectTimeout", "ReadTimeout", "Timeout",
     "ConnectionResetError", "ConnectionRefusedError", "TimeoutError",
-    "RemoteDisconnected", "ProtocolError",
+    "RemoteDisconnected", "ProtocolError", "NetworkError", "TimeoutException",
 )
 _DEFAULT_FLAKY = (
-    "AssertionError", "JSONDecodeError",
+    "AssertionError", "JSONDecodeError", "CatchResponseError",
 )
 
 
 def classify_error(error: BaseException) -> str:
-    name = type(error).__name__
-    if name in _DEFAULT_TRANSIENT:
+    """Sort an error by the names of its class and base classes, so no client library is imported."""
+    names = {cls.__name__ for cls in type(error).__mro__}
+    if names.intersection(_DEFAULT_PERMANENT):
+        return "permanent"
+    if names.intersection(_DEFAULT_TRANSIENT):
         return "transient"
-    if name in _DEFAULT_FLAKY:
+    if names.intersection(_DEFAULT_FLAKY):
         return "flaky"
     return "permanent"
 
@@ -91,7 +96,7 @@ class AdaptiveRetryPolicy:
 def run_with_retry(
     fn: Callable[[], object],
     policy: Optional[AdaptiveRetryPolicy] = None,
-    sleeper: Callable[[float], None] = time.sleep,
+    sleeper: Optional[Callable[[float], None]] = None,
 ) -> object:
     """
     Run ``fn`` under ``policy``. Returns ``fn``'s result on success;
@@ -104,8 +109,9 @@ def run_with_retry(
         attempt += 1
         try:
             return fn()
-        except BaseException as error:
+        except Exception as error:
             decision = chosen.decide(error, attempt)
             if not decision.will_retry:
                 raise
-            sleeper(decision.delay_seconds)
+            # Looked up here: Locust replaces time.sleep, often after this module was imported.
+            (sleeper or time.sleep)(decision.delay_seconds)

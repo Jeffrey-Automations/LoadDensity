@@ -58,6 +58,42 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | ID | Date | Title | Tags | Batch |
 |---|---|---|---|---|
+| U-20261224-01 | 2026-12-24 | The packaging tool of the VS Code extension uses minimatch 11 | #security #editors #dependencies #done #31 | [2026-12](2026-12.md) |
+| U-20261223-35 | 2026-12-23 | Locust runs start in a process that already loaded requests | #fix #reliability #locust #done | [2026-12](2026-12.md) |
+| U-20261223-34 | 2026-12-23 | SQL steps can keep their changes, and Couchbase runs against a server in CI | #feature #test #protocols #ci #done #39 #40 | [2026-12](2026-12.md) |
+| U-20261223-33 | 2026-12-23 | WebSocket users on Locust never came back after the server closed | #bugfix #protocols #records | [2026-12](2026-12.md) |
+| U-20261223-32 | 2026-12-23 | Rebuild the manual and the READMEs | #docs #test #done #37 | [2026-12](2026-12.md) |
+| U-20261223-31 | 2026-12-23 | The GitHub Action annotated nothing, and the browser recorder saved unusable bodies | #bugfix #ci #recording | [2026-12](2026-12.md) |
+| U-20261223-30 | 2026-12-23 | Notifiers and exporters needed their secrets in the action file | #bugfix #security #executor | [2026-12](2026-12.md) |
+| U-20261223-29 | 2026-12-23 | Kubernetes deployments never formed a cluster, and a Locust master saw no records | #feature #bugfix #distributed #deploy #ci | [2026-12](2026-12.md) |
+| U-20261223-28 | 2026-12-23 | Throttle and network conditioner did not work per user, and the fast client retried 404 | #bugfix #scenario #engine | [2026-12](2026-12.md) |
+| U-20261223-27 | 2026-12-23 | Connection settings could not name the environment, and Locust ignored some of them | #bugfix #security #engine #protocols | [2026-12](2026-12.md) |
+| U-20261223-26 | 2026-12-23 | Run comparison missed new failures, and HTTP/3 users wrote to a closing connection | #bugfix #regression #http3 #asyncio | [2026-12](2026-12.md) |
+| U-20261223-25 | 2026-12-23 | Locust counted refused connections as successes, and most user types ignored host | #bugfix #http #protocols #results | [2026-12](2026-12.md) |
+| U-20261223-24 | 2026-12-23 | Pulsar kept no message that came after a timeout, LDAP failed outside Windows, canaries never passed | #bugfix #engine #protocols #sla | [2026-12](2026-12.md) |
+| U-20261223-23 | 2026-12-23 | Every user type runs on the asyncio engine | #feature #fix #engine #protocols #done #16 | [2026-12](2026-12.md) |
+| U-20261223-22 | 2026-12-23 | Desktop window rebuilt around one time axis | #feature #gui #ux #done #38 | [2026-12](2026-12.md) |
+| U-20261223-21 | 2026-12-23 | MongoDB, Neo4j, SQL, Modbus, OPC-UA, CoAP and SNMP on the asyncio engine | #feature #fix #engine #protocols | [2026-12](2026-12.md) |
+| U-20261223-20 | 2026-12-23 | Elasticsearch, etcd, FCM, APNs, Web Push and fuzzing on the asyncio engine | #feature #engine #protocols | [2026-12](2026-12.md) |
+| U-20261223-19 | 2026-12-23 | One script for functional, load and synthetic runs | #cross-project #done #30 | [2026-12](2026-12.md) |
+| U-20261223-18 | 2026-12-23 | fast_http_user sent its request options as query parameters | #bugfix #security #http | [2026-12](2026-12.md) |
+| U-20261223-17 | 2026-12-23 | A value a response lacks can fail the request | #done #assertions #engine | [2026-12](2026-12.md) |
+| U-20261223-16 | 2026-12-23 | The VS Code extension uses language client 12 | #done #editors #security | [2026-12](2026-12.md) |
+| U-20261223-15 | 2026-12-23 | Dashboard and desktop window show the current run | #done #dashboard #gui #18 | [2026-12](2026-12.md) |
+| U-20261223-14 | 2026-12-23 | Master and workers on the asyncio engine | #done #engine #distributed #16 | [2026-12](2026-12.md) |
+| U-20261223-13 | 2026-12-23 | Nine more protocols and user mixes on the asyncio engine | #done #engine #protocols #16 | [2026-12](2026-12.md) |
+| U-20261223-12 | 2026-12-23 | Switching to asyncio after Locust no longer hangs | #done #engine #bug | [2026-12](2026-12.md) |
+| U-20261223-11 | 2026-12-23 | Shared request records, checked against APITestka | #done #records #ci #deps #28 | [2026-12](2026-12.md) |
+| U-20261223-10 | 2026-12-23 | Refuse unlisted packages by default | #done #security #breaking #23 | [2026-12](2026-12.md) |
+| U-20261223-09 | 2026-12-23 | Markdown report | #done #reports #ci #19 | [2026-12](2026-12.md) |
+| U-20261223-08 | 2026-12-23 | Scenario state machine, and one scenario driver for all users | #done #scenarios #reliability #14 | [2026-12](2026-12.md) |
+| U-20261223-07 | 2026-12-23 | Mix several kinds of users in one test | #done #users #locust #17 | [2026-12](2026-12.md) |
+| U-20261223-06 | 2026-12-23 | Arrival-rate load and bench --rps | #done #engine #cli #36 | [2026-12](2026-12.md) |
+| U-20261223-05 | 2026-12-23 | Check targets before a test starts | #done #reliability #cli #20 | [2026-12](2026-12.md) |
+| U-20261223-04 | 2026-12-23 | Bound the memory of long runs | #done #records #performance #35 | [2026-12](2026-12.md) |
+| U-20261223-03 | 2026-12-23 | A tripped failure budget stops the run; add the in-run SLA guard | #done #reliability #sla #34 | [2026-12](2026-12.md) |
+| U-20261223-02 | 2026-12-23 | One request event channel for both engines and every runner mode | #done #metrics #async #distributed #33 | [2026-12](2026-12.md) |
+| U-20261223-01 | 2026-12-23 | start_test no longer logs credentials | #done #security #32 | [2026-12](2026-12.md) |
 | U-20261212-02 | 2026-12-12 | PySide6 6.12.1 on main to stop the 3.11 GUI exit crash | #incident #ci #gui | [2026-12](2026-12.md) |
 | U-20261212-01 | 2026-12-12 | Dashboard DOM test waits up to 60 s for Node | #bugfix #test #ci | [2026-12](2026-12.md) |
 | U-20261102-01 | 2026-11-02 | Require Python 3.11; stop supporting 3.10 | #migration #deps #ci | [2026-11](2026-11.md) |
@@ -151,7 +187,7 @@ In the same commit: delete the item from `progress.md`, add a `#done` entry here
 
 | File | Period | Entries |
 |---|---|---:|
-| [2026-12.md](2026-12.md) | 2026-12 | 1 |
+| [2026-12.md](2026-12.md) | 2026-12 | 37 |
 | [2026-11.md](2026-11.md) | 2026-11 | 2 |
 | [2026-10.md](2026-10.md) | 2026-10 | 39 |
 | [2026-09.md](2026-09.md) | 2026-09 | 45 |

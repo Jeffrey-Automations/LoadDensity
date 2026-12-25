@@ -11,7 +11,7 @@ spec:
       - name: extras
         value: metrics,websocket
       - name: image
-        value: ghcr.io/integration-automation/loaddensity:latest
+        value: python:3.12-slim
   templates:
     - name: run
       inputs:
@@ -32,7 +32,5 @@ spec:
         args:
           - |
             set -eu
-            if [ -n "$LD_EXTRAS" ]; then
-              pip install --quiet "je_load_density[$LD_EXTRAS]"
-            fi
+            pip install --quiet "je_load_density[$LD_EXTRAS]"
             loaddensity run "$LD_ACTION_FILE"

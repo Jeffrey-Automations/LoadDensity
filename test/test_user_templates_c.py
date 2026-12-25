@@ -356,7 +356,8 @@ class FakeSnmpStatus:
         return self.text
 
 
-def install_fake_pysnmp(monkeypatch, get_rows=None, walk_rows=None):
+def install_fake_pysnmp(monkeypatch, answer=None, walk_rows=()):
+    """Stand in for the asyncio API of pysnmp 7."""
     recorded = {}
 
     def make_ctor(label):
@@ -365,61 +366,69 @@ def install_fake_pysnmp(monkeypatch, get_rows=None, walk_rows=None):
             return (label, args)
         return ctor
 
-    def get_cmd(*args):
-        recorded["getCmd"] = args
-        return iter(get_rows or [])
+    class UdpTransportTarget:
+        @staticmethod
+        async def create(address, **options):
+            recorded["target"] = (address, options)
 
-    def next_cmd(*args, **kwargs):
-        recorded["nextCmd"] = (args, kwargs)
-        return iter(walk_rows or [])
+    async def get_cmd(*args):
+        recorded["get_cmd"] = args
+        return answer
 
-    hlapi = fake_module(
-        monkeypatch, "pysnmp.hlapi",
+    async def walk_cmd(*_args, **kwargs):
+        recorded["walk_cmd"] = kwargs
+        for row in walk_rows:
+            yield row
+
+    api = fake_module(
+        monkeypatch, "pysnmp.hlapi.v3arch.asyncio",
         SnmpEngine=make_ctor("SnmpEngine"), CommunityData=make_ctor("CommunityData"),
-        UdpTransportTarget=make_ctor("UdpTransportTarget"), ContextData=make_ctor("ContextData"),
+        UdpTransportTarget=UdpTransportTarget, ContextData=make_ctor("ContextData"),
         ObjectType=make_ctor("ObjectType"), ObjectIdentity=make_ctor("ObjectIdentity"),
-        getCmd=get_cmd, nextCmd=next_cmd,
+        get_cmd=get_cmd, walk_cmd=walk_cmd,
     )
-    fake_module(monkeypatch, "pysnmp", hlapi=hlapi)
+    v3arch = fake_module(monkeypatch, "pysnmp.hlapi.v3arch", asyncio=api)
+    fake_module(monkeypatch, "pysnmp", hlapi=fake_module(monkeypatch, "pysnmp.hlapi", v3arch=v3arch))
     return recorded
 
 
 def test_snmp_get_builds_request_and_counts_varbinds(monkeypatch):
-    recorded = install_fake_pysnmp(monkeypatch, get_rows=[(None, 0, 0, ["sysDescr=Linux", "x=1"])])
+    recorded = install_fake_pysnmp(monkeypatch, answer=(None, 0, 0, ["sysDescr=Linux", "x=1"]))
     user, calls = make_user(SnmpUserWrapper)
     user._do_step({"method": "get", "host": "10.0.0.1", "port": "1161", "community": "priv", "oid": "1.3.6"})
     assert_ok(calls, "SNMP", "1.3.6", len("sysDescr=Linux") + len("x=1"))
     assert recorded["CommunityData"] == [(("priv",), {"mpModel": 0})]
-    assert recorded["UdpTransportTarget"] == [((("10.0.0.1", 1161),), {})]
+    assert recorded["target"][0] == ("10.0.0.1", 1161)
     assert recorded["ObjectIdentity"] == [(("1.3.6",), {})]
-    assert len(recorded["getCmd"]) == 5
+    assert len(recorded["get_cmd"]) == 5
 
 
-@pytest.mark.parametrize("row, fragment", [
+@pytest.mark.parametrize("answer, fragment", [
     (("requestTimedOut", 0, 0, []), "requestTimedOut"),
     ((None, FakeSnmpStatus("noSuchName"), 1, []), "noSuchName"),
 ])
-def test_snmp_get_error_indication_and_status_fail(monkeypatch, row, fragment):
-    install_fake_pysnmp(monkeypatch, get_rows=[row])
+def test_snmp_get_error_indication_and_status_fail(monkeypatch, answer, fragment):
+    install_fake_pysnmp(monkeypatch, answer=answer)
     user, calls = make_user(SnmpUserWrapper)
     user._do_step({"method": "get", "host": "h", "oid": "1.3", "name": "probe"})
     assert_failed(calls, "SNMP", "probe", RuntimeError, fragment)
 
 
-def test_snmp_walk_sums_rows_until_error(monkeypatch):
-    rows = [
-        (None, 0, 0, ["aa"]),
-        (None, 0, 0, ["bbb", "c"]),
-        ("endOfMib", 0, 0, ["ignored"]),
-        (None, 0, 0, ["never"]),
-    ]
-    recorded = install_fake_pysnmp(monkeypatch, walk_rows=rows)
+def test_snmp_walk_sums_all_rows(monkeypatch):
+    recorded = install_fake_pysnmp(monkeypatch, walk_rows=[(None, 0, 0, ["aa"]), (None, 0, 0, ["bbb", "c"])])
     user, calls = make_user(SnmpUserWrapper)
     user._do_step({"method": "walk", "host": "h", "oid": "1.3.6.1"})
     assert_ok(calls, "SNMP", "1.3.6.1", 6)
-    assert recorded["nextCmd"][1] == {"lexicographicMode": False}
-    assert recorded["UdpTransportTarget"] == [((("h", 161),), {})]
+    assert recorded["walk_cmd"] == {"lexicographicMode": False}
+    assert recorded["target"][0] == ("h", 161)
     assert recorded["CommunityData"] == [(("public",), {"mpModel": 0})]
+
+
+def test_snmp_walk_that_breaks_off_is_a_failure(monkeypatch):
+    install_fake_pysnmp(monkeypatch, walk_rows=[(None, 0, 0, ["aa"]), ("requestTimedOut", 0, 0, [])])
+    user, calls = make_user(SnmpUserWrapper)
+    user._do_step({"method": "walk", "host": "h", "oid": "1.3.6.1"})
+    assert_failed(calls, "SNMP", "1.3.6.1", RuntimeError, "requestTimedOut")
 
 
 def test_snmp_missing_oid_fails(monkeypatch):
@@ -430,10 +439,10 @@ def test_snmp_missing_oid_fails(monkeypatch):
 
 
 def test_snmp_missing_library_reports_runtime_error(monkeypatch):
-    hide_module(monkeypatch, "pysnmp", "pysnmp.hlapi")
+    hide_module(monkeypatch, "pysnmp", "pysnmp.hlapi", "pysnmp.hlapi.v3arch", "pysnmp.hlapi.v3arch.asyncio")
     user, calls = make_user(SnmpUserWrapper)
     user._do_step({"method": "get", "host": "h", "oid": "1.3"})
-    assert_failed(calls, "SNMP", "1.3", RuntimeError, "pysnmp is required")
+    assert_failed(calls, "SNMP", "1.3", RuntimeError, "pysnmp 7 or later is required")
 
 
 # ---------------------------------------------------------------------------
@@ -643,6 +652,11 @@ class FakeSqlEngine:
         self.result = result
         self.error = error
         self.executed = []
+        self.commits = 0
+        self.disposed = False
+
+    def dispose(self):
+        self.disposed = True
 
     def connect(self):
         engine = self
@@ -659,6 +673,9 @@ class FakeSqlEngine:
                 if engine.error is not None:
                     raise engine.error
                 return engine.result
+
+            def commit(self):
+                engine.commits += 1
 
         return _Conn()
 
@@ -701,6 +718,29 @@ def test_sql_falls_back_to_user_host(monkeypatch):
     user._do_step({"sql": "UPDATE t SET a=1", "name": "upd"})
     assert engines[0].url == "sqlite:///:memory:"
     assert_ok(calls, "SQL", "upd", 3)
+
+
+def test_sql_step_and_connection_dict_name_the_database(monkeypatch):
+    proxy = fresh_proxy(monkeypatch, "sql_user")
+    proxy.connection = {"connection_string": "sqlite:///shared.db"}
+    engines = install_fake_sqlalchemy(monkeypatch, result=FakeSqlResult(rows=[(1,)]))
+    user, _ = make_user(SqlUserWrapper)
+    user._do_step({"sql": "SELECT 1"})
+    user._do_step({"sql": "SELECT 1"})
+    user._do_step({"sql": "SELECT 1", "connection_string": "sqlite:///own.db"})
+    assert [engine.url for engine in engines] == ["sqlite:///shared.db", "sqlite:///own.db"]
+    assert engines[0].disposed is True
+
+
+def test_sql_keeps_changes_only_with_commit(monkeypatch):
+    fresh_proxy(monkeypatch, "sql_user")
+    engines = install_fake_sqlalchemy(monkeypatch, result=FakeSqlResult(rowcount=1))
+    user, calls = make_user(SqlUserWrapper)
+    user._do_step({"sql": "INSERT INTO t VALUES (1)"})
+    assert engines[0].commits == 0
+    user._do_step({"sql": "INSERT INTO t VALUES (1)", "commit": True})
+    assert engines[0].commits == 1
+    assert [call["exception"] for call in calls] == [None, None]
 
 
 def test_sql_expect_rows_mismatch_fails(monkeypatch):
@@ -1090,15 +1130,23 @@ class FakeWs:
         self.sent = []
         self.timeouts = []
         self.closed = False
+        self.connected = True
 
     def send(self, payload):
+        if not self.connected:
+            raise BrokenPipeError("closed")
         self.sent.append(payload)
 
     def settimeout(self, value):
         self.timeouts.append(value)
 
     def recv(self):
-        return self.replies.pop(0)
+        reply = self.replies.pop(0)
+        if reply is None:  # the server closed; websocket-client returns an empty message then
+            self.connected = False
+        elif isinstance(reply, Exception):
+            raise reply
+        return reply or ""
 
     def close(self):
         self.closed = True
@@ -1170,6 +1218,27 @@ def test_websocket_close_then_send_reconnects_to_last_url(monkeypatch):
     assert len(created) == 2
     assert created[1].sent == ["again"]
     assert [c["exception"] for c in calls] == [None, None, None]
+
+
+def test_websocket_user_connects_again_after_the_server_closed(monkeypatch):
+    created = install_fake_websocket(monkeypatch, replies=[None])
+    user, calls = make_user(WebSocketUserWrapper)
+    user._do_step({"method": "recv", "request_url": "ws://h", "name": "closed"})
+    user._do_step({"method": "send", "payload": "again"})
+    created[1].connected = False
+    user._do_step({"method": "send", "payload": "lost"})
+    user._do_step({"method": "send", "payload": {"a": 1}})
+    assert [type(c["exception"]) for c in calls] == [ConnectionError, type(None), BrokenPipeError, type(None)]
+    assert [ws.sent for ws in created] == [[], ["again"], ['{"a": 1}']]
+
+
+def test_websocket_connection_stays_open_when_a_message_is_late(monkeypatch):
+    created = install_fake_websocket(monkeypatch, replies=[TimeoutError("late"), "", "here"])
+    user, calls = make_user(WebSocketUserWrapper)
+    for name in ("late", "empty", "here"):
+        user._do_step({"method": "recv", "request_url": "ws://h", "name": name})
+    assert [type(c["exception"]) for c in calls] == [TimeoutError, type(None), type(None)]
+    assert len(created) == 1
 
 
 def test_websocket_send_without_url_fails():

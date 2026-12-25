@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from je_load_density.utils.executor.action_executor import SAFE_BUILTINS, Executor, add_command_to_executor
 from je_load_density.utils.exception.exceptions import LoadDensityTestExecuteException
+from je_load_density.utils.executor.action_executor import SAFE_BUILTINS, Executor, add_command_to_executor
 
 
 def _sample_func(a=0, b=0):
@@ -134,3 +134,24 @@ class TestBuiltinsAllowlist:
         # rejection is asserted on the dispatch step it comes from.
         with pytest.raises(LoadDensityTestExecuteException):
             Executor()._execute_event(["eval", ["1 + 1"]])
+
+
+@pytest.fixture
+def slack_posts(monkeypatch):
+    posts = []
+    monkeypatch.setattr("je_load_density.utils.notifier.slack.post_slack_summary",
+                        lambda webhook_url, title: posts.append((webhook_url, title)))
+    return posts
+
+
+def test_commands_for_other_services_take_secrets_from_the_environment(monkeypatch, slack_posts):
+    monkeypatch.setenv("LD_TEST_WEBHOOK", "https://hooks.example/secret")
+    Executor()._execute_event(["LD_post_slack_summary", {"webhook_url": "${env.LD_TEST_WEBHOOK}", "title": "Nightly"}])
+    assert slack_posts == [("https://hooks.example/secret", "Nightly")]
+
+
+def test_a_missing_secret_is_named_before_anything_is_sent(monkeypatch, slack_posts):
+    monkeypatch.delenv("LD_TEST_WEBHOOK", raising=False)
+    with pytest.raises(LoadDensityTestExecuteException, match=r"\$\{env\.LD_TEST_WEBHOOK\} has no value"):
+        Executor()._execute_event(["LD_post_slack_summary", {"webhook_url": "${env.LD_TEST_WEBHOOK}", "title": "x"}])
+    assert slack_posts == []

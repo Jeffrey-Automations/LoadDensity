@@ -13,7 +13,7 @@ URL used until a step names one.
 """
 
 import time
-from typing import Any, Dict, Iterator, Optional
+from typing import Any, Dict, Optional
 
 from locust import User, between, task
 
@@ -25,8 +25,10 @@ from je_load_density.utils.parameterization import (
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
+    SseEvents,
     default_host,
     request_start_epoch,
+    run_template_tasks,
 )
 
 
@@ -35,23 +37,8 @@ def set_wrapper_sse_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
         register_variables(kwargs["variables"])
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
-    locust_wrapper_proxy.user_dict.get("sse_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("sse_user").configure(user_detail_dict, **kwargs)
     return SseUserWrapper
-
-
-def _parse_sse_lines(lines: Iterator[str]) -> Iterator[Dict[str, str]]:
-    event: Dict[str, str] = {}
-    for line in lines:
-        if not line:
-            if event:
-                yield event
-                event = {}
-            continue
-        if ":" not in line:
-            event[line] = ""
-            continue
-        key, _, value = line.partition(":")
-        event[key.strip()] = value.lstrip()
 
 
 class SseUserWrapper(User):
@@ -98,7 +85,8 @@ class SseUserWrapper(User):
             raise RuntimeError("SSE stream not open")
         deadline = time.monotonic() + timeout
         total = 0
-        for event in _parse_sse_lines(self._response.iter_lines(decode_unicode=True)):
+        events = SseEvents()
+        for event in filter(None, map(events.feed, self._response.iter_lines(decode_unicode=True))):
             total += sum(len(v) for v in event.values())
             if expect is None or expect in event.get("data", ""):
                 return total
@@ -132,14 +120,4 @@ class SseUserWrapper(User):
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("sse_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
+        run_template_tasks("sse_user", self._do_step)

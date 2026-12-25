@@ -286,6 +286,19 @@ def test_canary_verdict_rolls_back_on_regression():
     assert verdict["reasons"]
 
 
+def test_canary_verdict_rolls_back_only_for_broken_sla_rules():
+    from je_load_density.utils.ci_annotations.canary_analysis import canary_verdict
+
+    summary = {"totals": {"requests": 100, "failure_rate": 0.0},
+               "latency_overall": {"p50_ms": 10, "p95_ms": 20, "p99_ms": 30}}
+    met, broken = {"type": "latency_p95", "value": 100}, {"type": "latency_p95", "value": 15}
+
+    assert canary_verdict(summary, summary, sla_rules=[met])["verdict"] == "promote"
+    verdict = canary_verdict(summary, summary, sla_rules=[met, broken])
+    assert verdict["verdict"] == "rollback"
+    assert [finding["rule"] for finding in verdict["sla_findings"]] == [broken]
+
+
 def test_canary_verdict_promotes_when_steady():
     from je_load_density.utils.ci_annotations.canary_analysis import canary_verdict
 

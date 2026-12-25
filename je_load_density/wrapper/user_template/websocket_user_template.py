@@ -12,7 +12,11 @@ from je_load_density.utils.parameterization import (
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
 from je_load_density.wrapper.user_template._common import (
     default_host,
+    payload_bytes,
+    receive_message,
     request_start_epoch,
+    require_text,
+    run_template_tasks,
 )
 
 
@@ -26,7 +30,7 @@ def set_wrapper_websocket_user(user_detail_dict: Dict[str, Any], **kwargs) -> ty
     if isinstance(kwargs.get("csv_sources"), list):
         register_csv_sources(kwargs["csv_sources"])
 
-    locust_wrapper_proxy.user_dict.get("websocket_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("websocket_user").configure(user_detail_dict, **kwargs)
     return WebSocketUserWrapper
 
 
@@ -41,12 +45,13 @@ class WebSocketUserWrapper(User):
             "method": "send",          # send | recv | sendrecv | connect | close
             "request_url": "ws://...", # required for connect; otherwise reused
             "name": "login",           # event name; defaults to URL
-            "payload": "...",
+            "payload": "...",          # text or bytes; anything else is sent as JSON
             "expect": "substring",     # optional substring assertion on recv
             "timeout": 5
         }
 
-    ``host`` given to ``set_wrapper_websocket_user`` is the URL used until a step names one.
+    ``host`` given to ``set_wrapper_websocket_user`` is the URL used until a step names one. After the
+    server closed the connection, the next step opens a new one.
     """
 
     host = "ws://localhost"
@@ -133,45 +138,29 @@ class WebSocketUserWrapper(User):
 
     def _send_only(self, step: Dict[str, Any]) -> int:
         payload = step.get("payload", "")
-        self._ws.send(payload)
+        if not isinstance(payload, (str, bytes)):
+            payload = payload_bytes(payload).decode("utf-8")
+        try:
+            self._ws.send(payload)
+        except Exception:
+            self._ws = None
+            raise
         return len(payload)
 
     def _recv_only(self, timeout: float, step: Dict[str, Any]) -> int:
         self._ws.settimeout(timeout)
-        data = self._ws.recv()
-        _verify_expect(data, step.get("expect"))
+        try:
+            data = receive_message(self._ws)
+        except Exception:
+            if not self._ws.connected:  # a message that is only late leaves the connection open
+                self._ws = None
+            raise
+        require_text(data, step.get("expect"))
         return len(data) if data else 0
 
     def _send_then_recv(self, timeout: float, step: Dict[str, Any]) -> int:
-        payload = step.get("payload", "")
-        self._ws.send(payload)
-        self._ws.settimeout(timeout)
-        data = self._ws.recv()
-        _verify_expect(data, step.get("expect"))
-        return len(payload) + (len(data) if data else 0)
+        return self._send_only(step) + self._recv_only(timeout, step)
 
     @task
     def run_tasks(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("websocket_user")
-        if not proxy_user or not proxy_user.tasks:
-            return
-        tasks = proxy_user.tasks
-        if isinstance(tasks, dict) and "tasks" in tasks:
-            tasks = tasks.get("tasks") or []
-        if not isinstance(tasks, list):
-            load_density_logger.warning("websocket_user.tasks must be a list")
-            return
-        for raw_task in tasks:
-            if isinstance(raw_task, dict):
-                self._do_step(raw_task)
-
-
-def _verify_expect(data: Any, expect: Any) -> None:
-    if expect is None:
-        return
-    if isinstance(data, bytes):
-        text = data.decode("utf-8", errors="replace")
-    else:
-        text = str(data)
-    if str(expect) not in text:
-        raise AssertionError(f"expected {expect!r} in response")
+        run_template_tasks("websocket_user", self._do_step)

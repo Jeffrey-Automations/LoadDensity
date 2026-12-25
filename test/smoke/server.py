@@ -2,6 +2,7 @@
 
 import json
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -9,7 +10,10 @@ from threading import Thread
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
-        payload = json.dumps({"ok": self.path != "/fail"}).encode("utf-8")
+        if self.path == "/slow":
+            time.sleep(3)
+        seen = {"path": self.path, "cookie": self.headers.get("Cookie")}
+        payload = json.dumps({"ok": self.path != "/fail", **seen}).encode("utf-8")
         self.send_response(500 if self.path == "/fail" else 200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))

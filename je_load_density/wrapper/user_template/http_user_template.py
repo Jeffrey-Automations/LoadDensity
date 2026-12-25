@@ -10,6 +10,7 @@ from je_load_density.utils.parameterization import (
     use_resolver,
 )
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
+from je_load_density.wrapper.user_template._common import default_host
 from je_load_density.wrapper.user_template.scenario_runner import run_scenario
 
 
@@ -25,7 +26,7 @@ def set_wrapper_http_user(user_detail_dict: Dict[str, Any], **kwargs) -> type:
     if isinstance(kwargs.get("db_sources"), list):
         register_db_sources(kwargs["db_sources"])
 
-    locust_wrapper_proxy.user_dict.get("http_user").configure(user_detail_dict, **kwargs)
+    locust_wrapper_proxy.get_user("http_user").configure(user_detail_dict, **kwargs)
     return HttpUserWrapper
 
 
@@ -39,6 +40,7 @@ class HttpUserWrapper(HttpUser):
     wait_time = between(0.1, 0.2)
 
     def __init__(self, environment):
+        self.host = default_host("http_user", self.host)
         super().__init__(environment)
         self._parameter_resolver = parameter_resolver.fork()
         self.method: Dict[str, Any] = {
@@ -53,8 +55,8 @@ class HttpUserWrapper(HttpUser):
 
     @task
     def test(self) -> None:
-        proxy_user = locust_wrapper_proxy.user_dict.get("http_user")
+        proxy_user = locust_wrapper_proxy.get_user("http_user")
         if not proxy_user or not proxy_user.tasks:
             return
         with use_resolver(self._parameter_resolver):
-            run_scenario(self.method, proxy_user.tasks)
+            run_scenario(self.method, proxy_user.tasks, self.environment)

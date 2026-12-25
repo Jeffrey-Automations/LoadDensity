@@ -1,0 +1,10 @@
+/* The theme never breaks lines in tables, so a long cell pushes the others out of the page. */
+.wy-table-responsive table.docutils td,
+.wy-table-responsive table.docutils th {
+    white-space: normal;
+}
+
+/* Names of commands and fields stay on one line. */
+.wy-table-responsive table.docutils td:first-child code {
+    white-space: nowrap;
+}

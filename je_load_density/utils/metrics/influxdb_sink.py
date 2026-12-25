@@ -5,9 +5,8 @@ from typing import Any, Dict, Optional
 from urllib import error as urllib_error
 from urllib import request as urllib_request
 
-from locust import events
-
 from je_load_density.utils.logging.loggin_instance import load_density_logger
+from je_load_density.utils.metrics.request_events import request_events
 
 _state: Dict[str, Any] = {
     "started": False,
@@ -151,7 +150,7 @@ def start_influxdb_sink(
         }
         listener = _build_listener(config)
 
-        events.request.add_listener(listener)
+        request_events.subscribe(listener)
         _state["started"] = True
         _state["listener"] = listener
         _state["config"] = config
@@ -162,10 +161,7 @@ def stop_influxdb_sink() -> None:
     with _lock:
         if not _state["started"]:
             return
-        try:
-            events.request.remove_listener(_state["listener"])
-        except Exception as error:
-            load_density_logger.debug(f"influxdb listener detach failed: {error!r}")
+        request_events.unsubscribe(_state["listener"])
         _state["started"] = False
         _state["listener"] = None
         _state["config"] = None

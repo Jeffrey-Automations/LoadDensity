@@ -1,4 +1,5 @@
 from je_load_density.wrapper.proxy.proxy_user import locust_wrapper_proxy
+from je_load_density.wrapper.user_template._common import SseEvents
 from je_load_density.wrapper.user_template.kafka_user_template import (
     set_wrapper_kafka_user,
 )
@@ -9,12 +10,11 @@ from je_load_density.wrapper.user_template.sql_user_template import (
     set_wrapper_sql_user,
 )
 from je_load_density.wrapper.user_template.sse_user_template import (
-    _parse_sse_lines,
     set_wrapper_sse_user,
 )
 
 
-def test_sse_parse_lines_builds_events():
+def test_sse_events_are_put_together_from_lines():
     raw = iter([
         "event: ready",
         "data: hello",
@@ -22,7 +22,7 @@ def test_sse_parse_lines_builds_events():
         "data: world",
         "",
     ])
-    events = list(_parse_sse_lines(raw))
+    events = [event for event in map(SseEvents().feed, raw) if event]
     assert events[0] == {"event": "ready", "data": "hello"}
     assert events[1] == {"data": "world"}
 
